@@ -1,0 +1,115 @@
+# Quality gate for A11y Ghost Hunt (spec 05-ci-gate, Requirement 5), adapted from the pack's reference.
+# Stages run in parallel: each is independent and a failure in one does not hide the others.
+#
+# Later stages, added by their own tasks when the scripts exist (kept here as a reminder):
+#   - self-audit   (npm run audit:self)    spec 04-R7, 05-R6, 06-R9
+#   - demo-audit   (npm run audit:demos)   spec 05-R5, golden ids in baseline/demos.json
+#   - deploy       (GitHub Pages, push to main only, needs every stage above)
+#   - kiro-review  [STRETCH] advisory headless review, spec 05-R7
+name: gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  repo-hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: .kiro is tracked and not git-ignored, LICENSE exists
+        run: |
+          fail=0
+          if git check-ignore -q .kiro; then echo "::error::.kiro is git-ignored"; fail=1; fi
+          if [ -n "$(git ls-files --others --ignored --exclude-standard .kiro)" ]; then
+            echo "::error::files under .kiro are git-ignored"; fail=1
+          fi
+          if [ -z "$(git ls-files .kiro)" ]; then echo "::error::.kiro has no tracked files"; fail=1; fi
+          if [ -n "$(git ls-files --others --exclude-standard .kiro)" ]; then
+            echo "::error::untracked files under .kiro"; fail=1
+          fi
+          if [ -z "$(git ls-files LICENSE)" ]; then echo "::error::LICENSE is missing"; fail=1; fi
+          exit $fail
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+
+  unit-and-property:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: test -f dist/index.html && test -f dist/app/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # playwright.config.ts builds with the production base path and runs `vite preview` itself.
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore

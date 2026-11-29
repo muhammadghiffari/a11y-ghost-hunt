@@ -1,0 +1,14 @@
+dist
+dist-cli
+node_modules
+coverage
+playwright-report
+test-results
+reports
+package-lock.json
+.ghost-hunt
+.kiro
+docs
+scripts
+baseline
+*.md
