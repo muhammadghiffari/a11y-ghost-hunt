@@ -30,6 +30,7 @@ Priority tags: **[MVP]** must ship; **[STRETCH]** only after every MVP item in s
 6. THE Sanitizer SHALL be idempotent: sanitizing Sanitized HTML SHALL return identical HTML and an all-zero removal report.
 7. THE Sanitizer SHALL NOT change text content, element order, or any attribute other than those named in criteria 3 and 4, and SHALL preserve the doctype if present and SHALL NOT add one.
 8. THE Sanitizer SHALL count (without removing) external resources that cannot load in the sandbox, and WHEN the count is above zero THE System SHALL show a notice such as "3 external resources can't load here; results reflect the page without them".
+9. THE Sanitizer SHALL remove every SVG `<animate>` and `<set>` element whose `attributeName`, lowercased, is `href` or `xlink:href`, and SHALL count each removal in `SanitizeReport` as `smilHref`, so that SMIL cannot write a `javascript:` URL after sanitizing. (Defense in depth: the CSP and the sandbox already block such a URL.)
 
 ### Requirement 2: Sandboxed audit [MVP]
 **User Story:** As a developer, I want the audit to run in an isolated sandbox, so that a hostile page cannot touch the app or my data.
@@ -43,6 +44,8 @@ Priority tags: **[MVP]** must ship; **[STRETCH]** only after every MVP item in s
 6. THE System SHALL audit at a selectable viewport width of 375, 768 or 1280 CSS px (default 1280), and WHEN the width changes THE System SHALL re-audit and replace the ghost list.
 7. WHILE an audit is running, THE System SHALL announce "Auditing..." in a polite live region and SHALL disable the Haunt button; WHEN it ends THE System SHALL announce the result or error.
 8. THE Runner SHALL cancel link navigation and form submission inside the audited page, so that clicking inside the Haunted Page never loads another document.
+9. THE System SHALL provide the audited document (the Sanitized HTML plus exactly the nodes that `buildSrcdoc` inserts into `<head>`) to other modules, so that a selector computed by axe in the iframe resolves to the same element outside it; removing the inserted nodes SHALL return the Sanitized HTML byte for byte.
+10. WHEN a hostile page (with `<script>`, an `onerror` attribute, a `javascript:` link, `<meta http-equiv="refresh">` and an SVG `<animate attributeName="href">`) is audited, THE System SHALL deliver ghosts with non-null rects to the parent, and none of the page's code SHALL run or change the app's DOM, `localStorage`, `sessionStorage` or cookies.
 
 ### Requirement 3: Ghost model [MVP]
 **User Story:** As a developer, I want each violation to become a stable, well-described ghost, so that I can track and fix them one by one.

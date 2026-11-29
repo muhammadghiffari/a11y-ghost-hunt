@@ -66,7 +66,7 @@ Priority tags: **[MVP]** must ship; **[STRETCH]** only after every MVP item in s
 2. EVERY interactive element SHALL show `:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px }`; primary controls SHALL be at least 44 by 44 CSS px and no interactive element SHALL be smaller than 24 by 24 px.
 3. THE page SHALL remain usable at 200% text zoom and at 400% browser zoom (320 CSS px reflow) without loss of content or function.
 4. THE System SHALL NOT convey any information by color alone (impact, selected, pressed, error and success all have a text or shape cue).
-5. THE System SHALL use system font stacks only and SHALL NOT load any external font, script or stylesheet.
+5. THE System SHALL load fonts only from self-hosted files served from the app's own origin, SHALL declare system font stacks as fallbacks in every font token, and SHALL NOT load any font, script or stylesheet from a third-party origin. (The request recorder of Requirement 10.1 verifies this.)
 
 ### Requirement 6: Motion [MVP]
 **User Story:** As a user sensitive to motion, I want to switch the spooky motion off, so that the app is comfortable.

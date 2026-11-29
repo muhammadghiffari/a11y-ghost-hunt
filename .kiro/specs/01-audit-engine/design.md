@@ -60,6 +60,8 @@ export const MAX_MARKERS = 60;                                                  
 export const REPORT_SCHEMA_VERSION = 1;
 export const URL_ATTRIBUTES = ['href', 'src', 'action', 'formaction', 'xlink:href', 'poster', 'background'] as const;
 export const REMOVED_ELEMENTS = ['script', 'iframe', 'object', 'embed', 'base', 'noscript'] as const;
+export const SMIL_ELEMENTS = ['animate', 'set'] as const;                             // removed when attributeName is href or xlink:href (R1.9)
+export const SMIL_URL_ATTRIBUTE_NAMES = ['href', 'xlink:href'] as const;
 export const SPECIES = ['Faded', 'Nameless', 'Lost', 'Poltergeist', 'Imp', 'Hex', 'Babel', 'Doppelganger', 'Shackle', 'Wisp'] as const;
 export const DISCLAIMER =
   'Automated checks find only part of the accessibility problems on a page. This report is not a compliance statement.';
@@ -95,23 +97,30 @@ export interface RunnerPayload { axeVersion: string; documentHeight: number; vio
 ```ts
 export interface SanitizeReport {
   removed: { script: number; iframe: number; object: number; embed: number; base: number; noscript: number;
-             metaRefresh: number; eventHandler: number; scriptUrl: number };
+             metaRefresh: number; eventHandler: number; scriptUrl: number; smilHref: number };
   externalResources: number;
 }
 export type InputError = { code: 'EMPTY' | 'TOO_LARGE' | 'NOT_HTML_FILE'; message: string };
 export function validateInput(input: { text: string; fileName?: string }): Result<string, InputError>;
 export function sanitizeHtml(html: string, parser: DOMParser): { html: string; report: SanitizeReport };
 ```
-Algorithm: `parser.parseFromString(html, 'text/html')`; walk with `querySelectorAll('*')`; remove elements in `REMOVED_ELEMENTS` and `meta[http-equiv]` whose lowercase value is `refresh`; for every remaining element delete attributes starting with `on`; for URL attributes apply the `javascript:` / `vbscript:` test and set `#`. Serialize as `doctype + documentElement.outerHTML` (doctype only when the parsed document has one). Counting external resources: `link[rel~=stylesheet][href]`, `img[src]`, `source[src]`, `video[src]`, `audio[src]`, `track[src]`, `input[type=image][src]` whose value does not start with `data:` or `#`. Nodes removed inside removed parents are counted once (remove top-down).
+Algorithm: `parser.parseFromString(html, 'text/html')`; walk with `querySelectorAll('*')`; remove elements in `REMOVED_ELEMENTS`, `meta[http-equiv]` whose lowercase value is `refresh`, and `SMIL_ELEMENTS` (matched by lowercase local name, so it works inside SVG) whose lowercase `attributeName` is in `SMIL_URL_ATTRIBUTE_NAMES`; for every remaining element delete attributes starting with `on`; for URL attributes apply the `javascript:` / `vbscript:` test and set `#`. Serialize as `doctype + documentElement.outerHTML` (doctype only when the parsed document has one). Counting external resources: `link[rel~=stylesheet][href]`, `img[src]`, `source[src]`, `video[src]`, `audio[src]`, `track[src]`, `input[type=image][src]` whose value does not start with `data:` or `#`. Nodes removed inside removed parents are counted once (remove top-down).
 
-Known edge cases (the property tests will probe them): `<template>` content, SVG `<a xlink:href>`, attribute names with odd case, entity-encoded `javascript&colon;` (the parser decodes entities before we see the value, so the test is on the decoded value).
+Known edge cases (the property tests will probe them): `<template>` content, SVG `<a xlink:href>`, SVG `<animate attributeName="href" values="javascript:...">` and `<set attributeName="xlink:href" to="javascript:...">`, attribute names with odd case, entity-encoded `javascript&colon;` (the parser decodes entities before we see the value, so the test is on the decoded value).
 
 ### `src/core/srcdoc.ts`
 ```ts
 export interface SrcdocOptions { nonce: string; axeSource: string; runnerSource: string }
 export function buildSrcdoc(sanitizedHtml: string, opts: SrcdocOptions, parser: DOMParser): string;
 ```
-Parses the sanitized HTML, inserts the CSP `<meta>` as `head.firstChild`, appends three nonce-carrying `<script>` elements to `head`: axe-core, a config script (`window.__GHOST_HUNT__ = {nonce, tags, timeoutMs}` as JSON with `<` escaped as `<`), and the runner. In any script text, `</script` is rewritten to `<\/script`. Never touches `body`.
+Parses the sanitized HTML, inserts the CSP `<meta>` as `head.firstChild`, appends three nonce-carrying `<script>` elements to `head`: axe-core, a config script (`window.__GHOST_HUNT__ = {nonce, tags, timeoutMs}` as JSON with `<` escaped as `\u003c`), and the runner. In any script text, `</script` is rewritten to `<\/script`. Never touches `body`. Every inserted node carries `data-ghost-hunt-injected` (attributes do not change `:nth-child` positions).
+
+**Selector drift in `<head>` (R2.9).** The CSP `<meta>` shifts every original head child by one position, so a positional head selector from axe (for example `head > meta:nth-child(3)`) points at a different element in a plain parse of the Sanitized HTML. Selectors are therefore resolved against the same document that was audited, never against a plain parse:
+```ts
+export function buildAuditDocument(sanitizedHtml: string, parser: DOMParser): Document; // same head insertions as buildSrcdoc, empty script text, no nonce
+export function stripInjected(doc: Document): void;                                     // removes every [data-ghost-hunt-injected] node
+```
+`buildSrcdoc` is implemented as "build the audit document with the real script text and nonce, then serialize", so the two cannot drift apart. Exorcism (spec 03) resolves and edits in `buildAuditDocument(...)`, calls `stripInjected`, then serializes with the same `doctype + documentElement.outerHTML` serializer. A head selector that does not resolve to exactly one original element of that document is downgraded to manual (spec 03, Requirement 1.3).
 
 ### `src/core/acceptMessage.ts`
 ```ts
@@ -180,8 +189,8 @@ The types above are the data models. Report JSON example (abridged):
 Each property is implemented as one fast-check test named `Property N: ...` (see `.kiro/steering/testing.md`).
 
 ### Property 1: Sanitizer output is safe
-*For any* generated HTML (including obfuscated `javascript:` schemes with mixed case, tabs and newlines, and `on*` attributes), parsing the Sanitizer's output again yields a document with no `script`, `iframe`, `object`, `embed`, `base`, `noscript` element, no `meta[http-equiv=refresh]`, no attribute whose name starts with `on`, and no URL attribute whose normalized value starts with `javascript:` or `vbscript:`.
-**Validates: Requirements 1.3, 1.4**
+*For any* generated HTML (including obfuscated `javascript:` schemes with mixed case, tabs and newlines, `on*` attributes, and SVG `animate`/`set` elements targeting `href`), parsing the Sanitizer's output again yields a document with no `script`, `iframe`, `object`, `embed`, `base`, `noscript` element, no `meta[http-equiv=refresh]`, no `animate` or `set` whose `attributeName` is `href` or `xlink:href`, no attribute whose name starts with `on`, and no URL attribute whose normalized value starts with `javascript:` or `vbscript:`.
+**Validates: Requirements 1.3, 1.4, 1.9**
 
 ### Property 2: Sanitizer is idempotent
 *For any* HTML, `sanitizeHtml(sanitizeHtml(x).html)` returns the same `html` and an all-zero removal report.
@@ -243,6 +252,10 @@ Each property is implemented as one fast-check test named `Property N: ...` (see
 *For any* event, `acceptMessage` accepts if and only if `source` is the iframe window, `data.source` is `ghost-hunt-runner`, the nonce matches and the payload passes the schema; every other event (wrong source, wrong or missing nonce, malformed payload) is ignored.
 **Validates: Requirements 2.4**
 
+### Property 17: The audited document matches the srcdoc and strips back to the input
+*For any* sanitized HTML, every element of `buildAuditDocument(x)` has the same tag and the same position among its siblings as the corresponding element of the parsed `buildSrcdoc(x)` (so any `:nth-child` selector resolves to corresponding elements in both), and serializing `buildAuditDocument(x)` after `stripInjected` returns `x` byte for byte.
+**Validates: Requirements 2.9**
+
 ## Error Handling
 | Situation | Code | What the user sees | Behavior |
 |---|---|---|---|
@@ -256,6 +269,7 @@ Each property is implemented as one fast-check test named `Property N: ...` (see
 Errors are values (`Result`), never thrown across the core boundary. Error text is shown in a live region (`role="alert"`).
 
 ## Testing Strategy
-- **Property tests** (fast-check, `numRuns` 200; 1000 for sanitizer): Properties 1-16. Sanitizer and srcdoc tests run with `// @vitest-environment jsdom` (dev dependency `jsdom`), others in the default node environment. Generators in `tests/arbitraries.ts`: `htmlWithInjections`, `axeNode`, `axeResults`, `ghostList`.
+- **Property tests** (fast-check, `numRuns` 200; 1000 for sanitizer): Properties 1-17. Sanitizer and srcdoc tests run with `// @vitest-environment jsdom` (dev dependency `jsdom`), others in the default node environment. Generators in `tests/arbitraries.ts`: `htmlWithInjections`, `axeNode`, `axeResults`, `ghostList`.
 - **Unit tests**: `validateInput` (empty, 512 KB boundary, file extensions), table cases for `speciesFor`, `levelLabel` boundaries (0, 1, 19, 20, 49, 50, 79, 80, 100), contrast extraction from a real axe fixture, `mdCell` known strings.
+- **Sandbox spike (task 6.0, first)**: `tests/fixtures/hostile.html` holds a `<script>`, an `<img onerror>`, a `javascript:` link, `<meta http-equiv="refresh">`, and an SVG `<a>` with `<animate attributeName="href" values="javascript:...">`. Each payload tries to set a canary in the parent (`parent.name`, `localStorage`, `sessionStorage`, `document.cookie`, a DOM attribute on the app root). The Playwright test audits it (a) through the normal pipeline and (b) through a test-only path that passes the fixture to `buildSrcdoc` unsanitized, so the CSP and the sandbox are tested on their own. Both must keep every canary unset and app storage unchanged; (a) must deliver ghosts to the parent with at least one non-null rect of non-zero size. A test-only probe script carrying the nonce confirms that `parent.document` and `localStorage` throw inside the frame (opaque origin). Re-run this test after any change to CSP, headers, the sandbox attribute or `vite.config.ts` (see `tech.md`).
 - **E2E (Playwright)**: paste a small fixture, wait for ghosts, assert expected rule ids present; run a hostile fixture containing scripts, `onerror`, `javascript:` links and an iframe and assert that nothing executes (a `window.name` canary stays unset) and the sanitize notice lists the removals; resize to 375 and assert a re-audit happens; assert the same fixture twice gives byte-identical Report JSON.

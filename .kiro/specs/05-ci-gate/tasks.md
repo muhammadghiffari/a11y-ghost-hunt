@@ -17,7 +17,7 @@ Tasks marked with `*` are optional property-based tests. The pure modules (tasks
   - [ ]* 2.2 Write property test for the partition.
     - **Property 3: Baseline comparison is a partition**
     - **Validates: Requirements 2.1, 3.2**
-  - [ ]* 2.3 Write property test for the ratchet.
+  - [ ] 2.3 Write property test for the ratchet.
     - **Property 4: The ratchet never grows**
     - **Validates: Requirements 3.3**
   - [ ]* 2.4 Write property test for the round trip and bad input.
@@ -29,10 +29,10 @@ Tasks marked with `*` are optional property-based tests. The pure modules (tasks
 - [ ] 3. Gate
   - [ ] 3.1 Write `cli/gate.ts` (`evaluateGate`, `exitCode`) following design.md. Add `targetResult` to `tests/arbitraries.ts`.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 1.4_
-  - [ ]* 3.2 Write property test for impact monotonicity.
+  - [ ] 3.2 Write property test for impact monotonicity.
     - **Property 1: The impact gate is monotone**
     - **Validates: Requirements 2.2**
-  - [ ]* 3.3 Write property test for the level gate.
+  - [ ] 3.3 Write property test for the level gate.
     - **Property 2: The level gate is exact and monotone**
     - **Validates: Requirements 2.3**
   - [ ]* 3.4 Write property test for exit codes.
@@ -52,7 +52,7 @@ Tasks marked with `*` are optional property-based tests. The pure modules (tasks
     - **Validates: Requirements 4.3**
 
 - [ ] 5. The audit host (Playwright)
-  - [ ] 5.1 Write `cli/audit.ts`: glob expansion, size check, jsdom sanitize, `buildSrcdoc`, one Chromium instance for all targets, iframe host page, `acceptMessage`, `mapResults`, `buildReport`, cleanup in `finally`.
+  - [ ] 5.1 Write `cli/browserEntry.ts` and `cli/audit.ts`: glob expansion, size check, esbuild in-memory bundle of the core, sanitize and `buildSrcdoc` inside the Playwright page with the browser's `DOMParser` (no jsdom in the CLI), one Chromium instance for all targets, iframe host page, `acceptMessage`, `mapResults`, `buildReport`, cleanup in `finally`.
     - _Requirements: 1.1, 1.3, 1.5, 1.6_
   - [ ] 5.2 Write `cli/index.ts` (wire everything, exit codes, stderr one-liners, `--help`, `--out`, `--write-baseline`). Add the `bin` entry to `package.json` and the `cli` and `audit:demos` npm scripts (`audit:demos` runs the command from Requirement 6.2). Implement record mode (`--write-baseline` writes the file and exits 0 without evaluating the gate).
     - _Requirements: 1.2, 1.4, 3.3, 3.5_
@@ -64,9 +64,11 @@ Tasks marked with `*` are optional property-based tests. The pure modules (tasks
     - _Requirements: 6.2_
   - [ ] 6.2 Playwright parity test: for each demo, ghost ids from the app equal ghost ids from the CLI's JSON.
     - _Requirements: 6.3_
+  - [ ] 6.3 Write `tests/fixtures/parity-odd.html` (`<template>`, inline SVG with `xlink:href`, unclosed `<p>`, `<li>`, `<td>`) and extend the parity test: same sanitized HTML and same ghost ids from the app and the CLI.
+    - _Requirements: 6.5_
 
 - [ ] 7. The pipeline
-  - [ ] 7.1 Finish `.github/workflows/gate.yml` (the skeleton is in this pack): jobs, `needs` order, minimal `permissions`, Node 20 and npm cache, Chromium only, artifacts with `if: always()`, `concurrency`, deploy only from `main` with `VITE_BASE=/<repo>/`. Replace `<REPO>` placeholders.
+  - [ ] 7.1 Finish `.github/workflows/gate.yml` (the skeleton is `docs/ci/gate.reference.yml`): jobs, `needs` order, minimal `permissions`, Node 22 and npm cache, Chromium only except Firefox in `e2e` for the lens tests, artifacts with `if: always()`, `concurrency`, deploy only from `main` with `VITE_BASE=/<repo>/`. Replace `<REPO>` placeholders.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
   - [ ] 7.2 Enable GitHub Pages (Settings, Pages, Source: GitHub Actions), push, and confirm every job is green and the live URL works with no login.
     - _Requirements: 5.5_
@@ -74,6 +76,8 @@ Tasks marked with `*` are optional property-based tests. The pure modules (tasks
     - _Requirements: 5.1, 6.1_
   - [ ] 7.4 Add the README badge, the pipeline screenshot and the three-line "add the gate to your project" snippet.
     - _Requirements: 6.4_
+  - [ ] 7.5 Add the baseline limitation to the README: ids are rule plus selector, so inserting or removing a sibling can rename positional selectors and show known ghosts as new and fixed; use `--exact` only for static pages such as the demos.
+    - _Requirements: 3.7_
 
 - [ ] 8. Checkpoint
   - Full pipeline green on `main`; live URL opens; `npm run audit:demos` passes locally.

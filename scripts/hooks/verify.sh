@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Called by .kiro/hooks/verify-on-stop.json. Runs every cheap gate and reports all failures, not just the first.
+# Called by .kiro/hooks/verify-on-stop.json (Stop). Runs the fast gates, lint and typecheck, and reports all failures.
+# The unit and property tests run after each spec task instead (test-all.sh, PostTaskExec).
 cd "$(dirname "$0")/../.." || exit 0
 [ -f package.json ] || exit 0
 [ -d node_modules ] || { echo "verify: node_modules missing, run npm install"; exit 0; }
@@ -17,5 +18,4 @@ run() {
 
 run lint npm run -s lint
 run typecheck npm run -s typecheck
-run tests npm run -s test
 exit $status

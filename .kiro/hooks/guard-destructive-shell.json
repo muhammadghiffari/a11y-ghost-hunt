@@ -3,7 +3,7 @@
   "hooks": [
     {
       "name": "Guard destructive shell commands",
-      "description": "Denies shell permission requests that look destructive (rm -rf outside build folders, force push, hard reset, publish, curl piped to a shell, sudo). Exit code 2 denies, per the PermissionRequest docs.",
+      "description": "Denies shell permission requests that look destructive (rm -rf outside build folders, force push, hard reset, publish, curl piped to a shell, sudo). Exit code 2 denies, per the PermissionRequest docs. TEST ONCE: PermissionRequest needs IDE 1.4.236+ or CLI 3.4.0+ and fires only when a call would prompt; an auto-approved or policy-decided call skips it. Ask the agent to run `git reset --hard` in a scratch repo and confirm it is blocked and logged in .ghost-hunt/blocked-commands.log. If it does not block, change the trigger to PreToolUse (same matcher and script; exit 2 blocks there too).",
       "trigger": "PermissionRequest",
       "matcher": "shell",
       "action": { "type": "command", "command": "bash scripts/hooks/guard-shell.sh" },

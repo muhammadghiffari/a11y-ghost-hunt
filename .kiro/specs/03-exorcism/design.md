@@ -4,7 +4,7 @@
 Exorcism runs entirely in the parent page on the **Sanitized HTML string**: parse with `DOMParser`, resolve each ghost's selector to exactly one element, apply a recipe (attribute edits only), serialize, and feed the new string back into spec 01's audit. The audited iframe is never edited directly.
 
 Why this is safe and testable:
-- Selectors come from axe on the srcdoc, whose `<body>` is byte-identical to the sanitized body (spec 01, Requirement 2.2), so a selector resolves to the same element in the parent's parse.
+- Selectors come from axe on the srcdoc, whose `<body>` is byte-identical to the sanitized body (spec 01, Requirement 2.2). The `<head>` is not: the CSP `<meta>` shifts every head child by one. So Exorcism parses with `buildAuditDocument` (spec 01, Requirement 2.9), which has exactly the srcdoc's structure, resolves and edits there, then calls `stripInjected` before serializing. A selector therefore resolves to the element axe saw, in head and body alike.
 - Recipes are small pure functions over a DOM element. Safety invariants (text unchanged, element count unchanged, idempotent, reversible, deterministic) are properties we can check on generated documents.
 - Anything uncertain (ambiguous selector, missing data) is downgraded to manual rather than guessed.
 
@@ -47,7 +47,7 @@ export interface ApplyResult { html: string; changes: Change[]; skipped: { ghost
 ```
 
 ### `select.ts`
-`resolveSingle(doc: Document, target: string[]): Element | null`: returns the element only when `target.length === 1`, the selector is valid (try/catch) and `querySelectorAll` finds exactly one. `isPositionalHeadSelector(sel: string): boolean`: true when the selector starts with `head`, `meta`, `title` or `link` and contains `:nth-`.
+`resolveSingle(doc: Document, target: string[]): Element | null`: `doc` is always the audit document from `buildAuditDocument`. Returns the element only when `target.length === 1`, the selector is valid (try/catch), `querySelectorAll` finds exactly one element, and that element is not an inserted node (`[data-ghost-hunt-injected]`). `headSelectorProblem(doc, sel): string | null` (replaces the earlier `isPositionalHeadSelector`, which banned every positional head selector): for a selector whose match lies inside `<head>`, returns a reason when it matches zero, several, or an inserted node, else `null`. Positional head selectors are allowed when they are unique, because the audit document has the same head positions as the srcdoc.
 
 ### `contrast.ts`
 ```ts
@@ -58,7 +58,7 @@ export function fixForeground(fg: Rgb, bg: Rgb, target: number): Result<Rgb, 'UN
 `fixForeground`: if `contrastRatio(fg, bg) >= target` return `fg`. Otherwise scan `l` over 0, 0.5, ..., 100 (201 candidates) keeping hue and saturation of `fg`, convert each to 8-bit RGB, keep those with `contrastRatio(candidate, bg) >= target`, and return the one with the smallest `|l - l_current|` (ties: the lower `l`). No candidate: `UNREACHABLE`. Brute force on purpose: 201 evaluations is nothing, it is obviously correct, and it avoids reasoning about monotonicity. (Black or white always reaches at least 4.58:1 against any background, so 4.5:1 and 3:1 are always reachable.)
 
 ### `plan.ts`
-`planExorcism(ghosts: Ghost[], doc: Document): PlanItem[]`. For each ghost: look up the rule in `RECIPE_TABLE` (rule id -> mode, recipe id, title, description, input spec); check `resolveSingle` and `isPositionalHeadSelector`; for `color-contrast` check that `ghost.contrast` exists and both colors parse; otherwise return a manual item with `reason`. Prefill values are read from the document (first `h1`, `placeholder`, `name`).
+`planExorcism(ghosts: Ghost[], doc: Document): PlanItem[]` (`doc` from `buildAuditDocument`). For each ghost: look up the rule in `RECIPE_TABLE` (rule id -> mode, recipe id, title, description, input spec); check `resolveSingle` and `headSelectorProblem`; for `color-contrast` check that `ghost.contrast` exists and both colors parse; otherwise return a manual item with `reason`. Prefill values are read from the document (first `h1`, `placeholder`, `name`).
 
 ### `recipes/` (one file per recipe)
 ```ts
@@ -85,7 +85,22 @@ Inline-style helper `setInlineDeclaration(el, prop, value, important)`: parse th
 export function applyPlan(html: string, plan: PlanItem[], inputs: UserInputs, ghosts: Ghost[], parser: DOMParser): ApplyResult;
 export function revertChanges(html: string, changes: Change[], parser: DOMParser): string;
 ```
-`applyPlan`: parse once; for each plan item with mode auto (always) or assisted (when input present and valid) re-resolve the element, run the recipe, collect changes, record `skipped` for invalid input or unresolvable selector; serialize as `doctype + documentElement.outerHTML` (same serializer as spec 01). `revertChanges` walks the changes in reverse and restores each `before` (null removes the attribute; a `title` change with `before: null` removes the added element). Because `applyPlan` returns `ApplyResult.html` as the new source, the history stack stores plain strings and Undo is exact by construction; `revertChanges` exists so the Change records can be verified (Property 12) and could drive per-item undo later.
+`applyPlan`: build the audit document once (`buildAuditDocument(html, parser)`); for each plan item with mode auto (always) or assisted (when input present and valid) re-resolve the element, run the recipe, collect changes, record `skipped` for invalid input or unresolvable selector; call `stripInjected`; serialize as `doctype + documentElement.outerHTML` (same serializer as spec 01). `revertChanges` uses the same audit document so selectors in `Change` records resolve identically. `revertChanges` walks the changes in reverse and restores each `before` (null removes the attribute; a `title` change with `before: null` removes the added element). Because `applyPlan` returns `ApplyResult.html` as the new source, the history stores plain strings and Undo and Redo are exact by construction; `revertChanges` exists so the Change records can be verified (Property 12) and could drive per-item undo later.
+
+Preview (R7.5): `previewItem(html, item, inputs, ghosts, parser)` is `applyPlan` restricted to one plan item, returning its `changes` without touching the history. The UI renders those Changes; "Exorcise" then runs the real `applyPlan` on the same inputs. Because both are the same pure function on the same input, the preview cannot disagree with the result (Property 17).
+
+### `history.ts` (pure, no DOM)
+```ts
+export interface History { entries: readonly string[]; index: number }   // entries[0] is the original; index points at the current source
+export function createHistory(original: string): History;
+export function push(h: History, html: string): History;                 // drops entries after index (redo branch); drops entries[1] when length would exceed HISTORY_MAX; no-op when html equals the current source
+export function undo(h: History): History;                              // index - 1, floor 0
+export function redo(h: History): History;                              // index + 1, ceiling entries.length - 1
+export function reset(h: History): History;                             // index 0, entries kept (so redo works)
+export function current(h: History): string;
+export function canUndo(h: History): boolean; export function canRedo(h: History): boolean;
+```
+`HISTORY_MAX = 50` lives in `src/core/constants.ts`. Whole strings are stored; at 512 KB per source the cap bounds memory at about 25 MB in the worst case.
 
 ### `htmlDiff.ts`
 ```ts
@@ -100,7 +115,7 @@ The regexp must cover the whole string: add a final alternative `|[\s\S]` so str
 `GUIDANCE: Record<string, { why: string; how: string }>` for every rule id in the cheatsheet, plus `guidanceFor(ruleId, axeHelp, axeHelpUrl)` with the fallback.
 
 ### UI (`src/ui/components`)
-`ExorcismPanel` (tabs or sections: Auto, Assisted, Manual), `PlanItemCard`, `AssistedForm` (label, input, inline error with `aria-describedby`, "Decorative image" checkbox for images), `ExorcismSummary` (polite live region), `ChangeList`, `DiffView` (monospace, `+`/`-` prefixes plus a visually distinct style), `HistoryControls` ("Undo last", "Reset to original"). State: a `useExorcism` hook holding `history: string[]`, `inputs`, `lastApplied: Set<ghostId>` and the pre-apply audit snapshot used for the before/after summary.
+`ExorcismPanel` (tabs or sections: Auto, Assisted, Manual), `PlanItemCard`, `AssistedForm` (label, input, inline error with `aria-describedby`, "Decorative image" checkbox for images), `ExorcismSummary` (polite live region), `ChangeList`, `DiffView` (monospace, `+`/`-` prefixes plus a visually distinct style), `FixPreview` (the before/after Changes of one assisted or contrast item, with swatches and ratios for contrast, shown before "Exorcise"), `HistoryControls` ("Undo last", "Redo", "Reset to original", and the 49-change limit note). State: a `useExorcism` hook holding `history: History` (from `history.ts`), `inputs`, `lastApplied: Set<ghostId>` and the pre-apply audit snapshot used for the before/after summary.
 
 ## Data Models
 `PlanItem`, `Change`, `ApplyResult`, `UserInput(s)` above. Recipe table row:
@@ -119,7 +134,7 @@ Generators: `exorcismScenario` builds small HTML documents from a grammar (`img`
 **Validates: Requirements 1.1, 1.2**
 
 ### Property 2: Selectors that do not resolve to one element are never edited
-*For any* ghost whose selector matches zero or several elements, is not a single string, or is a positional head selector, the plan item is manual with a reason, and `applyPlan` leaves the document unchanged for it.
+*For any* ghost whose selector matches zero or several elements of the audit document, is not a single string, matches an inserted node, or points inside `<head>` without being unique there, the plan item is manual with a reason, and `applyPlan` leaves the document unchanged for it.
 **Validates: Requirements 1.3, 6.4**
 
 ### Property 3: Contrast fix meets the target
@@ -174,6 +189,14 @@ Generators: `exorcismScenario` builds small HTML documents from a grammar (`img`
 *For any* two token lists, the `keep` and `remove` tokens of `diffTokens` in order equal the first list, the `keep` and `add` tokens equal the second, and diffing a list with itself yields only `keep`.
 **Validates: Requirements 7.2**
 
+### Property 16: Undo, redo, undo restores the same source byte for byte
+*For any* original source and any sequence of pushes (including more than `HISTORY_MAX`, and pushes after an undo), `current(undo(redo(undo(h))))` equals `current(undo(h))` byte for byte, `current(redo(undo(h)))` equals `current(h)` whenever `canUndo(h)`, a push after an undo leaves `canRedo` false, `entries.length` never exceeds `HISTORY_MAX`, and `entries[0]` is always the original.
+**Validates: Requirements 5.4, 5.7, 5.8**
+
+### Property 17: The preview equals the apply
+*For any* scenario and any assisted or `color-contrast` plan item, the Changes returned by `previewItem` equal the Changes returned by `applyPlan` on that single item with the same inputs, and `previewItem` returns the same Changes when called twice.
+**Validates: Requirements 7.5**
+
 ## Error Handling
 | Situation | Behavior |
 |---|---|
@@ -183,8 +206,10 @@ Generators: `exorcismScenario` builds small HTML documents from a grammar (`img`
 | Re-audit times out after apply | Show the timeout error with Retry; the new source stays, Undo remains available |
 | Apply produced no changes | Message "Nothing to change"; no history entry |
 | Undo with empty history | Button disabled |
+| Redo with nothing to redo (none yet, or a fix was applied after an undo) | Button disabled |
+| History full (50 sources) | Oldest entry after the original is dropped; the note "Only the last 49 changes can be undone" is shown |
 
 ## Testing Strategy
-- **Property tests**: Properties 1-15 under jsdom. Shared `exorcismScenario` generator in `tests/arbitraries.ts`.
-- **Unit tests**: one table-driven test per recipe with a concrete before/after (for example `#767676` on `#ffffff` at 4.5 stays; `#999999` on `#ffffff` becomes a darker gray that passes), `setInlineDeclaration` preserving other declarations, guidance covers every cheatsheet rule id.
+- **Property tests**: Properties 1-17 under jsdom (Property 16 is DOM-free). Shared `exorcismScenario` generator in `tests/arbitraries.ts`.
+- **Unit tests**: one table-driven test per recipe with a concrete before/after (for example `#767676` on `#ffffff` at 4.5 stays; `#999999` on `#ffffff` becomes a darker gray that passes), `setInlineDeclaration` preserving other declarations, guidance covers every cheatsheet rule id, and a `meta-viewport` ghost with a positional selector is fixed on a page whose head has several `<meta>` elements (the review's selector-drift case).
 - **E2E (Playwright)**: on a bundled demo, "Exorcise all auto fixes" lowers the Haunting Level and creates no new ghosts; blank alt text shows the inline error and applies nothing; entering valid text fixes the `image-alt` ghost; "Undo last" restores the source textarea to exactly the original; the summary is announced (assert the live region text).

@@ -5,12 +5,14 @@ Two things live here: the **CLI** (`cli/`) and the **pipeline** (`.github/workfl
 
 Parity rule: the CLI does not have its own audit logic. It calls the same `sanitizeHtml`, `buildSrcdoc`, runner, `acceptMessage` and `mapResults` as the app. The only difference is the host that creates the iframe (Playwright instead of the React app). That is what makes the e2e parity test (app ids equal CLI ids) meaningful.
 
+One parser, one engine: the DOM-dependent steps (`sanitizeHtml`, `buildSrcdoc`) run inside the Playwright page with Chromium's own `DOMParser`, not in Node with jsdom. jsdom serializes odd markup (`<template>`, foreign content, unclosed tags) differently from a browser, which would make ghost ids diverge on exactly the pages where parity matters. The pure steps (`acceptMessage`, `mapResults`, `buildReport`, gate, formats) stay in Node.
+
 ```mermaid
 flowchart LR
   A[argv] --> P[parseCliArgs]
   P --> R[readTargets: glob, size check]
-  R --> S[sanitizeHtml + buildSrcdoc]
-  S --> B[Playwright page: sandboxed iframe + runner]
+  R --> S[Playwright page: bundled core, sanitizeHtml + buildSrcdoc with the browser DOMParser]
+  S --> B[same page: sandboxed iframe + runner]
   B --> M[acceptMessage + mapResults -> Report]
   M --> C[compareToBaseline]
   BL[(baseline.json)] --> C
@@ -71,9 +73,9 @@ Rules (matches Requirement 2): considered = new ids (or all when no baseline ent
 `formatText(gate, results)`, `formatJson(gate, results)`, `formatMarkdown(gate, results)`. All sort by target name, never read the clock or the environment. `escapeCell(text)` escapes `\`, `|`, backtick, `<`, `>`, `*`, `_`, `[`, `]`, replaces line breaks with a space, and truncates to 200 characters with an ellipsis character.
 
 ### `cli/audit.ts` (impure)
-1. Expand globs (`node:fs` `glob` on Node 22, or `fast-glob` if Node 20; pick the one already in the lockfile) and read files as UTF-8, rejecting files over `MAX_INPUT_BYTES`.
-2. Sanitize with `new JSDOM().window.DOMParser`; `buildSrcdoc(sanitized, nonce, width)`.
-3. Launch Chromium once and reuse it for all targets. For each target: `page.goto('about:blank')`; `page.evaluate` creates an `<iframe sandbox="allow-scripts">` sized to the width, sets `srcdoc`, listens for `message`, accepts only when `event.source === iframe.contentWindow`, and resolves with the raw data (or rejects after `AUDIT_TIMEOUT_MS`).
+1. Expand globs with `glob` from `node:fs/promises` (stable since Node 22.17; tech.md requires Node 22 or newer) and read files as UTF-8, rejecting files over `MAX_INPUT_BYTES`.
+2. Bundle the core once per process: esbuild's JS API builds `cli/browserEntry.ts` (which imports `sanitizeHtml` and `buildSrcdoc` from `src/core` and assigns them to `globalThis.__ghostCore`) as an IIFE in memory (`write: false`), so there is no stale bundle on disk. `src/core` itself stays free of globals.
+3. Launch Chromium once and reuse it for all targets. For each target: `page.goto('about:blank')`; `page.addScriptTag({ content: bundle })`; `page.evaluate` calls `__ghostCore.sanitizeHtml(html, new DOMParser())` and `__ghostCore.buildSrcdoc(...)`, creates an `<iframe sandbox="allow-scripts">` sized to the width, sets `srcdoc`, listens for `message`, accepts only when `event.source === iframe.contentWindow`, and resolves with the sanitize report and the raw data (or rejects after `AUDIT_TIMEOUT_MS`).
 4. In Node, validate with `acceptMessage` (schema and nonce) and map with `mapResults`; build the `Report` with `buildReport`.
 5. Close the browser in `finally`.
 
@@ -81,7 +83,7 @@ Rules (matches Requirement 2): considered = new ids (or all when no baseline ent
 Wires the pieces, maps errors to exit codes (`UsageError`, `BaselineError`, browser and timeout errors to 2), prints one-line errors to stderr (stack only with `GHOST_HUNT_DEBUG=1`).
 
 ### `.github/workflows/gate.yml`
-Common job skeleton: `runs-on: ubuntu-latest`, `actions/checkout@v4`, `actions/setup-node@v4` with `node-version: 20` and `cache: npm`, `npm ci`. Jobs `lint`, `typecheck`, `unit-and-property`, `build` (also uploads `dist` as an artifact), `e2e` (`npx playwright install --with-deps chromium`, `npm run test:e2e`, upload `playwright-report/` with `if: always()`), `self-audit`, `demo-audit` (writes `reports/demos.md`, appends to the step summary and uploads `reports/`), `deploy` (`if: github.event_name == 'push' && github.ref == 'refs/heads/main'`, uses `configure-pages@v5`, `upload-pages-artifact@v3`, `deploy-pages@v4`, `environment: github-pages`). The optional `kiro-review` job is included commented out.
+Common job skeleton: `runs-on: ubuntu-latest`, `actions/checkout@v4`, `actions/setup-node@v4` with `node-version: 22` and `cache: npm`, `npm ci`. Jobs `lint`, `typecheck`, `unit-and-property`, `build` (also uploads `dist` as an artifact), `e2e` (`npx playwright install --with-deps chromium firefox`, `npm run test:e2e`; the Firefox project runs only the lens tests, upload `playwright-report/` with `if: always()`), `self-audit`, `demo-audit` (writes `reports/demos.md`, appends to the step summary and uploads `reports/`), `deploy` (`if: github.event_name == 'push' && github.ref == 'refs/heads/main'`, uses `configure-pages@v5`, `upload-pages-artifact@v3`, `deploy-pages@v4`, `environment: github-pages`). The optional `kiro-review` job is included commented out.
 
 ### Demo baseline workflow (documented in README)
 1. Finish the demos. 2. `npm run cli -- audit "src/demo/*.html" --write-baseline baseline/demos.json --allow-growth`. 3. Commit. 4. From now on CI runs with `--exact`; if axe-core is upgraded, re-record on purpose and say so in the commit message.
@@ -149,5 +151,5 @@ Generators: `impactList` (ghost impacts), `targetResult` (a `Report` built from 
 - Property tests for Properties 1-9 against the pure modules, reusing `ghostList` and `axeResults` from spec 01.
 - Unit tests for `parseCliArgs` examples (each invalid combination), the markdown escaping table and the baseline error messages.
 - Integration test: run `cli/index.ts` as a child process on a tiny fixture and assert exit codes 0, 1 and 2 and the JSON shape.
-- E2E: parity test (app ids equal CLI ids for each demo) and the `demo-audit` command itself.
+- E2E: parity test (app ids equal CLI ids for each demo and for `tests/fixtures/parity-odd.html` with `<template>`, inline SVG and unclosed tags; for that fixture the sanitized HTML must also be equal) and the `demo-audit` command itself.
 - Pipeline: after the first push, break something on purpose on a branch (for example lower a contrast token) and confirm the right job turns red and the later jobs are skipped; keep a screenshot for the README and the video.

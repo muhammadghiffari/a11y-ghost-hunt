@@ -5,24 +5,26 @@ Tasks marked with `*` are optional property-based tests. Do the pure modules (ta
 - [ ] 1. Tokens, base styles and shell
   - [ ] 1.1 Write `src/ui/styles/tokens.css` exactly as in `design-system.md`, plus `base.css` (reset, typography, `:focus-visible` ring, 44 px targets, skip link, visually-hidden class, `color-scheme: dark`).
     - _Requirements: 5.1, 5.2, 5.5_
-  - [ ] 1.2 Write the shell: `App`, `SkipLink`, `SiteHeader`, `PageNav`, `SiteFooter`, headings and landmarks; `index.html` with `lang="en"` and a descriptive `<title>`.
+  - [ ] 1.2 Write the shell: `App`, `SkipLink`, `SiteHeader`, `PageNav`, `SiteFooter`, headings and landmarks; `app/index.html` (the tool's entry point; the root `index.html` belongs to the landing page, spec 06) with `lang="en"` and a descriptive `<title>`.
     - _Requirements: 1.1, 1.2_
   - [ ] 1.3 Write `layout.css` (two columns from 1024 px, stacked below, Stage as a named focusable scroll region, no horizontal page scroll at 320 px).
     - _Requirements: 1.3, 1.4, 5.3_
-  - [ ] 1.4 Write the token contrast unit test over the pair list.
+  - [ ] 1.4 Write the token contrast unit test over the "Contrast pairs" list in `design-system.md`, including the added pairs: `--text-muted` (fg-2) on the three surfaces, `--border-control` (line-strong) on the three surfaces as a UI pair, `--action-fg` on `--action-bg-hover` (accent-hover), and `--border-decor` (line) recorded as exempt. The test reads `tokens.css` so a changed hex value is caught.
     - **Property 10: The palette meets contrast**
     - **Validates: Requirements 5.1**
+  - [ ] 1.5 Font and icon setup: install `@fontsource-variable/newsreader`, `@fontsource-variable/geist`, `@fontsource-variable/geist-mono` and `lucide-react`; confirm each license in the installed package and add the notices to the credits; write `src/ui/styles/fonts.css` (Latin `wght` files only, `font-display: swap`, as in `design-system.md`); add the added primitives and semantic roles to `tokens.css`; switch components to the semantic names. Check in the Playwright request log that every font request is same-origin, and record the built font size against the ~150 KB target.
+    - _Requirements: 5.1, 5.5, 10.1_
 
 - [ ] 2. Marker layout (pure)
   - [ ] 2.1 Write `src/ui/state/markers.ts` (`MARKER_STYLE`, `layoutMarkers`) following the algorithm in design.md. Add `ghostList` and `stageSize` generators to `tests/arbitraries.ts`.
     - _Requirements: 2.2, 2.4, 2.6, 2.7_
-  - [ ]* 2.2 Write property test for bounds.
+  - [ ] 2.2 Write property test for bounds.
     - **Property 1: Markers stay inside the Stage**
     - **Validates: Requirements 2.1, 2.6**
   - [ ]* 2.3 Write property test for determinism.
     - **Property 2: Layout is deterministic**
     - **Validates: Requirements 2.6**
-  - [ ]* 2.4 Write property test for distinct positions (include 60 ghosts with identical rects).
+  - [ ] 2.4 Write property test for distinct positions (include 60 ghosts with identical rects).
     - **Property 3: No two markers share a position**
     - **Validates: Requirements 2.6**
   - [ ]* 2.5 Write property test for the cap and counts.
@@ -87,7 +89,7 @@ Tasks marked with `*` are optional property-based tests. Do the pure modules (ta
     - _Requirements: 8.2, 8.4, 8.6_
 
 - [ ] 10. Self-audit, privacy and keyboard
-  - [ ] 10.1 Write `scripts/audit-self.ts` (or a Playwright spec) that audits the built app in the three states with `AXE_TAGS`, excludes the iframe content, prints every violation, and exits non-zero on serious or critical. Wire `npm run audit:self`.
+  - [ ] 10.1 Write `scripts/audit-self.ts` (or a Playwright spec) that audits the built app (served at `app/` under the base path) in the three states with `AXE_TAGS`, excludes the iframe content, prints every violation, and exits non-zero on serious or critical. Wire `npm run audit:self`. Spec 06 adds the landing page (`/`) to the same script.
     - _Requirements: 7.1, 7.2_
   - [ ] 10.2 Fix every violation found. If a moderate or minor violation stays, write it with the reason in `docs/KNOWN_ISSUES.md`.
     - _Requirements: 7.2_
@@ -102,7 +104,7 @@ Tasks marked with `*` are optional property-based tests. Do the pure modules (ta
 
 - [ ] 11. Checkpoint
   - `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:e2e`, `npm run audit:self` green.
-  - Take screenshots to `docs/media/`: first-run, Haunted Cursed Bakery with markers, Ledger, meter before and after, flashlight lens.
+  - Take screenshots to `docs/media/`: first-run, Haunted Cursed Bakery with markers, Ledger, meter before and after, color-vision lens (flashlight only if its stretch task shipped).
   - Zoom to 200% and 400% and check by hand. Check the Escape behavior on a marker label.
   - Record in `docs/KIRO_USAGE.md` how the UI specs and the design-system steering file were used (did Kiro follow the tokens without being told again?).
 

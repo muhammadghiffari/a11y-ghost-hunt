@@ -146,15 +146,15 @@ Flashlight overlay: a div with `inset: 0; pointer-events: none; background: radi
 **Validates: Requirements 9.1, 9.3**
 
 ### Property 10: Tab order shape
-*For any* candidates, the ordered list contains exactly those with `tabindex` null or >= 0, numbered 1..n; every positive-tabindex element comes before every other element, in ascending (tabindex, docIndex) order; the rest are in ascending `docIndex` order.
+[STRETCH property, keyboard candles lens.] *For any* candidates, the ordered list contains exactly those with `tabindex` null or >= 0, numbered 1..n; every positive-tabindex element comes before every other element, in ascending (tabindex, docIndex) order; the rest are in ascending `docIndex` order.
 **Validates: Requirements 5.1**
 
 ### Property 11: Tab order ignores input order and is stable
-*For any* candidates with distinct `docIndex`, shuffling the input never changes the output, and `orderTabbables` applied to its own output (stripped of `order`) gives the same output.
+[STRETCH property, keyboard candles lens.] *For any* candidates with distinct `docIndex`, shuffling the input never changes the output, and `orderTabbables` applied to its own output (stripped of `order`) gives the same output.
 **Validates: Requirements 5.1**
 
 ### Property 12: One note per positive tabindex
-*For any* ordered list, `keyboardNotes` returns exactly one note for each element with a positive `tabindex`, none for the others, and each note mentions its tabindex value and order.
+[STRETCH property, keyboard candles lens.] *For any* ordered list, `keyboardNotes` returns exactly one note for each element with a positive `tabindex`, none for the others, and each note mentions its tabindex value and order.
 **Validates: Requirements 5.4**
 
 ### Property 13: Contrast under simulation is well-formed
@@ -180,6 +180,6 @@ Flashlight overlay: a div with `inset: 0; pointer-events: none; background: radi
 | Unparseable color string | `Result` error; the Ledger shows "color unavailable" instead of swatches |
 
 ## Testing Strategy
-- **Property tests**: Properties 1-15 (14 and 15 are stretch). Generators: `rgb`, `tabbableList` (with duplicates in `tabindex`, negatives, nulls), `hexColor` with invalid strings mixed in.
+- **Property tests**: Properties 1-15 (10-12 belong to the stretch keyboard lens; 14 and 15 are stretch). Generators: `rgb`, `tabbableList` (with duplicates in `tabindex`, negatives, nulls), `hexColor` with invalid strings mixed in.
 - **Unit tests**: published reference values for each matrix (a pure red, green, blue and white through each type, with tolerance 1), `describeLenses` strings, `keyboardNotes` text.
-- **E2E (Playwright)**: toggle each lens and assert `aria-pressed`; with deuteranopia on, assert the iframe's computed `filter` references `ghost-cvd-deuteranopia`; move the flashlight with the X range input and assert the CSS variable changes; on a fixture with N tabbables and one `tabindex="5"`, assert N candles, N list items and one note; assert the lens bar passes the self-audit (see spec 04).
+- **E2E (Playwright)**: toggle each lens and assert `aria-pressed`; with deuteranopia on, assert the iframe's computed `filter` references `ghost-cvd-deuteranopia`; move the flashlight with the X range input and assert the CSS variable changes; on a fixture with N tabbables and one `tabindex="5"`, assert N candles, N list items and one note; assert the lens bar passes the self-audit (see spec 04). The lens tests run in a Chromium and a Firefox project (Requirement 3.7); every other e2e test stays Chromium-only. The pixel-sample test screenshots a solid color block under each filter and compares the center pixel with `simulateColor`.

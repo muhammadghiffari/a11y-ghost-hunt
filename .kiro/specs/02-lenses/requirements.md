@@ -5,7 +5,7 @@ Lenses let a developer *experience* a page the way people with different abiliti
 
 Lenses are simulations for building empathy and finding problems. They are not diagnoses and never replace testing with people. This spec also holds the shared color utilities that spec 03 (Exorcism) reuses.
 
-Depends on spec 01 (`AuditFrame`, runner, `Rect`). Priority tags: **[MVP]** / **[STRETCH]**.
+Depends on spec 01 (`AuditFrame`, runner, `Rect`). Priority tags: **[MVP]** / **[STRETCH]**. MVP freeze (see `product.md`): Low vision and Color vision ship in the MVP; Flashlight and Keyboard candles are the first stretch items.
 
 ## Glossary
 - **Stage**: the area that shows the audited page (iframe) and the ghost markers above it.
@@ -19,7 +19,7 @@ Depends on spec 01 (`AuditFrame`, runner, `Rect`). Priority tags: **[MVP]** / **
 **User Story:** As a developer, I want one place to switch lenses on and off, so that I can compare how the page feels with each.
 
 #### Acceptance Criteria
-1. THE System SHALL provide a Lens bar with one toggle button per lens (Low vision, Flashlight, Color vision, Keyboard candles), each exposing its state with `aria-pressed`.
+1. THE System SHALL provide a Lens bar with one toggle button per built lens (Low vision and Color vision in the MVP; Flashlight and Keyboard candles once their stretch tasks are done), each exposing its state with `aria-pressed`. THE Lens bar SHALL NOT show a toggle for a lens that is not built.
 2. THE System SHALL allow several lenses at once, and SHALL apply their effects only to the Stage content, never to the app's own controls, text or ghost markers.
 3. WHILE at least one lens is on, THE System SHALL show a text summary (for example "Lenses on: Low vision, Color vision (deuteranopia)") and a "Reset lenses" button.
 4. THE Lens state SHALL default to all lenses off, and "Reset lenses" SHALL restore exactly the default state.
@@ -44,8 +44,9 @@ Depends on spec 01 (`AuditFrame`, runner, `Rect`). Priority tags: **[MVP]** / **
 4. EVERY matrix row SHALL sum to 1 within 0.001, so that neutral grays stay neutral.
 5. THE System SHALL provide `simulateColor(rgb, type)` returning integer channels in 0 to 255 (applying the matrix in linear RGB and clamping), used wherever a swatch must be shown under the active simulation.
 6. FOR every `color-contrast` ghost that carries contrast data, THE Ledger SHALL be able to show the foreground and background swatches, the normal contrast ratio, and the ratio under the active simulation (via `contrastUnderSimulation`).
+7. THE System SHALL support the lenses in current Chrome, Edge and Firefox and SHALL treat Safari as best effort, and THE About section SHALL say so. THE e2e suite SHALL run the lens tests in Chromium and Firefox, and in both engines a pixel sampled from a solid color block under each color-vision filter SHALL match `simulateColor` within a per-channel tolerance recorded in the test (start at 3).
 
-### Requirement 4: Flashlight lens [MVP]
+### Requirement 4: Flashlight lens [STRETCH]
 **User Story:** As a developer, I want to look at the page through a small circle of light, so that I feel how a restricted field of view hides context.
 
 #### Acceptance Criteria
@@ -54,7 +55,7 @@ Depends on spec 01 (`AuditFrame`, runner, `Rect`). Priority tags: **[MVP]** / **
 3. THE overlay SHALL NOT intercept pointer or keyboard events (`pointer-events: none`), and SHALL NOT trap focus.
 4. THE light radius SHALL be adjustable from 80 to 400 px (default 180) and SHALL be clamped to that range.
 
-### Requirement 5: Keyboard candles lens [MVP]
+### Requirement 5: Keyboard candles lens [STRETCH]
 **User Story:** As a developer, I want to see the real tab order drawn on the page, so that I can find skipped, scrambled or trapped focus.
 
 #### Acceptance Criteria

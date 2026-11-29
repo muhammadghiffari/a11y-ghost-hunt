@@ -72,7 +72,7 @@ export function levelChangeText(before: number, after: number): string; // "62 t
 `useAppState` holds `source`, `width`, `selectedGhostId`, `filters`, `motionReduced`. Audit state comes from `useAudit` (spec 01), lens state from spec 02, exorcism state from `useExorcism` (spec 03). `announce(text)` writes to the status region by clearing it, then setting the text in a microtask-later update, so identical consecutive messages are still announced.
 
 ### Styles (`src/ui/styles`)
-`tokens.css` (first, as in design-system.md) -> `base.css` (reset, typography, focus ring, targets) -> `layout.css` (grid at >= 1024 px, stacked below) -> `components.css` -> `motion.css` (ambient animation, keyed on `prefers-reduced-motion` and `html[data-motion="reduced"]`) -> `forced-colors.css` [STRETCH]. No inline styles except the computed marker positions, and no `!important`.
+`tokens.css` (first, as in design-system.md) -> `fonts.css` (self-hosted Latin `@font-face` rules, shared with the landing page, spec 06) -> `base.css` (reset, typography, focus ring, targets) -> `layout.css` (grid at >= 1024 px, stacked below) -> `components.css` -> `motion.css` (ambient animation, keyed on `prefers-reduced-motion` and `html[data-motion="reduced"]`) -> `forced-colors.css` [STRETCH]. No inline styles except the computed marker positions, and no `!important`.
 
 ### Accessibility details that are easy to get wrong
 - The Stage scroll region is focusable (`tabindex="0"`) and named, so keyboard users can scroll the Haunted Page.
@@ -133,7 +133,7 @@ Generators: `ghostList` (0-120 ghosts with random impact, species, rects that ma
 **Validates: Requirements 4.1, 4.2, 4.3**
 
 ### Property 10: The palette meets contrast
-For every foreground and background token pair declared in `tokens.css` for use together (a list in the test), the WCAG contrast ratio is at least 4.5 for text pairs and at least 3 for UI pairs. (Example-based over a finite list, but written as a property over the list so adding a token without a pair fails review.)
+For every foreground and background token pair declared in `tokens.css` for use together (the "Contrast pairs" list in `design-system.md`, written against the semantic role names and resolved to hex by the test), the WCAG contrast ratio is at least 4.5 for text pairs and at least 3 for UI pairs. (Example-based over a finite list, but written as a property over the list so adding a token without a pair fails review.)
 **Validates: Requirements 5.1**
 
 ### Property 11: Deep links round-trip

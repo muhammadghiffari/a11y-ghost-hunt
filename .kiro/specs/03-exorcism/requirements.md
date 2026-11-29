@@ -24,7 +24,7 @@ Depends on spec 01 (ghosts, report, diff, `useAudit`) and spec 02 (`core/color.t
 #### Acceptance Criteria
 1. FOR a list of ghosts, THE System SHALL produce exactly one plan item per ghost, in the same order, each with: ghost id, rule id, mode, recipe id (or none), a title, and a plain-language description of the change that will be made.
 2. THE mode SHALL follow the table in `.kiro/steering/axe-rules-cheatsheet.md` (auto: `color-contrast`, `link-in-text-block`, `meta-viewport`, `tabindex`, `scrollable-region-focusable`; assisted: `html-has-lang`, `document-title`, `image-alt`, `button-name`, `link-name`, `select-name`, `label`; manual: everything else).
-3. THE System SHALL downgrade a ghost to manual, with a stated reason, WHEN its target is not a single selector string, WHEN the selector resolves to anything other than exactly one element in the Sanitized HTML, or WHEN the selector points inside `<head>` and uses a positional pseudo-class (`:nth-child`, `:nth-of-type` and similar).
+3. THE System SHALL resolve every ghost selector against the audited document (spec 01, Requirement 2.9: the Sanitized HTML plus the nodes `buildSrcdoc` inserts into `<head>`), never against a plain parse of the Sanitized HTML. THE System SHALL downgrade a ghost to manual, with a stated reason, WHEN its target is not a single selector string, WHEN the selector resolves to anything other than exactly one element of the audited document, or WHEN the selector points inside `<head>` and is not unique there (it matches no element, several elements, or one of the inserted nodes).
 4. THE System SHALL downgrade a `color-contrast` ghost to manual WHEN its contrast data is missing or its colors cannot be parsed.
 5. THE plan SHALL be computed from the current source and SHALL be recomputed whenever the source changes.
 
@@ -65,6 +65,8 @@ Depends on spec 01 (ghosts, report, diff, `useAudit`) and spec 02 (`core/color.t
 4. THE System SHALL keep a history of sources so that "Undo last" restores the previous source exactly and re-audits, and "Reset to original" restores the first source.
 5. WHEN new ghosts appear after applying fixes, THE summary SHALL say so explicitly and list them; the System SHALL NOT hide or exclude them.
 6. THE System SHALL disable apply controls while an audit is running.
+7. AFTER an undo, THE System SHALL offer "Redo", which restores the source that the undo replaced, byte for byte, and re-audits; WHEN a new fix is applied after an undo, THE System SHALL discard the redo entries; WHEN there is nothing to undo or redo, the matching control SHALL be disabled. "Reset to original" SHALL behave like repeated undo, so Redo can step forward again.
+8. THE history SHALL hold at most `HISTORY_MAX` (50) sources including the original; WHEN an apply would exceed it, THE System SHALL drop the oldest entry after the original (the original is always kept for "Reset to original") and SHALL say in the history controls that only the last 49 changes can be undone.
 
 ### Requirement 6: Safety invariants [MVP]
 **User Story:** As a developer, I want a guarantee that fixes cannot damage my page, so that I can trust the tool with real code.
@@ -84,3 +86,4 @@ Depends on spec 01 (ghosts, report, diff, `useAudit`) and spec 02 (`core/color.t
 2. THE System SHALL show a diff of original and fixed source tokenized by tag and text, marking additions with `+` and removals with `-` (never color alone), collapsing long unchanged runs into "N unchanged".
 3. THE System SHALL let the user download the fixed HTML as `<name>-exorcised.html`.
 4. THE tokenization SHALL be lossless: joining the tokens SHALL return the original string.
+5. BEFORE an assisted fix or a `color-contrast` fix is applied, THE System SHALL show a before/after preview of exactly the Changes that applying it would make (attribute or title, before and after value; for contrast also both colors as swatches with their text values and both contrast ratios), and SHALL apply nothing until the user confirms with "Exorcise". THE previewed Changes SHALL equal the Changes of the apply that follows.

@@ -23,7 +23,7 @@ Priority tags: **[MVP]** must ship; **[STRETCH]** only after every MVP item in s
 #### Acceptance Criteria
 1. THE CLI SHALL be invoked as `ghost-hunt audit <target...> [options]` (and as `npm run cli -- audit ...` in the repo), where each target is a path or a glob to local `.html` or `.htm` files, and SHALL exit with an error and no audit WHEN no target matches.
 2. THE CLI SHALL support the options `--fail-on <minor|moderate|serious|critical|none>` (default `serious`), `--max-level <0-100>`, `--baseline <file>`, `--write-baseline <file>`, `--allow-growth`, `--exact`, `--format <text|json|md>` (default `text`), `--out <file>`, `--width <375|768|1280>` (default 1280) and `--help`, parsed with Node's `util.parseArgs` in strict mode.
-3. FOR each target THE CLI SHALL read the file (rejecting files over `MAX_INPUT_BYTES`), sanitize it with the same `sanitizeHtml` (using jsdom's `DOMParser`), build the same srcdoc, run the same runner in a sandboxed iframe inside Playwright Chromium, validate the message with the same schema and nonce rules, and map it with the same `mapResults`.
+3. FOR each target THE CLI SHALL read the file (rejecting files over `MAX_INPUT_BYTES`), sanitize it with the same `sanitizeHtml` and build the same srcdoc inside the Playwright Chromium page using the browser's own `DOMParser` (the `src/core` code is bundled with esbuild and injected into the page; the CLI SHALL NOT depend on jsdom), run the same runner in a sandboxed iframe in that page, validate the message with the same schema and nonce rules, and map it with the same `mapResults`.
 4. THE CLI SHALL exit with code 0 WHEN the gate passes, 1 WHEN the gate fails, and 2 WHEN there is a usage or runtime error (unknown option, bad value, unreadable file, browser failure, audit timeout, baseline problem). Errors SHALL print one clear sentence to stderr and SHALL NOT print a stack trace unless `GHOST_HUNT_DEBUG=1`.
 5. THE CLI SHALL NOT make any network request and SHALL only read the targets and the baseline, and write only the `--out` and `--write-baseline` files (and append to `GITHUB_STEP_SUMMARY` when set).
 6. THE CLI SHALL print the Sanitizer's removal counts per target, so a user knows when their file had scripts stripped before auditing.
@@ -48,6 +48,7 @@ Priority tags: **[MVP]** must ship; **[STRETCH]** only after every MVP item in s
 4. IF the baseline file is unreadable, not valid JSON, or fails schema validation, THEN THE CLI SHALL exit with code 2 and a message naming the problem.
 5. WHEN `--write-baseline` is given THE CLI SHALL run in record mode: it SHALL write the file and exit 0 if the audits themselves succeeded, without evaluating the gate, and it SHALL NOT require `--baseline` to point at an existing file (the first recording has no baseline yet).
 6. IF the baseline's `axeVersion` differs from the installed axe-core version, THEN THE CLI SHALL exit with code 2 with the message "Baseline was recorded with axe-core X; re-record it with --write-baseline --allow-growth" (ghost ids can change between axe versions, so silent mismatches are worse than a stop).
+7. THE README SHALL state that a ghost id is built from the rule id and the selector, so inserting or removing a sibling element can rename positional selectors and make known ghosts show up as new and fixed; it SHALL recommend `--exact` only for static pages such as the demos.
 
 ### Requirement 4: Reports [MVP]
 **User Story:** As a reviewer, I want the result in the format of my tool, so that I can read it in the terminal, parse it, or see it on the pull request.
@@ -64,8 +65,8 @@ Priority tags: **[MVP]** must ship; **[STRETCH]** only after every MVP item in s
 
 #### Acceptance Criteria
 1. THE workflow `.github/workflows/gate.yml` SHALL run on every push and pull request and SHALL have these jobs in this order, each `needs:` the previous one: `lint`, `typecheck`, `unit-and-property`, `build`, `e2e`, `self-audit`, `demo-audit`, and then `deploy`.
-2. EACH job SHALL use Node 20 with the npm cache, `npm ci`, and the minimal `permissions` it needs (`contents: read`, and for `deploy` only `pages: write` and `id-token: write`).
-3. THE `e2e`, `self-audit` and `demo-audit` jobs SHALL install only Chromium for Playwright.
+2. EACH job SHALL use Node 22 with the npm cache, `npm ci`, and the minimal `permissions` it needs (`contents: read`, and for `deploy` only `pages: write` and `id-token: write`).
+3. THE `self-audit` and `demo-audit` jobs SHALL install only Chromium for Playwright; THE `e2e` job SHALL install Chromium and Firefox, and SHALL run only the lens tests in Firefox (spec 02, Requirement 3.7).
 4. THE pipeline SHALL upload the Playwright report, the CLI reports (`reports/`) and the self-audit output as artifacts with `if: always()`, so a failure can be inspected.
 5. THE `deploy` job SHALL run only on a push to `main`, only after every earlier job has passed, SHALL build with `VITE_BASE=/<repo name>/` and SHALL publish to GitHub Pages; pull requests SHALL never deploy.
 6. THE workflow SHALL use a `concurrency` group that cancels older runs of the same branch, and SHALL NOT reference any secret in the MVP jobs.
@@ -78,6 +79,7 @@ Priority tags: **[MVP]** must ship; **[STRETCH]** only after every MVP item in s
 2. THE `demo-audit` job SHALL run `ghost-hunt audit src/demo/*.html --baseline baseline/demos.json --exact --fail-on none --format md` and SHALL fail IF the ghosts found differ from `baseline/demos.json`. THE baseline SHALL be created once with `--write-baseline baseline/demos.json --allow-growth` after the demos are final, and committed.
 3. AN e2e test SHALL audit each demo in the app and run the CLI on the same file, and SHALL assert that the two sets of ghost ids are equal (parity).
 4. THE README SHALL show the CI badge, a screenshot of the staged jobs, and a three-line snippet showing how another project would add the gate.
+5. THE parity test SHALL also cover `tests/fixtures/parity-odd.html`, a fixture with `<template>` content, inline SVG (including `xlink:href`) and unclosed tags (`<p>`, `<li>`, `<td>`), and SHALL assert that the app and the CLI give the same sanitized HTML and the same ghost ids for it.
 
 ### Requirement 7: Kiro headless review [STRETCH]
 **User Story:** As a maintainer, I want an advisory AI review in CI, so that the pipeline shows Kiro working outside the IDE.

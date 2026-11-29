@@ -1,15 +1,15 @@
 # Implementation Plan: Lenses
 
-Depends on spec 01 tasks 1-8 (scaffold, types, runner, AuditFrame). `*` = optional property-based test. Commit format: `feat(lenses): <what> [02-R<n>]`.
+Depends on spec 01 tasks 1-8 (scaffold, types, runner, AuditFrame). `*` = optional property-based test. Tasks tagged [STRETCH] (flashlight and keyboard candles, tasks 4, 5, 6.4, 6.5, 8.2, 9, 10) wait until every MVP task in specs 01-06 is green; see the cut order in `product.md`. Commit format: `feat(lenses): <what> [02-R<n>]`.
 
 - [ ] 1. Color utilities
   - [ ] 1.1 Write `src/core/color.ts` (`parseColor`, `toHex`, `relativeLuminance`, `contrastRatio`).
     - Add `rgb` and `hexColor` generators to `tests/arbitraries.ts` (hexColor must also yield invalid strings).
     - _Requirements: 9.1, 9.2, 9.3_
-  - [ ]* 1.2 Write property test for formatting and parsing.
+  - [ ] 1.2 Write property test for formatting and parsing.
     - **Property 9: Color formatting round trip**
     - **Validates: Requirements 9.1, 9.3**
-  - [ ]* 1.3 Write property tests for contrast and luminance.
+  - [ ] 1.3 Write property tests for contrast and luminance.
     - **Property 7: Contrast ratio laws**
     - **Property 8: Luminance bounds and monotonicity**
     - **Validates: Requirements 9.2**
@@ -39,12 +39,12 @@ Depends on spec 01 tasks 1-8 (scaffold, types, runner, AuditFrame). `*` = option
     - **Property 6: The SVG filter is generated from the matrices**
     - **Validates: Requirements 3.2**
 
-- [ ] 4. Runner extension for tabbables
+- [ ] 4. [STRETCH] Runner extension for tabbables (keyboard candles lens)
   - [ ] 4.1 Extend `src/runner/runner.js` to collect `tabbables` as described in design.md and add the optional field to the zod `RunnerMessageSchema`.
     - Spec 01 tests must still pass unchanged.
     - _Requirements: 5.2_
 
-- [ ] 5. Tab order
+- [ ] 5. [STRETCH] Tab order (keyboard candles lens)
   - [ ] 5.1 Write `src/core/tabOrder.ts` (`orderTabbables`, `keyboardNotes`).
     - Add the `tabbableList` generator (duplicate tabindex values, negatives, nulls, distinct docIndex).
     - _Requirements: 5.1, 5.4_
@@ -57,15 +57,15 @@ Depends on spec 01 tasks 1-8 (scaffold, types, runner, AuditFrame). `*` = option
     - **Validates: Requirements 5.4**
 
 - [ ] 6. Lens UI
-  - [ ] 6.1 Write `LensBar` (four toggle buttons with `aria-pressed`, summary line, "Reset lenses"), wired to one `LensState` in `src/ui/state`.
+  - [ ] 6.1 Write `LensBar` (one toggle button with `aria-pressed` per built lens, summary line, "Reset lenses"), wired to one `LensState` in `src/ui/state`.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
   - [ ] 6.2 Write `LowVisionControls` (two labelled ranges with visible values) and apply `filter: blur() contrast()` to the iframe element; add the caption.
     - _Requirements: 2.1, 2.2, 2.4_
   - [ ] 6.3 Write `CvdSelect` (radio group) and apply `filter: url(#ghost-cvd-<type>)` to the iframe element; show a notice if the filter cannot apply.
     - _Requirements: 3.1, 3.2_
-  - [ ] 6.4 Write `Flashlight` (overlay with CSS variables, pointer tracking on the Stage wrapper, X/Y/radius range inputs, `pointer-events: none`).
+  - [ ] 6.4 [STRETCH] Write `Flashlight` (overlay with CSS variables, pointer tracking on the Stage wrapper, X/Y/radius range inputs, `pointer-events: none`).
     - _Requirements: 4.1, 4.2, 4.3, 4.4_
-  - [ ] 6.5 Write `CandleLayer` (SVG trail and numbered candles, `aria-hidden`, not focusable) and `KeyboardList` (`<ol>` with position, tag or role, name; notes for positive tabindex; the markup-versus-browser caveat; the 200 cap message).
+  - [ ] 6.5 [STRETCH] Write `CandleLayer` (SVG trail and numbered candles, `aria-hidden`, not focusable) and `KeyboardList` (`<ol>` with position, tag or role, name; notes for positive tabindex; the markup-versus-browser caveat; the 200 cap message).
     - _Requirements: 5.3, 5.4, 5.5, 5.6, 5.7_
 
 - [ ] 7. Ledger swatch data
@@ -73,8 +73,12 @@ Depends on spec 01 tasks 1-8 (scaffold, types, runner, AuditFrame). `*` = option
     - _Requirements: 3.6_
 
 - [ ] 8. E2E
-  - [ ] 8.1 Playwright: toggles and `aria-pressed`; the CVD filter reference on the iframe; flashlight X input changes the CSS variable; fixture with N tabbables and one `tabindex="5"` gives N candles, N list items and one note; the lens bar has no serious or critical axe violations.
-    - _Requirements: 1.1, 3.2, 4.2, 5.3, 5.4, 5.5_
+  - [ ] 8.1 Playwright: toggles and `aria-pressed`; the CVD filter reference on the iframe; the lens bar has no serious or critical axe violations.
+    - _Requirements: 1.1, 3.2_
+  - [ ] 8.2 [STRETCH] Playwright, once tasks 6.4 and 6.5 are done: flashlight X input changes the CSS variable; fixture with N tabbables and one `tabindex="5"` gives N candles, N list items and one note.
+    - _Requirements: 4.2, 5.3, 5.4, 5.5_
+  - [ ] 8.3 Add a Firefox project to `playwright.config.ts` limited to the lens tests, and a pixel-sample test: a solid color block under each color-vision filter matches `simulateColor` within the recorded tolerance in Chromium and Firefox. Name the supported browsers (current Chrome, Edge, Firefox; Safari best effort) in the About section.
+    - _Requirements: 3.7_
 
 - [ ] 9. [STRETCH] Focus visibility and phantom ghosts
   - [ ] 9.1 Write `src/lenses/focusVisibility.ts` and the runner snapshot step.

@@ -3,6 +3,9 @@
 # Reads the hook event JSON on stdin. Exit 2 = deny (per Kiro's PermissionRequest docs), exit 0 = no objection.
 # The whole stdin payload is scanned as text, so this does not depend on the exact JSON shape.
 # This is a seat belt for accidents, not a security boundary.
+# TEST ONCE: PermissionRequest fires only when a call would prompt (auto-approved calls skip it). Ask the agent to run
+# `git reset --hard` in a scratch repo and check it is blocked and logged. If it is not blocked, switch the hook's trigger
+# to PreToolUse (same matcher "shell", same script; exit 2 blocks there too).
 cd "$(dirname "$0")/../.." 2>/dev/null || true
 payload="$(cat)"
 

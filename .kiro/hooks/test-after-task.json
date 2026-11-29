@@ -1,0 +1,12 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Test after each spec task",
+      "description": "Runs the unit and property tests (npm run test) after a spec task finishes, so a task is never reported done while the suite is red. Lint and typecheck run on every Stop (verify-on-stop.json).",
+      "trigger": "PostTaskExec",
+      "action": { "type": "command", "command": "bash scripts/hooks/test-all.sh" },
+      "timeout": 300
+    }
+  ]
+}
