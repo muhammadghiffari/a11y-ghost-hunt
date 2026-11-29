@@ -1,0 +1,12 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Verify when the agent stops",
+      "description": "Runs lint, typecheck and the unit and property tests when the agent finishes a turn, so a task is never reported done while the gates are red.",
+      "trigger": "Stop",
+      "action": { "type": "command", "command": "bash scripts/hooks/verify.sh" },
+      "timeout": 300
+    }
+  ]
+}

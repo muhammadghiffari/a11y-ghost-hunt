@@ -1,0 +1,185 @@
+# Staged quality gates for A11y Ghost Hunt (spec 05-ci-gate, Requirement 5).
+# Each job `needs` the previous one, so the Actions graph reads as a pipeline:
+#   lint -> typecheck -> unit-and-property -> build -> e2e -> self-audit -> demo-audit -> deploy
+#
+# Notes
+# - Jobs that need the built app run `npm run build` themselves (cheap, and it keeps jobs independent).
+# - Playwright installs Chromium only.
+# - No secrets are used by the MVP jobs.
+name: gate
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  typecheck:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+
+  unit-and-property:
+    needs: typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run test
+
+  build:
+    needs: unit-and-property
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore
+
+  self-audit:
+    needs: e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: mkdir -p reports
+      - run: npm run audit:self
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: self-audit
+          path: reports/
+          if-no-files-found: ignore
+
+  demo-audit:
+    needs: self-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: mkdir -p reports
+      # Golden check: the three demos must produce exactly the ghosts in baseline/demos.json.
+      # The CLI also appends the markdown report to the job summary ($GITHUB_STEP_SUMMARY).
+      - run: npm run audit:demos -- --format md --out reports/demos.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-audit
+          path: reports/
+          if-no-files-found: ignore
+
+  deploy:
+    needs: demo-audit
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          # GitHub Pages serves project sites under /<repo-name>/
+          VITE_BASE: /${{ github.event.repository.name }}/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  # ---------------------------------------------------------------------------
+  # [STRETCH] Advisory Kiro review (Requirement 7). Disabled by default.
+  # Before enabling: (1) add the repository secret KIRO_API_KEY (headless mode may need a paid
+  # Kiro plan), (2) take the install command and the exact flags from the current Kiro CLI docs
+  # (https://kiro.dev/docs/cli/), (3) keep it read-only and advisory (not in `deploy`'s needs).
+  #
+  # kiro-review:
+  #   if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+  #   runs-on: ubuntu-latest
+  #   permissions:
+  #     contents: read
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - name: Install Kiro CLI
+  #       run: echo "TODO(verify): install command from the Kiro CLI docs"
+  #     - name: Review the diff (read-only tools)
+  #       env:
+  #         KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}
+  #       run: |
+  #         if [ -z "$KIRO_API_KEY" ]; then echo "KIRO_API_KEY not set, skipping"; exit 0; fi
+  #         # Flags seen in the docs on 2026-11-26; verify they still exist:
+  #         kiro-cli chat --v3 --no-interactive --trust-tools=read_file,grep_search \
+  #           "Review the changes in this branch against .kiro/specs and .kiro/steering. Report only." \
+  #           | tee review.md >> "$GITHUB_STEP_SUMMARY"

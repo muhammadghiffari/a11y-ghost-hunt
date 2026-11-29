@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Test core on save",
+      "description": "Runs the unit and property tests for the pure logic folders (core, lenses, exorcism) after the agent saves a file there.",
+      "trigger": "PostFileSave",
+      "matcher": ".*src/(core|lenses|exorcism)/.*\\.ts$",
+      "action": { "type": "command", "command": "bash scripts/hooks/test-core.sh" },
+      "timeout": 120
+    }
+  ]
+}

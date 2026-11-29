@@ -1,0 +1,31 @@
+# Dependencies and build output
+node_modules/
+dist/
+dist-cli/
+coverage/
+*.tsbuildinfo
+
+# Test and audit output
+playwright-report/
+test-results/
+reports/
+.ghost-hunt/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Personal notes for the author (not part of the submission)
+_personal/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+# ------------------------------------------------------------------
+# NEVER ignore .kiro/ : the hackathon requires the /.kiro directory
+# (specs, steering, hooks) to be in the public repository.
+# ------------------------------------------------------------------

@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Guard destructive shell commands",
+      "description": "Denies shell permission requests that look destructive (rm -rf outside build folders, force push, hard reset, publish, curl piped to a shell, sudo). Exit code 2 denies, per the PermissionRequest docs.",
+      "trigger": "PermissionRequest",
+      "matcher": "shell",
+      "action": { "type": "command", "command": "bash scripts/hooks/guard-shell.sh" },
+      "timeout": 10
+    }
+  ]
+}

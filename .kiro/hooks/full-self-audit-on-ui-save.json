@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Full self-audit on UI save (disabled by default)",
+      "description": "Builds the app and runs the Playwright self-audit after a UI save. Slow, so it ships disabled; switch it on near the end of a UI session.",
+      "trigger": "PostFileSave",
+      "matcher": ".*src/ui/.*\\.(tsx|css)$",
+      "action": { "type": "command", "command": "bash scripts/hooks/self-audit.sh" },
+      "timeout": 240,
+      "enabled": false
+    }
+  ]
+}

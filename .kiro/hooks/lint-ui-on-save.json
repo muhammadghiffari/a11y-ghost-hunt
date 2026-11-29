@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Lint UI on save",
+      "description": "Runs ESLint (with jsx-a11y) on the UI folders after the agent saves a UI file. The product audits accessibility, so its own UI must stay clean.",
+      "trigger": "PostFileSave",
+      "matcher": ".*src/ui/.*\\.(tsx|ts|css)$",
+      "action": { "type": "command", "command": "bash scripts/hooks/lint-ui.sh" },
+      "timeout": 60
+    }
+  ]
+}

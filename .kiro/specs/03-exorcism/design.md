@@ -1,0 +1,190 @@
+# Design Document: Exorcism
+
+## Overview
+Exorcism runs entirely in the parent page on the **Sanitized HTML string**: parse with `DOMParser`, resolve each ghost's selector to exactly one element, apply a recipe (attribute edits only), serialize, and feed the new string back into spec 01's audit. The audited iframe is never edited directly.
+
+Why this is safe and testable:
+- Selectors come from axe on the srcdoc, whose `<body>` is byte-identical to the sanitized body (spec 01, Requirement 2.2), so a selector resolves to the same element in the parent's parse.
+- Recipes are small pure functions over a DOM element. Safety invariants (text unchanged, element count unchanged, idempotent, reversible, deterministic) are properties we can check on generated documents.
+- Anything uncertain (ambiguous selector, missing data) is downgraded to manual rather than guessed.
+
+```mermaid
+flowchart LR
+  G[Ghosts + Sanitized HTML] --> P[planExorcism]
+  P --> UI[ExorcismPanel: auto / assisted / manual]
+  UI -->|Exorcise| A[applyPlan]
+  U[User inputs] --> A
+  A --> H[new HTML + Changes]
+  H --> HIS[(history stack)]
+  H --> AU[useAudit: re-audit]
+  AU --> D[diffGhosts + level before/after]
+  D --> S[Summary live region]
+  H --> DV[DiffView + change list]
+  HIS -->|Undo / Reset| AU
+```
+
+## Components and Interfaces
+All in `src/exorcism/` (may use DOM APIs; receives a `DOMParser` or `Document` as a parameter, never reaches for globals so it stays testable under jsdom).
+
+### `types.ts`
+```ts
+export type Mode = 'auto' | 'assisted' | 'manual';
+export type RecipeId = 'contrast-fg' | 'link-underline' | 'viewport-zoom' | 'tabindex-fix'
+                     | 'scrollable-focus' | 'html-lang' | 'doc-title' | 'img-alt' | 'aria-label';
+export interface InputSpec { kind: 'lang' | 'title' | 'alt' | 'label'; label: string; maxLength: number; allowDecorative: boolean }
+export interface PlanItem {
+  ghostId: string; ruleId: string; mode: Mode; recipeId: RecipeId | null;
+  title: string; description: string;
+  reason?: string;            // why a ghost was downgraded to manual
+  input?: InputSpec; prefill?: string;
+}
+export type UserInput = { text: string } | { decorative: true };
+export type UserInputs = Record<string, UserInput>;                 // key: ghostId
+export type Change =
+  | { kind: 'attr'; ghostId: string; selector: string; name: string; before: string | null; after: string | null }
+  | { kind: 'title'; ghostId: string; before: string | null; after: string };   // before null: element was added
+export interface ApplyResult { html: string; changes: Change[]; skipped: { ghostId: string; reason: string }[] }
+```
+
+### `select.ts`
+`resolveSingle(doc: Document, target: string[]): Element | null`: returns the element only when `target.length === 1`, the selector is valid (try/catch) and `querySelectorAll` finds exactly one. `isPositionalHeadSelector(sel: string): boolean`: true when the selector starts with `head`, `meta`, `title` or `link` and contains `:nth-`.
+
+### `contrast.ts`
+```ts
+export function rgbToHsl(c: Rgb): { h: number; s: number; l: number };      // l in 0..100
+export function hslToRgb(h: number, s: number, l: number): Rgb;              // rounds to 8-bit
+export function fixForeground(fg: Rgb, bg: Rgb, target: number): Result<Rgb, 'UNREACHABLE'>;
+```
+`fixForeground`: if `contrastRatio(fg, bg) >= target` return `fg`. Otherwise scan `l` over 0, 0.5, ..., 100 (201 candidates) keeping hue and saturation of `fg`, convert each to 8-bit RGB, keep those with `contrastRatio(candidate, bg) >= target`, and return the one with the smallest `|l - l_current|` (ties: the lower `l`). No candidate: `UNREACHABLE`. Brute force on purpose: 201 evaluations is nothing, it is obviously correct, and it avoids reasoning about monotonicity. (Black or white always reaches at least 4.58:1 against any background, so 4.5:1 and 3:1 are always reachable.)
+
+### `plan.ts`
+`planExorcism(ghosts: Ghost[], doc: Document): PlanItem[]`. For each ghost: look up the rule in `RECIPE_TABLE` (rule id -> mode, recipe id, title, description, input spec); check `resolveSingle` and `isPositionalHeadSelector`; for `color-contrast` check that `ghost.contrast` exists and both colors parse; otherwise return a manual item with `reason`. Prefill values are read from the document (first `h1`, `placeholder`, `name`).
+
+### `recipes/` (one file per recipe)
+```ts
+export interface RecipeContext { doc: Document; ghost: Ghost; input?: UserInput }
+export interface Recipe {
+  id: RecipeId;
+  apply(el: Element, ctx: RecipeContext): Change[];   // empty array = nothing to do
+}
+```
+- `contrastFg`: parse `ghost.contrast.fgColor`, `bgColor`; `fixForeground(fg, bg, expectedContrastRatio)`; set `style` via the inline-style helper below with `color: <hex> !important`.
+- `linkUnderline`: `text-decoration: underline !important`.
+- `viewportZoom`: split `content` on commas and semicolons, trim, drop keys `user-scalable` and `maximum-scale` (case-insensitive), join with `, `.
+- `tabindexFix`: natively focusable test, then remove or set `0`.
+- `scrollableFocus`: set `tabindex="0"` when absent.
+- `htmlLang`, `docTitle`, `imgAlt`, `ariaLabel`: validated user input only.
+
+Inline-style helper `setInlineDeclaration(el, prop, value, important)`: parse the existing `style` attribute into ordered declarations, replace or append `prop`, write back as `a: b; c: d`, and return a `Change` with the full before and after attribute strings. Never touches other declarations.
+
+### `validate.ts`
+`validateInput(spec: InputSpec, input: UserInput): Result<string, string>` (trims; blank rejected unless decorative; max 200; `lang` regex). Returns the exact string to write, or an error message such as "Alternative text can't be empty. Pick 'Decorative image' if it carries no meaning."
+
+### `apply.ts`
+```ts
+export function applyPlan(html: string, plan: PlanItem[], inputs: UserInputs, ghosts: Ghost[], parser: DOMParser): ApplyResult;
+export function revertChanges(html: string, changes: Change[], parser: DOMParser): string;
+```
+`applyPlan`: parse once; for each plan item with mode auto (always) or assisted (when input present and valid) re-resolve the element, run the recipe, collect changes, record `skipped` for invalid input or unresolvable selector; serialize as `doctype + documentElement.outerHTML` (same serializer as spec 01). `revertChanges` walks the changes in reverse and restores each `before` (null removes the attribute; a `title` change with `before: null` removes the added element). Because `applyPlan` returns `ApplyResult.html` as the new source, the history stack stores plain strings and Undo is exact by construction; `revertChanges` exists so the Change records can be verified (Property 12) and could drive per-item undo later.
+
+### `htmlDiff.ts`
+```ts
+export function tokenizeForDiff(html: string): string[];          // /<!--[\s\S]*?-->|<[^>]*>|[^<]+/g, lossless
+export type DiffOp = { op: 'keep' | 'add' | 'remove'; token: string };
+export function diffTokens(before: string[], after: string[]): DiffOp[];     // via `diffArrays` from 'diff'
+export function collapseUnchanged(ops: DiffOp[], context: number): Array<DiffOp | { op: 'skip'; count: number }>;
+```
+The regexp must cover the whole string: add a final alternative `|[\s\S]` so stray `<` characters are kept (this is what makes joining lossless).
+
+### `guidance.ts`
+`GUIDANCE: Record<string, { why: string; how: string }>` for every rule id in the cheatsheet, plus `guidanceFor(ruleId, axeHelp, axeHelpUrl)` with the fallback.
+
+### UI (`src/ui/components`)
+`ExorcismPanel` (tabs or sections: Auto, Assisted, Manual), `PlanItemCard`, `AssistedForm` (label, input, inline error with `aria-describedby`, "Decorative image" checkbox for images), `ExorcismSummary` (polite live region), `ChangeList`, `DiffView` (monospace, `+`/`-` prefixes plus a visually distinct style), `HistoryControls` ("Undo last", "Reset to original"). State: a `useExorcism` hook holding `history: string[]`, `inputs`, `lastApplied: Set<ghostId>` and the pre-apply audit snapshot used for the before/after summary.
+
+## Data Models
+`PlanItem`, `Change`, `ApplyResult`, `UserInput(s)` above. Recipe table row:
+```ts
+{ ruleId: 'image-alt', mode: 'assisted', recipeId: 'img-alt',
+  title: 'Describe the image',
+  description: 'Adds alt text you provide, or alt="" if you mark the image as decorative.',
+  input: { kind: 'alt', label: 'Alternative text', maxLength: 200, allowDecorative: true } }
+```
+
+## Correctness Properties
+Generators: `exorcismScenario` builds small HTML documents from a grammar (`img`, `a`, `button`, `select`, `input`, `div[tabindex]`, a viewport `meta`, scrollable `div`, nested text) giving every element a unique `id`, and ghosts whose target is `#<id>` for a random supported rule id, with contrast data when the rule is `color-contrast` (random fg, bg, expected ratio 3 or 4.5).
+
+### Property 1: The plan has one item per ghost, in order, with the table's mode
+*For any* ghosts and document, the plan has the same length and order as the ghosts, and each item's mode is the table mode for its rule unless the item is downgraded to manual with a `reason`.
+**Validates: Requirements 1.1, 1.2**
+
+### Property 2: Selectors that do not resolve to one element are never edited
+*For any* ghost whose selector matches zero or several elements, is not a single string, or is a positional head selector, the plan item is manual with a reason, and `applyPlan` leaves the document unchanged for it.
+**Validates: Requirements 1.3, 6.4**
+
+### Property 3: Contrast fix meets the target
+*For any* fg, bg and target in {3, 4.5}, when `fixForeground` returns a color, `contrastRatio(result, bg)` is at least the target.
+**Validates: Requirements 2.1**
+
+### Property 4: Contrast fix is the identity when passing, and idempotent
+*For any* fg, bg, target: if `contrastRatio(fg, bg) >= target`, the result is `fg`; and applying `fixForeground` to its own output returns the same color.
+**Validates: Requirements 2.1, 6.2**
+
+### Property 5: Contrast fix never lowers contrast
+*For any* fg, bg, target, `contrastRatio(result, bg) >= contrastRatio(fg, bg)`.
+**Validates: Requirements 2.1**
+
+### Property 6: Viewport fix removes only the blocking declarations
+*For any* `content` string of comma- or semicolon-separated declarations, the output has no `user-scalable` or `maximum-scale` key (any case), keeps all other declarations in their original order, and applying the recipe again changes nothing.
+**Validates: Requirements 2.3**
+
+### Property 7: Tabindex fix never leaves a positive value
+*For any* element with a positive `tabindex`, the result has no positive `tabindex`: removed when the element is natively focusable, `0` otherwise.
+**Validates: Requirements 2.4**
+
+### Property 8: Blank input is rejected, valid input is written verbatim
+*For any* string, `validateInput` rejects it when its trimmed form is empty (for text kinds), and otherwise returns exactly the trimmed string; the value written to the document equals that string character for character.
+**Validates: Requirements 3.2, 3.3**
+
+### Property 9: Language and length validation
+*For any* string, a language code is accepted if and only if it matches `^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$`, and any text longer than 200 characters after trimming is rejected.
+**Validates: Requirements 3.4**
+
+### Property 10: Recipes change attributes only
+*For any* scenario, after `applyPlan` the `body` text content is identical to before, and the element count is identical except for at most one added `<title>`.
+**Validates: Requirements 6.1**
+
+### Property 11: Applying twice changes nothing more
+*For any* scenario, applying the same plan and inputs to the output of the first apply yields `changes: []` and an identical document.
+**Validates: Requirements 6.2**
+
+### Property 12: Changes revert exactly
+*For any* scenario, `revertChanges(result.html, result.changes)` serializes to the same string as the (parsed and re-serialized) input.
+**Validates: Requirements 6.3**
+
+### Property 13: Apply is deterministic
+*For any* scenario, two calls to `applyPlan` return identical `html` and identical `changes`.
+**Validates: Requirements 6.5**
+
+### Property 14: Tokenization is lossless
+*For any* string (including stray `<`, comments, unicode and very long text), `tokenizeForDiff(s).join('') === s`.
+**Validates: Requirements 7.4**
+
+### Property 15: Diff operations reconstruct both sides
+*For any* two token lists, the `keep` and `remove` tokens of `diffTokens` in order equal the first list, the `keep` and `add` tokens equal the second, and diffing a list with itself yields only `keep`.
+**Validates: Requirements 7.2**
+
+## Error Handling
+| Situation | Behavior |
+|---|---|
+| Selector invalid, missing or ambiguous | Plan item is manual; reason shown ("Selector matches 3 elements, so no automatic edit") |
+| Input blank or invalid | Inline error, recipe skipped, other fixes still applied |
+| Contrast fix unreachable | Manual with reason |
+| Re-audit times out after apply | Show the timeout error with Retry; the new source stays, Undo remains available |
+| Apply produced no changes | Message "Nothing to change"; no history entry |
+| Undo with empty history | Button disabled |
+
+## Testing Strategy
+- **Property tests**: Properties 1-15 under jsdom. Shared `exorcismScenario` generator in `tests/arbitraries.ts`.
+- **Unit tests**: one table-driven test per recipe with a concrete before/after (for example `#767676` on `#ffffff` at 4.5 stays; `#999999` on `#ffffff` becomes a darker gray that passes), `setInlineDeclaration` preserving other declarations, guidance covers every cheatsheet rule id.
+- **E2E (Playwright)**: on a bundled demo, "Exorcise all auto fixes" lowers the Haunting Level and creates no new ghosts; blank alt text shows the inline error and applies nothing; entering valid text fixes the `image-alt` ghost; "Undo last" restores the source textarea to exactly the original; the summary is announced (assert the live region text).
