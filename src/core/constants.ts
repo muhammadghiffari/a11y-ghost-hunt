@@ -1,0 +1,58 @@
+export const MAX_INPUT_BYTES = 512 * 1024;
+export const AUDIT_TIMEOUT_MS = 10_000;
+export const WIDTHS = [375, 768, 1280] as const;
+export const DEFAULT_WIDTH = 1280;
+export const AXE_TAGS = [
+  'wcag2a',
+  'wcag2aa',
+  'wcag21a',
+  'wcag21aa',
+  'wcag22aa',
+  'best-practice',
+] as const;
+export const IMPACTS = ['critical', 'serious', 'moderate', 'minor'] as const; // severity order
+export const IMPACT_WEIGHTS = { critical: 10, serious: 6, moderate: 3, minor: 1 } as const;
+export const LEVEL_SCALE = 20; // W at which the level is 50
+export const LEVEL_BANDS = [
+  { label: 'Calm', min: 0, max: 0 },
+  { label: 'Uneasy', min: 1, max: 19 },
+  { label: 'Restless', min: 20, max: 49 },
+  { label: 'Haunted', min: 50, max: 79 },
+  { label: 'Cursed', min: 80, max: 100 },
+] as const;
+export const SNIPPET_MAX = 300;
+export const MAX_MARKERS = 60; // used by spec 04
+export const REPORT_SCHEMA_VERSION = 1;
+export const URL_ATTRIBUTES = [
+  'href',
+  'src',
+  'action',
+  'formaction',
+  'xlink:href',
+  'poster',
+  'background',
+] as const;
+export const REMOVED_ELEMENTS = [
+  'script',
+  'iframe',
+  'object',
+  'embed',
+  'base',
+  'noscript',
+] as const;
+export const SMIL_ELEMENTS = ['animate', 'set'] as const; // removed when attributeName is href or xlink:href (R1.9)
+export const SMIL_URL_ATTRIBUTE_NAMES = ['href', 'xlink:href'] as const;
+export const SPECIES = [
+  'Faded',
+  'Nameless',
+  'Lost',
+  'Poltergeist',
+  'Imp',
+  'Hex',
+  'Babel',
+  'Doppelganger',
+  'Shackle',
+  'Wisp',
+] as const;
+export const DISCLAIMER =
+  'Automated checks find only part of the accessibility problems on a page. This report is not a compliance statement.';

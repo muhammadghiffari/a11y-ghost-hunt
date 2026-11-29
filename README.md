@@ -41,7 +41,7 @@ npm run lint && npm run typecheck
 npm run build && npm run preview
 ```
 
-Needs Node 20 or newer. For the browser tests and CLI: `npx playwright install chromium`.
+Needs Node 22 or newer. For the browser tests and CLI: `npx playwright install chromium`.
 
 ## Use it as a CI gate
 
