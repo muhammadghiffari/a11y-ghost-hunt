@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { MAX_INPUT_BYTES, MAX_SANITIZE_PASSES } from '../../src/core/constants';
 import { htmlWithInjections } from '../arbitraries';
+import { numRuns } from '../numRuns';
 import { sanitizedOrNull, sanitizedOrThrow } from '../sanitizeHelpers';
 import {
   sanitizeHtml,
@@ -627,7 +628,7 @@ describe('sanitizeHtml: properties', () => {
             .filter((reason): reason is string => reason !== null);
           expect(problems).toEqual([]);
         }),
-        { numRuns: 1000 },
+        { numRuns: numRuns(1000) },
       );
     },
     PROPERTY_TIMEOUT_MS,
@@ -649,7 +650,7 @@ describe('sanitizeHtml: properties', () => {
           expect(second?.html).toBe(first.html);
           expect(Object.values(second?.report.removed ?? {}).every((n) => n === 0)).toBe(true);
         }),
-        { numRuns: 1000 },
+        { numRuns: numRuns(1000) },
       );
     },
     PROPERTY_TIMEOUT_MS,
@@ -676,7 +677,7 @@ describe('sanitizeHtml: properties', () => {
           expect(foldNewlines(textOf(output))).toBe(foldNewlines(expected.text));
           expect(report.removed).toEqual(expected.counts);
         }),
-        { numRuns: 1000 },
+        { numRuns: numRuns(1000) },
       );
     },
     PROPERTY_TIMEOUT_MS,
