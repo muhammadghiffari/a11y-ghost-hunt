@@ -3,7 +3,12 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { MAX_INPUT_BYTES } from '../../src/core/constants';
 import { htmlWithInjections } from '../arbitraries';
-import { sanitizeHtml, validateInput, type SanitizeReport } from '../../src/core/sanitize';
+import {
+  sanitizeHtml,
+  serializeDocument,
+  validateInput,
+  type SanitizeReport,
+} from '../../src/core/sanitize';
 
 describe('validateInput', () => {
   it('accepts ordinary pasted text and returns it unchanged', () => {
@@ -252,7 +257,19 @@ describe('sanitizeHtml: document shape (R1.7)', () => {
   });
 });
 
-describe('sanitizeHtml: serializer round trip (R1.6)', () => {
+describe('sanitizeHtml: serializer round trip (R1.6, R1.7)', () => {
+  it('documents the parser drift that Property 3 excludes: serializing malformed markup can add an element', () => {
+    // Found by Property 3. The first parse has one <p>; the markup written for it parses to two.
+    const parser = new DOMParser();
+    const input = '<math><table><p><form>';
+    const count = (html: string): number =>
+      parser.parseFromString(html, 'text/html').querySelectorAll('p').length;
+    const firstParse = serializeDocument(parser.parseFromString(input, 'text/html'));
+    expect(count(input)).toBe(1);
+    expect(count(firstParse)).toBe(2);
+    expect(count(sanitizeHtml(input, parser).html)).toBe(2);
+  });
+
   it('is idempotent when an entity produced a carriage return, which the parser turns into a line feed', () => {
     // Found by Property 2: serializing writes a raw CR, the next parse reads it as LF.
     const parser = new DOMParser();
@@ -414,6 +431,28 @@ function expectedFor(input: Document): Expectation {
   return { names, text, counts };
 }
 
+/**
+ * Element names in document order plus the text, with line endings folded: the part of a tree
+ * that Property 3 compares.
+ */
+function signature(doc: Document): string {
+  const names = allElements(doc).map((el) => el.localName.toLowerCase());
+  return `${names.join(',')}|${foldNewlines(textOf(doc))}`;
+}
+
+/**
+ * Some malformed markup parses to a tree that the HTML serializer cannot write down: the
+ * markup it writes parses to a different tree (a `<p>` inside `<table>` inside `<math>` gains a
+ * second `<p>`; foster parenting nests an `<a>` inside an `<a>` that re-parsing hoists out).
+ * No serialize-based sanitizer can keep such a tree, so Property 3 only claims "preserves
+ * content" for inputs whose first parse survives serialization.
+ */
+function survivesSerialization(html: string, parser: DOMParser): boolean {
+  const first = parser.parseFromString(html, 'text/html');
+  const again = parser.parseFromString(serializeDocument(first), 'text/html');
+  return signature(first) === signature(again);
+}
+
 /** A carriage return that came from "&#13;" is read back as a line feed after serializing. */
 function foldNewlines(text: string): string {
   return text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
@@ -485,6 +524,7 @@ describe('sanitizeHtml: properties', () => {
       const parser = new DOMParser();
       fc.assert(
         fc.property(htmlWithInjections, (html) => {
+          fc.pre(survivesSerialization(html, parser));
           const expected = expectedFor(parser.parseFromString(html, 'text/html'));
           const { html: out, report } = sanitizeHtml(html, parser);
           const output = parser.parseFromString(out, 'text/html');
