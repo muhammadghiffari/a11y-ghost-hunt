@@ -8,12 +8,12 @@ import {
 } from '../../core/constants';
 import { sanitizeHtml, type SanitizeReport } from '../../core/sanitize';
 import { buildSrcdoc } from '../../core/srcdoc';
-import type { RunnerPayload } from '../../core/types';
+import type { Result, RunnerPayload } from '../../core/types';
 import { AXE_SOURCE, RUNNER_SOURCE } from './auditSources';
 
 export type AuditStatus = 'idle' | 'auditing' | 'done' | 'error';
 export interface AuditError {
-  code: 'TIMEOUT' | 'RUNNER_ERROR';
+  code: 'TIMEOUT' | 'RUNNER_ERROR' | 'NO_FIXED_POINT';
   message: string;
 }
 export interface PreparedAudit {
@@ -22,8 +22,11 @@ export interface PreparedAudit {
 }
 export interface UseAuditOptions {
   timeoutMs?: number | undefined;
-  /** Turns the source text into the srcdoc. The default sanitizes and builds the audit page. */
-  prepare?: ((source: string, nonce: string) => PreparedAudit) | undefined;
+  /**
+   * Turns the source text into the srcdoc. The default sanitizes and builds the audit page. An
+   * error result means no srcdoc exists: the run ends at once, with no frame and no timer.
+   */
+  prepare?: ((source: string, nonce: string) => Result<PreparedAudit, AuditError>) | undefined;
 }
 
 interface State {
@@ -37,6 +40,7 @@ interface State {
 
 type Action =
   | { type: 'started'; runId: number; prepared: PreparedAudit }
+  | { type: 'rejected'; runId: number; error: AuditError }
   | { type: 'done'; runId: number; payload: RunnerPayload }
   | { type: 'failed'; runId: number; error: AuditError };
 
@@ -61,6 +65,16 @@ function reducer(state: State, action: Action): State {
         error: null,
         sanitizeReport: action.prepared.sanitizeReport,
       };
+    case 'rejected':
+      // Nothing was built, so there is no srcdoc and no frame (the previous run's page is dropped too).
+      return {
+        status: 'error',
+        runId: action.runId,
+        srcDoc: null,
+        payload: null,
+        error: action.error,
+        sanitizeReport: null,
+      };
     case 'done':
       if (action.runId !== state.runId) return state;
       return { ...state, status: 'done', payload: action.payload, error: null };
@@ -76,15 +90,19 @@ export function createNonce(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function defaultPrepare(source: string, nonce: string): PreparedAudit {
+/** Sanitize, then build the audit page. A page with no fixed point gets no srcdoc at all (R1.6). */
+export function defaultPrepare(source: string, nonce: string): Result<PreparedAudit, AuditError> {
   const parser = new DOMParser();
   const sanitized = sanitizeHtml(source, parser);
+  if (!sanitized.ok) {
+    return { ok: false, error: { code: 'NO_FIXED_POINT', message: sanitized.error.message } };
+  }
   const srcDoc = buildSrcdoc(
-    sanitized.html,
+    sanitized.value.html,
     { nonce, axeSource: AXE_SOURCE, runnerSource: RUNNER_SOURCE },
     parser,
   );
-  return { srcDoc, sanitizeReport: sanitized.report };
+  return { ok: true, value: { srcDoc, sanitizeReport: sanitized.value.report } };
 }
 
 function countNodes(rules: RunnerPayload['violations']): number {
@@ -133,6 +151,10 @@ export function useAudit(width: number, options: UseAuditOptions = {}): UseAudit
     const runId = runIdRef.current;
     const nonce = createNonce();
     const prepared = prepareRef.current(source, nonce);
+    if (!prepared.ok) {
+      dispatch({ type: 'rejected', runId, error: prepared.error });
+      return;
+    }
 
     const onMessage = (e: MessageEvent<unknown>): void => {
       const outcome = acceptMessage(
@@ -171,7 +193,7 @@ export function useAudit(width: number, options: UseAuditOptions = {}): UseAudit
     // Listen before the frame exists, so no message can arrive unobserved.
     window.addEventListener('message', onMessage);
     stopRef.current = stop;
-    dispatch({ type: 'started', runId, prepared });
+    dispatch({ type: 'started', runId, prepared: prepared.value });
   }, [timeoutMs]);
 
   const run = useCallback(

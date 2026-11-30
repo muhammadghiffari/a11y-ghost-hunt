@@ -29,6 +29,18 @@ export interface SanitizeReport {
   externalResources: number;
 }
 
+/**
+ * `NO_FIXED_POINT`: after `MAX_SANITIZE_PASSES` rounds the output still parsed to something
+ * different (for example `<plaintext>`, which swallows the markup written after it). The page
+ * the browser would parse is then not the page that was cleaned, so nothing is returned to audit.
+ */
+export interface SanitizeError {
+  code: 'NO_FIXED_POINT';
+  message: string;
+}
+
+export const NO_FIXED_POINT_MESSAGE = 'This page cannot be audited safely.';
+
 export interface InputError {
   code: 'EMPTY' | 'TOO_LARGE' | 'NOT_HTML_FILE';
   message: string;
@@ -189,24 +201,31 @@ function sanitizePass(
  * feed on the next parse), so a single pass is not idempotent (R1.6) and the page the browser
  * parses is not necessarily the document that was cleaned. Counts add up over passes, except
  * `externalResources`, which describes the final output.
+ *
+ * Fails closed: `ok: true` is returned only from the pass that reproduced its own input, so
+ * every returned `html` is a fixed point. When `MAX_SANITIZE_PASSES` rounds end without one,
+ * the result is `NO_FIXED_POINT` and the caller must not audit or render anything.
  */
 export function sanitizeHtml(
   html: string,
   parser: DOMParser,
-): { html: string; report: SanitizeReport } {
+): Result<{ html: string; report: SanitizeReport }, SanitizeError> {
   const removed = emptyRemoved();
   let current = html;
-  let externalResources = 0;
   for (let pass = 0; pass < MAX_SANITIZE_PASSES; pass += 1) {
     const result = sanitizePass(current, parser);
     for (const key of Object.keys(removed) as Array<keyof SanitizeReport['removed']>) {
       removed[key] += result.removed[key];
     }
-    externalResources = result.externalResources;
-    if (result.html === current) break;
+    if (result.html === current) {
+      return {
+        ok: true,
+        value: { html: current, report: { removed, externalResources: result.externalResources } },
+      };
+    }
     current = result.html;
   }
-  return { html: current, report: { removed, externalResources } };
+  return { ok: false, error: { code: 'NO_FIXED_POINT', message: NO_FIXED_POINT_MESSAGE } };
 }
 
 function quoteDoctypeId(id: string): string {
