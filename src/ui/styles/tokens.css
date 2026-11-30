@@ -1,0 +1,64 @@
+/* Midnight Crypt tokens. Source of truth: .kiro/steering/design-system.md.
+   Components use the semantic roles at the bottom and --impact-* only. A re-skin edits primitives. */
+:root {
+  --bg-0: #0b0a12; /* page */
+  --bg-1: #14121f; /* panels */
+  --bg-2: #1e1b2e; /* raised surfaces, inputs */
+  --fg-0: #ede9f7; /* body text */
+  --fg-1: #b9b3cf; /* secondary text */
+  --accent: #7cffb2; /* ectoplasm green: links, primary buttons (dark text on it) */
+  --accent-2: #b79cff; /* violet: secondary highlights */
+  --impact-critical: #ff6b81;
+  --impact-serious: #ffa24d;
+  --impact-moderate: #f4d35e;
+  --impact-minor: #8fd3ff;
+  --focus: #ffffff;
+  --radius: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --dur-fog: 40s;
+  --dur-bob: 6s;
+  --dur-meter: 600ms;
+}
+
+/* Added primitives (nothing above changes) */
+:root {
+  --fg-2: #8f89a8; /* muted text: captions, placeholders, helper text */
+  --line: #2e2a44; /* decorative hairline only, never the only boundary of a control */
+  --line-strong: #6b6590; /* control borders, marker outlines, unselected radios */
+  --accent-hover: #a5ffcb; /* hover fill for accent controls (dark text on it) */
+  --radius-sm: 6px; /* buttons, inputs, chips; --radius (12px) stays for panels */
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-reveal: 500ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.45); /* popovers and marker labels only */
+  --font-display: 'Newsreader Variable', ui-serif, Georgia, 'Times New Roman', serif;
+  --font-ui: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Semantic roles (components use only these and --impact-*) */
+:root {
+  --surface-page: var(--bg-0);
+  --surface-panel: var(--bg-1);
+  --surface-raised: var(--bg-2);
+  --text-primary: var(--fg-0);
+  --text-secondary: var(--fg-1);
+  --text-muted: var(--fg-2);
+  --border-decor: var(--line);
+  --border-control: var(--line-strong);
+  --action-bg: var(--accent);
+  --action-bg-hover: var(--accent-hover);
+  --action-fg: var(--bg-0);
+  --link: var(--accent);
+  --highlight: var(--accent-2);
+  --focus-ring: var(--focus);
+}
