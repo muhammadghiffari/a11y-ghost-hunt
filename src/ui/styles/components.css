@@ -256,3 +256,10 @@
   margin-top: 2px;
   color: var(--highlight);
 }
+
+/* Footer links are standalone, not inline in a sentence, so they get a full-size target. */
+.site-footer__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

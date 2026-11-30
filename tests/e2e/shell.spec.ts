@@ -1,0 +1,261 @@
+import { mkdirSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import axe from 'axe-core';
+import { AXE_TAGS } from '../../src/core/constants';
+import { recordRequests } from './harness-helpers';
+
+// Must match BASE in playwright.config.ts (the production base path).
+const APP = '/a11y-ghost-hunt/app/';
+const WIDTHS = [375, 1280] as const;
+const SCREENSHOT_DIR = new URL('../../docs/media/', import.meta.url).pathname;
+
+async function open(page: Page, width: number, height = 900): Promise<void> {
+  await page.setViewportSize({ width, height });
+  await page.goto(APP);
+  await expect(page.locator('main#main')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+async function axeViolations(page: Page): Promise<string[]> {
+  await page.addScriptTag({ content: axe.source });
+  const results = await page.evaluate(
+    async (tags) => {
+      const run = (
+        window as unknown as {
+          axe: {
+            run: (
+              context: Document,
+              options: unknown,
+            ) => Promise<{
+              violations: { id: string; impact: string | null; nodes: { target: unknown }[] }[];
+            }>;
+          };
+        }
+      ).axe.run;
+      return run(document, { runOnly: { type: 'tag', values: tags } });
+    },
+    [...AXE_TAGS],
+  );
+  return results.violations.map(
+    (v) => `${v.id} (${String(v.impact)}): ${JSON.stringify(v.nodes.map((n) => n.target))}`,
+  );
+}
+
+for (const width of WIDTHS) {
+  test.describe(`shell at ${String(width)} px`, () => {
+    test('axe reports no violations: first run, after an input error, after a Haunt', async ({
+      page,
+    }) => {
+      await open(page, width);
+      expect(await axeViolations(page)).toEqual([]);
+
+      await page.getByRole('button', { name: 'Haunt', exact: true }).click();
+      await expect(page.locator('#paste-input')).toHaveAttribute('aria-invalid', 'true');
+      await expect(page.locator('#paste-error')).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+
+      await page
+        .locator('#paste-input')
+        .fill('<p onclick="x()">hi</p><img src="https://a.test/x.png">');
+      await page.getByRole('button', { name: 'Haunt', exact: true }).click();
+      await expect(page.getByRole('complementary', { name: 'Notices' })).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
+    test('has no horizontal scroll and every interactive element is large enough', async ({
+      page,
+    }) => {
+      await open(page, width);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      const sizes = await page.evaluate(() =>
+        [
+          ...document.querySelectorAll<HTMLElement>('a, button, select, textarea, input, summary'),
+        ].map((el) => {
+          const box = el.getBoundingClientRect();
+          const isRadio = el instanceof HTMLInputElement && el.type === 'radio';
+          const target = isRadio ? (el.closest('label') ?? el) : el;
+          const t = target.getBoundingClientRect();
+          return {
+            name: `${el.tagName.toLowerCase()}#${el.id || el.textContent?.trim().slice(0, 20) || ''}`,
+            w: Math.round(box.width),
+            h: Math.round(box.height),
+            tw: Math.round(t.width),
+            th: Math.round(t.height),
+            primary: el.classList.contains('button') || isRadio,
+          };
+        }),
+      );
+      expect(sizes.length).toBeGreaterThan(8);
+      for (const s of sizes) {
+        expect(s.w, s.name).toBeGreaterThanOrEqual(24);
+        expect(s.h, s.name).toBeGreaterThanOrEqual(24);
+        if (s.primary) {
+          expect(s.th, `${s.name} target height`).toBeGreaterThanOrEqual(44);
+          expect(s.tw, `${s.name} target width`).toBeGreaterThanOrEqual(44);
+        }
+      }
+    });
+
+    test('saves a screenshot when SAVE_SCREENSHOTS=1', async ({ page }) => {
+      test.skip(
+        process.env['SAVE_SCREENSHOTS'] !== '1',
+        'set SAVE_SCREENSHOTS=1 to write docs/media',
+      );
+      await open(page, width);
+      mkdirSync(SCREENSHOT_DIR, { recursive: true });
+      await page.screenshot({
+        path: `${SCREENSHOT_DIR}shell-${String(width)}.png`,
+        fullPage: true,
+      });
+    });
+  });
+}
+
+test.describe('shell structure and focus', () => {
+  test('landmarks, one h1, skip link first and visible on focus, 3px ring with 3px offset', async ({
+    page,
+  }) => {
+    await open(page, 1280);
+    await expect(page).toHaveTitle(/A11y Ghost Hunt/);
+    expect(await page.locator('html').getAttribute('lang')).toBe('en');
+    await expect(page.locator('h1')).toHaveCount(1);
+    for (const role of ['banner', 'navigation', 'main', 'contentinfo'] as const) {
+      await expect(page.getByRole(role)).toHaveCount(1);
+    }
+    await expect(page.getByRole('navigation', { name: 'On this page' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Séance Table' })).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toContainText('processed only in your browser');
+
+    await page.keyboard.press('Tab');
+    const skip = page.getByRole('link', { name: 'Skip to main content' });
+    await expect(skip).toBeFocused();
+    const skipBox = await skip.boundingBox();
+    expect(skipBox?.y ?? -1).toBeGreaterThanOrEqual(0); // on screen once focused
+    const ring = await skip.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return [s.outlineStyle, s.outlineWidth, s.outlineOffset];
+    });
+    expect(ring).toEqual(['solid', '3px', '3px']);
+
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#main$/);
+
+    // Every control gets the ring from the keyboard.
+    await page.keyboard.press('Tab');
+    for (let i = 0; i < 6; i += 1) {
+      const outline = await page.evaluate(() => {
+        const s = getComputedStyle(document.activeElement as Element);
+        return [s.outlineStyle, s.outlineWidth, s.outlineOffset];
+      });
+      expect(outline).toEqual(['solid', '3px', '3px']);
+      await page.keyboard.press('Tab');
+    }
+  });
+
+  test('the self-hosted fonts load and the tokens resolve', async ({ page }) => {
+    await open(page, 1280);
+    const faces = await page.evaluate(() =>
+      [...document.fonts]
+        .filter((f) => f.status === 'loaded')
+        .map((f) => f.family.replace(/"/g, '')),
+    );
+    expect(faces.sort()).toEqual(['Geist Mono Variable', 'Geist Variable', 'Newsreader Variable']);
+    const families = await page.evaluate(() => ({
+      body: getComputedStyle(document.body).fontFamily,
+      h1: getComputedStyle(document.querySelector('h1') as Element).fontFamily,
+      paste: getComputedStyle(document.querySelector('#paste-input') as Element).fontFamily,
+      scheme: getComputedStyle(document.documentElement).colorScheme,
+    }));
+    expect(families.body).toContain('Geist Variable');
+    expect(families.h1).toContain('Newsreader Variable');
+    expect(families.paste).toContain('Geist Mono Variable');
+    expect(families.scheme).toBe('dark');
+  });
+});
+
+test.describe('privacy', () => {
+  test('every request is same-origin, including fonts', async ({ page, baseURL }) => {
+    const log = await recordRequests(page, baseURL ?? 'http://localhost:4173');
+    await open(page, 1280);
+    await page.locator('#paste-input').fill('<p>hello</p>');
+    await page.getByRole('button', { name: 'Haunt', exact: true }).click();
+    await expect(page.getByRole('complementary', { name: 'Notices' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+
+    expect(log.foreign()).toEqual([]);
+    expect(log.cspBlocked()).toEqual([]);
+    const origin = new URL(baseURL ?? 'http://localhost:4173').origin;
+    for (const url of log.all()) expect(new URL(url).origin, url).toBe(origin);
+
+    const fontUrls = log.all().filter((u) => u.endsWith('.woff2'));
+    expect(fontUrls).toHaveLength(3);
+    let total = 0;
+    for (const url of fontUrls) total += (await (await page.request.get(url)).body()).length;
+    test.info().annotations.push({ type: 'font bytes', description: String(total) });
+    console.log(`font files: ${String(fontUrls.length)}, ${String(total)} bytes`);
+    expect(total).toBeLessThan(150 * 1024); // the ~150 KB target; measured, not a guess
+  });
+});
+
+test.describe('motion', () => {
+  const transition = (page: Page): Promise<string> =>
+    page.evaluate(
+      () =>
+        getComputedStyle(document.querySelector('.button--primary') as Element).transitionDuration,
+    );
+
+  test('the toggle stops transitions, is remembered, and can be turned off again', async ({
+    page,
+  }) => {
+    await open(page, 1280);
+    const toggle = page.getByRole('button', { name: 'Reduce motion' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(await transition(page)).toBe('0.12s');
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
+    expect(await transition(page)).toBe('0s');
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Reduce motion' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(await transition(page)).toBe('0s');
+
+    await page.getByRole('button', { name: 'Reduce motion' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'full');
+    expect(await transition(page)).toBe('0.12s');
+  });
+
+  test('works when localStorage throws', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new Error('blocked');
+        },
+      });
+    });
+    await open(page, 1280);
+    await page.getByRole('button', { name: 'Reduce motion' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
+  });
+
+  test('prefers-reduced-motion stops transitions and the toggle reports it', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, 1280);
+    const toggle = page.getByRole('button', { name: 'Reduce motion' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
+    expect(await transition(page)).toBe('0s');
+    await toggle.click({ force: true }); // aria-disabled: Playwright would otherwise wait
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true'); // the system setting wins
+    expect(await transition(page)).toBe('0s');
+  });
+});
