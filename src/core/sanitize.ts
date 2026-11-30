@@ -3,6 +3,7 @@ import {
   EXTERNAL_RESOURCE_SELECTOR,
   LOCAL_URL_PREFIXES,
   MAX_INPUT_BYTES,
+  MAX_SANITIZE_PASSES,
   NEUTRAL_URL,
   REMOVED_ELEMENTS,
   SCRIPT_URL_SCHEMES,
@@ -127,14 +128,11 @@ function isExternalResource(el: Element): boolean {
   return !LOCAL_URL_PREFIXES.some((prefix) => normalized.startsWith(prefix));
 }
 
-/**
- * Parses with an inert DOMParser, removes active content top-down (a removed element's
- * descendants are not counted again) and serializes. See requirements 1.3 to 1.9.
- */
-export function sanitizeHtml(
+/** One parse, one top-down clean (a removed element's descendants are not counted again), one serialize. */
+function sanitizePass(
   html: string,
   parser: DOMParser,
-): { html: string; report: SanitizeReport } {
+): { html: string; removed: SanitizeReport['removed']; externalResources: number } {
   const doc = parser.parseFromString(html, 'text/html');
   const removed = emptyRemoved();
   let externalResources = 0;
@@ -181,7 +179,34 @@ export function sanitizeHtml(
   };
   walk(doc, false);
 
-  return { html: serializeDocument(doc), report: { removed, externalResources } };
+  return { html: serializeDocument(doc), removed, externalResources };
+}
+
+/**
+ * Parses with an inert DOMParser, removes active content and serializes (requirements 1.3 to
+ * 1.9). The pass repeats until the output parses back to itself. The serializer does not
+ * escape every character the parser rewrites (a carriage return from `&#13;` becomes a line
+ * feed on the next parse), so a single pass is not idempotent (R1.6) and the page the browser
+ * parses is not necessarily the document that was cleaned. Counts add up over passes, except
+ * `externalResources`, which describes the final output.
+ */
+export function sanitizeHtml(
+  html: string,
+  parser: DOMParser,
+): { html: string; report: SanitizeReport } {
+  const removed = emptyRemoved();
+  let current = html;
+  let externalResources = 0;
+  for (let pass = 0; pass < MAX_SANITIZE_PASSES; pass += 1) {
+    const result = sanitizePass(current, parser);
+    for (const key of Object.keys(removed) as Array<keyof SanitizeReport['removed']>) {
+      removed[key] += result.removed[key];
+    }
+    externalResources = result.externalResources;
+    if (result.html === current) break;
+    current = result.html;
+  }
+  return { html: current, report: { removed, externalResources } };
 }
 
 function quoteDoctypeId(id: string): string {

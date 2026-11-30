@@ -88,3 +88,5 @@ export const EXTERNAL_RESOURCE_SELECTOR = [
   'input[type=image][src]',
 ].join(',');
 export const LOCAL_URL_PREFIXES = ['data:', '#'] as const;
+/** Upper bound on parse-clean-serialize rounds until the output is a fixed point of the parser. */
+export const MAX_SANITIZE_PASSES = 4;
