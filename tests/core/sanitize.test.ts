@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { MAX_INPUT_BYTES } from '../../src/core/constants';
-import { validateInput } from '../../src/core/sanitize';
+import { sanitizeHtml, validateInput, type SanitizeReport } from '../../src/core/sanitize';
 
 describe('validateInput', () => {
   it('accepts ordinary pasted text and returns it unchanged', () => {
@@ -60,5 +60,219 @@ describe('validateInput', () => {
 
   it('accepts pasted text that has no file name', () => {
     expect(validateInput({ text: '<p>x</p>' }).ok).toBe(true);
+  });
+});
+
+function run(html: string): { html: string; report: SanitizeReport; doc: Document } {
+  const parser = new DOMParser();
+  const out = sanitizeHtml(html, parser);
+  return { ...out, doc: parser.parseFromString(out.html, 'text/html') };
+}
+
+function removedCounts(report: SanitizeReport): Partial<SanitizeReport['removed']> {
+  return Object.fromEntries(Object.entries(report.removed).filter(([, n]) => n > 0));
+}
+
+describe('sanitizeHtml: removed elements (R1.3)', () => {
+  it('removes script, object, embed, base, noscript and counts each kind', () => {
+    const { doc, report } = run(
+      '<head><base href="https://x.test/"><script>1</script></head><body><noscript><p>n</p></noscript><object data="a"></object><embed src="b"><script src="c"></script><p>kept</p></body>',
+    );
+    expect(doc.querySelector('script, object, embed, base, noscript')).toBeNull();
+    expect(doc.body.textContent).toBe('kept');
+    expect(removedCounts(report)).toEqual({ script: 2, base: 1, noscript: 1, object: 1, embed: 1 });
+  });
+
+  it('removes an iframe and does not keep its text content as markup', () => {
+    const { html, report } = run(
+      '<p>a</p><iframe src="https://evil.test/x">fallback</iframe><p>b</p>',
+    );
+    expect(html).not.toContain('iframe');
+    expect(report.removed.iframe).toBe(1);
+  });
+
+  it('removes svg script elements', () => {
+    const { doc, report } = run('<svg><script>alert(1)</script><circle r="1"></circle></svg>');
+    expect(doc.querySelector('script')).toBeNull();
+    expect(doc.querySelector('circle')).not.toBeNull();
+    expect(report.removed.script).toBe(1);
+  });
+
+  it('counts an element nested in a removed element once, under the outer one', () => {
+    const { report } = run('<object><script>x</script><embed src="e"></object>');
+    expect(removedCounts(report)).toEqual({ object: 1 });
+  });
+
+  it('removes meta refresh in any case and keeps other meta elements', () => {
+    const { doc, report } = run(
+      '<head><meta http-equiv="Refresh" content="0;url=https://x.test"><meta HTTP-EQUIV="REFRESH" content="5"><meta http-equiv="content-type" content="text/html"><meta name="viewport" content="width=device-width"></head>',
+    );
+    expect(doc.querySelectorAll('meta')).toHaveLength(2);
+    expect(report.removed.metaRefresh).toBe(2);
+  });
+});
+
+describe('sanitizeHtml: event handler attributes (R1.3)', () => {
+  it('removes every attribute that starts with on, in any case, and nothing else', () => {
+    const { doc, report } = run(
+      '<p id="a" class="b" onclick="1" ONMOUSEOVER="2" OnFocus="3" data-on="keep" title="onward">x</p><svg onload="4"><g onclick="5"></g></svg>',
+    );
+    const p = doc.querySelector('p');
+    expect(p?.getAttributeNames().sort()).toEqual(['class', 'data-on', 'id', 'title']);
+    expect(p?.getAttribute('title')).toBe('onward');
+    expect(doc.querySelector('svg')?.hasAttribute('onload')).toBe(false);
+    expect(report.removed.eventHandler).toBe(5);
+  });
+});
+
+describe('sanitizeHtml: script URLs (R1.4)', () => {
+  const attacks: Array<[string, string]> = [
+    ['plain', 'javascript:alert(1)'],
+    ['mixed case', 'JaVaScRiPt:alert(1)'],
+    ['leading spaces', '   javascript:alert(1)'],
+    ['tab inside the scheme', 'java&#x09;script:alert(1)'],
+    ['newline inside the scheme', 'java&#10;script:alert(1)'],
+    ['carriage return', 'jav&#13;ascript:alert(1)'],
+    ['control characters', '&#1;&#2;javascript:alert(1)'],
+    ['numeric entity letter', '&#106;avascript:alert(1)'],
+    ['hex entity letter', '&#x6A;avascript:alert(1)'],
+    ['named colon entity', 'javascript&colon;alert(1)'],
+    ['vbscript', 'vbscript:msgbox(1)'],
+    ['mixed case vbscript', 'VbScript:msgbox(1)'],
+  ];
+
+  it.each(attacks)('replaces %s with #', (_name, value) => {
+    const { doc, report } = run(`<a href="${value}">x</a>`);
+    expect(doc.querySelector('a')?.getAttribute('href')).toBe('#');
+    expect(report.removed.scriptUrl).toBe(1);
+  });
+
+  it('covers every URL attribute, including xlink:href on SVG links', () => {
+    const { doc, report } = run(
+      '<img src="javascript:1"><form action="javascript:2"><button formaction="javascript:3">b</button></form><video poster="javascript:4"></video><table background="vbscript:5"></table><svg><a xlink:href="javascript:6"><text>t</text></a></svg>',
+    );
+    expect(doc.querySelector('img')?.getAttribute('src')).toBe('#');
+    expect(doc.querySelector('form')?.getAttribute('action')).toBe('#');
+    expect(doc.querySelector('button')?.getAttribute('formaction')).toBe('#');
+    expect(doc.querySelector('video')?.getAttribute('poster')).toBe('#');
+    expect(doc.querySelector('table')?.getAttribute('background')).toBe('#');
+    expect(doc.querySelector('svg a')?.getAttribute('xlink:href')).toBe('#');
+    expect(report.removed.scriptUrl).toBe(6);
+  });
+
+  it('leaves ordinary and look-alike URLs alone', () => {
+    const urls = [
+      'https://example.com/javascript:x',
+      'javascript-notes.html',
+      '#javascript:x',
+      'data:text/plain,hi',
+      'mailto:a@b.test',
+      '',
+    ];
+    for (const url of urls) {
+      const { doc, report } = run(`<a href="${url}">x</a>`);
+      expect(doc.querySelector('a')?.getAttribute('href')).toBe(url);
+      expect(report.removed.scriptUrl).toBe(0);
+    }
+  });
+
+  it('does not touch a javascript: value in an attribute that is not a URL attribute', () => {
+    const { doc } = run('<p title="javascript:alert(1)" data-x="javascript:1">x</p>');
+    expect(doc.querySelector('p')?.getAttribute('title')).toBe('javascript:alert(1)');
+  });
+});
+
+describe('sanitizeHtml: SMIL (R1.9)', () => {
+  it.each([
+    ['animate href', '<animate attributeName="href" values="javascript:alert(1)"/>'],
+    ['set xlink:href', '<set attributeName="xlink:href" to="javascript:alert(1)"/>'],
+    ['upper case name', '<animate attributeName="HREF" values="javascript:1"/>'],
+    ['padded name', '<animate attributeName=" href\t" values="javascript:1"/>'],
+    ['lower case attribute', '<animate attributename="xlink:href" values="javascript:1"/>'],
+  ])('removes %s and counts it', (_name, smil) => {
+    const { doc, report } = run(`<svg><a href="#x">${smil}<text>t</text></a></svg>`);
+    expect(doc.querySelector('animate, set')).toBeNull();
+    expect(doc.querySelector('text')).not.toBeNull();
+    expect(report.removed.smilHref).toBe(1);
+  });
+
+  it('keeps SMIL elements that animate something else', () => {
+    const { doc, report } = run(
+      '<svg><circle r="1"><animate attributeName="r" values="1;2" dur="1s"/><set attributeName="fill" to="red"/></circle></svg>',
+    );
+    expect(doc.querySelectorAll('animate, set')).toHaveLength(2);
+    expect(report.removed.smilHref).toBe(0);
+  });
+});
+
+describe('sanitizeHtml: template content', () => {
+  it('sanitizes inside <template>, which a parser with declarative shadow DOM would make live', () => {
+    const { doc, report } = run(
+      '<template shadowrootmode="open"><img src="x" onerror="1"><a href="javascript:1">a</a><script>2</script></template>',
+    );
+    const content = (doc.querySelector('template') as HTMLTemplateElement).content;
+    expect(content.querySelector('script')).toBeNull();
+    expect(content.querySelector('img')?.hasAttribute('onerror')).toBe(false);
+    expect(content.querySelector('a')?.getAttribute('href')).toBe('#');
+    expect(removedCounts(report)).toEqual({ script: 1, eventHandler: 1, scriptUrl: 1 });
+  });
+});
+
+describe('sanitizeHtml: document shape (R1.7)', () => {
+  it('keeps the doctype when there is one and does not add one when there is none', () => {
+    expect(run('<!doctype html><p>x</p>').html.startsWith('<!DOCTYPE html>')).toBe(true);
+    expect(run('<p>x</p>').html.startsWith('<html>')).toBe(true);
+  });
+
+  it('keeps the public and system ids so the rendering mode survives', () => {
+    const doctype =
+      '<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">';
+    expect(run(`${doctype}<p>x</p>`).html.startsWith(doctype)).toBe(true);
+  });
+
+  it('keeps text, element order and unrelated attributes', () => {
+    const body =
+      '<h1 id="t" class="a b">Title | <code>`x`</code></h1><p lang="fr">é 👻 &amp; &lt;b&gt;</p><ul><li>1</li><li>2</li></ul>';
+    const { doc } = run(
+      `<!doctype html><html lang="en"><head><title>T</title></head><body>${body}</body></html>`,
+    );
+    expect(doc.body.innerHTML).toBe(body);
+    expect(doc.documentElement.getAttribute('lang')).toBe('en');
+  });
+
+  it('is idempotent on a hostile page and the second report is all zeros', () => {
+    const first = run(
+      '<!doctype html><script>1</script><p onclick="2"><a href="javascript:3">a</a></p><svg><animate attributeName="href" values="javascript:4"/></svg>',
+    );
+    const second = sanitizeHtml(first.html, new DOMParser());
+    expect(second.html).toBe(first.html);
+    expect(removedCounts(second.report)).toEqual({});
+  });
+});
+
+describe('sanitizeHtml: external resources (R1.8)', () => {
+  it('counts what cannot load in the sandbox and ignores data: and fragment URLs', () => {
+    const { html, report } = run(
+      [
+        '<link rel="stylesheet" href="https://x.test/a.css">',
+        '<link rel="icon" href="https://x.test/i.png">',
+        '<img src="https://x.test/a.png">',
+        '<img src="DATA:image/png;base64,AAAA">',
+        '<img src="#frag">',
+        '<picture><source src="b.webp"></picture>',
+        '<video src="c.mp4"><track src="d.vtt"></video>',
+        '<audio src="e.mp3"></audio>',
+        '<input type="image" src="f.png">',
+      ].join(''),
+    );
+    expect(report.externalResources).toBe(7); // stylesheet, img, source, video, track, audio, input image
+    expect(html).toContain('https://x.test/a.png');
+  });
+
+  it('does not count a resource that was removed or neutralized', () => {
+    const { report } = run(
+      '<object><img src="https://x.test/a.png"></object><img src="javascript:1">',
+    );
+    expect(report.externalResources).toBe(0);
   });
 });

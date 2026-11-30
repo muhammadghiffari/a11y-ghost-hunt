@@ -74,3 +74,17 @@ export const CSP_FIXED_DIRECTIVES = [
 export const NONCE_BYTES = 16;
 export const NONCE_PATTERN = /^[0-9a-f]{16,}$/;
 export const FRAME_INITIAL_HEIGHT = 800; // CSS px, until the runner reports documentHeight
+
+// --- Sanitizer (spec 01, R1) ---
+export const SCRIPT_URL_SCHEMES = ['javascript:', 'vbscript:'] as const;
+export const NEUTRAL_URL = '#';
+export const EXTERNAL_RESOURCE_SELECTOR = [
+  'link[rel~=stylesheet][href]',
+  'img[src]',
+  'source[src]',
+  'video[src]',
+  'audio[src]',
+  'track[src]',
+  'input[type=image][src]',
+].join(',');
+export const LOCAL_URL_PREFIXES = ['data:', '#'] as const;
