@@ -12,6 +12,7 @@ for (const [name, path] of [
     expect(response?.status()).toBe(200);
     await expect(page.locator('h1')).toHaveCount(1);
     // The React entry module loaded (its asset URL carries the base path).
-    await expect(page.locator('#root p')).toHaveText(/entry loaded/);
+    if (name === 'tool') await expect(page.locator('#root main#main')).toBeVisible();
+    else await expect(page.locator('#root p')).toHaveText(/entry loaded/);
   });
 }

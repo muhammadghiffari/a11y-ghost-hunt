@@ -1,0 +1,21 @@
+/* Motion rules. Convention for every component stylesheet:
+   - transitions use only transform and opacity, with --dur-fast, --dur-base or --dur-meter and --ease-out;
+   - ambient animation (fog, bob; spec 04 task 8.1) is declared inside
+     @media (prefers-reduced-motion: no-preference) and html:not([data-motion="reduced"]).
+   Reduced motion (OS setting or the in-app toggle) sets every duration token to 0, so each
+   transition ends at once and the state change still shows immediately. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-reveal: 0ms;
+    --dur-meter: 0ms;
+  }
+}
+
+html[data-motion='reduced'] {
+  --dur-fast: 0ms;
+  --dur-base: 0ms;
+  --dur-reveal: 0ms;
+  --dur-meter: 0ms;
+}
