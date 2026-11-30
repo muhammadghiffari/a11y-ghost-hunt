@@ -45,6 +45,8 @@ function byId<T extends HTMLElement>(id: string): T {
 }
 
 function typeInto(textarea: HTMLTextAreaElement, value: string): void {
+  // The native setter bypasses React's value tracking, so the input event is seen as a change.
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- it is called with .call below
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
   act(() => {
     setter?.call(textarea, value);
