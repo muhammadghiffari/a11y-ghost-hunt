@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { AXE_TAGS, INJECTED_ATTRIBUTE } from '../../src/core/constants';
+import { sanitizeHtml } from '../../src/core/sanitize';
+import { htmlWithInjections } from '../arbitraries';
 import { buildCsp, buildSrcdoc, escapeScriptText } from '../../src/core/srcdoc';
 
 const NONCE = '0123456789abcdef0123456789abcdef';
@@ -100,4 +103,82 @@ describe('escapeScriptText', () => {
       'a<\\/script>b<\\/ScRiPt>c<\\!--d<e>f',
     );
   });
+});
+
+const scriptText = fc.oneof(
+  fc.string({ maxLength: 40 }),
+  fc
+    .array(
+      fc.constantFrom(
+        '</script>',
+        '</SCRIPT',
+        '</ScRiPt >',
+        '<!--',
+        '<script>',
+        '<!--<script>',
+        '<\\/script>',
+        '\n',
+        'var a = "x";',
+        '`${1}`',
+        '日本語 👻',
+        '-->',
+        '</',
+        '<',
+      ),
+      { maxLength: 8 },
+    )
+    .map((parts) => parts.join('')),
+);
+
+const nonceArb = fc.stringMatching(/^[0-9a-f]{16,40}$/);
+
+describe('buildSrcdoc: properties', () => {
+  it('Property 4: srcdoc leaves the body alone and puts scripts last in the head', () => {
+    // Feature: 01-audit-engine, Property 4
+    // Validates: Requirements 2.1, 2.2
+    fc.assert(
+      fc.property(
+        htmlWithInjections,
+        nonceArb,
+        scriptText,
+        scriptText,
+        (html, nonce, axe, runner) => {
+          const sanitized = sanitizeHtml(html, parser).html;
+          const original = parser.parseFromString(sanitized, 'text/html');
+          const srcdoc = buildSrcdoc(
+            sanitized,
+            { nonce, axeSource: axe, runnerSource: runner },
+            parser,
+          );
+          const doc = parser.parseFromString(srcdoc, 'text/html');
+
+          // The body is byte for byte what it was.
+          expect(doc.body.innerHTML).toBe(original.body.innerHTML);
+
+          // CSP meta first, then every original head child in order, then exactly our three scripts.
+          const head = Array.from(doc.head.children);
+          const originalHead = Array.from(original.head.children);
+          expect(head).toHaveLength(originalHead.length + 4);
+          expect(head[0]?.localName).toBe('meta');
+          expect(head[0]?.getAttribute('http-equiv')).toBe('Content-Security-Policy');
+          expect(head[0]?.getAttribute('content')).toBe(buildCsp(nonce));
+          expect(head.slice(1, 1 + originalHead.length).map((el) => el.outerHTML)).toEqual(
+            originalHead.map((el) => el.outerHTML),
+          );
+          const scripts = head.slice(-3);
+          expect(scripts.map((el) => el.localName)).toEqual(['script', 'script', 'script']);
+          for (const script of scripts) expect(script.getAttribute('nonce')).toBe(nonce);
+          // No script anywhere else (the sanitizer removed the page's own).
+          expect(doc.querySelectorAll('script')).toHaveLength(3);
+
+          // Script text survives: only </script (any case) and <!-- were rewritten.
+          const escape = (t: string): string =>
+            t.replace(/<\/(script)/gi, '<\\/$1').replaceAll('<!--', '<\\!--');
+          expect(scripts[0]?.textContent).toBe(escape(axe));
+          expect(scripts[2]?.textContent).toBe(escape(runner));
+        },
+      ),
+      { numRuns: 1000 },
+    );
+  }, 60_000);
 });
