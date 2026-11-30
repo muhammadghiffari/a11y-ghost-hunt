@@ -41,6 +41,14 @@ export const REMOVED_ELEMENTS = [
   'base',
   'noscript',
 ] as const;
+/**
+ * `<link>` elements are kept only when every `rel` token is one of these and at least one is
+ * `stylesheet` or `icon`. Resource hints (preconnect, dns-prefetch, prefetch, prerender, preload,
+ * modulepreload) and `import` can reach the network outside the fetch directives of the CSP, so
+ * they and every other `rel` are removed. `shortcut` is kept only as the legacy partner of `icon`.
+ */
+export const LINK_REL_ALLOWED = ['stylesheet', 'icon', 'shortcut'] as const;
+export const LINK_REL_REQUIRED_ONE_OF = ['stylesheet', 'icon'] as const;
 export const SMIL_ELEMENTS = ['animate', 'set'] as const; // removed when attributeName is href or xlink:href (R1.9)
 export const SMIL_URL_ATTRIBUTE_NAMES = ['href', 'xlink:href'] as const;
 export const SPECIES = [
