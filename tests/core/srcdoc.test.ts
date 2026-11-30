@@ -5,6 +5,7 @@ import { AXE_TAGS, INJECTED_ATTRIBUTE } from '../../src/core/constants';
 import { serializeDocument } from '../../src/core/sanitize';
 import { sanitizedOrNull } from '../sanitizeHelpers';
 import { htmlWithInjections } from '../arbitraries';
+import { numRuns } from '../numRuns';
 import {
   buildAuditDocument,
   buildCsp,
@@ -239,7 +240,7 @@ describe('buildSrcdoc: properties', () => {
           expect(scripts[2]?.textContent).toBe(escape(runner));
         },
       ),
-      { numRuns: 1000 },
+      { numRuns: numRuns(1000) },
     );
   }, 60_000);
 
@@ -283,7 +284,7 @@ describe('buildSrcdoc: properties', () => {
         stripInjected(audit);
         expect(serializeDocument(audit)).toBe(sanitized);
       }),
-      { numRuns: 1000 },
+      { numRuns: numRuns(1000) },
     );
   }, 60_000);
 });

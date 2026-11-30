@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { acceptMessage } from '../../src/core/acceptMessage';
 import type { RunnerPayload } from '../../src/core/types';
 import { runnerPayload } from '../arbitraries';
+import { numRuns } from '../numRuns';
 
 const NONCE = 'abcdef0123456789abcdef0123456789';
 const frameWindow = { name: 'the audit frame' };
@@ -314,7 +315,7 @@ describe('acceptMessage: properties', () => {
           }
         },
       ),
-      { numRuns: 1000 },
+      { numRuns: numRuns(1000) },
     );
   });
 });
