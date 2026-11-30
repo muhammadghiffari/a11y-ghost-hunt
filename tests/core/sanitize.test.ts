@@ -280,6 +280,63 @@ describe('sanitizeHtml: serializer round trip (R1.6, R1.7)', () => {
   });
 });
 
+describe('sanitizeHtml: link elements (review F4)', () => {
+  it.each([
+    'preconnect',
+    'dns-prefetch',
+    'prefetch',
+    'prerender',
+    'preload',
+    'modulepreload',
+    'import',
+    'PreConnect',
+    'canonical',
+    'manifest',
+    'stylesheet preload',
+    'preload stylesheet',
+    'icon preconnect',
+    '',
+  ])('removes <link rel=%j> and counts it', (rel) => {
+    const { doc, report } = run(
+      `<head><link rel="${rel}" href="https://x.test/a"><title>t</title></head><body><p>kept</p></body>`,
+    );
+    expect(doc.querySelector('link')).toBeNull();
+    expect(doc.querySelector('title')?.textContent).toBe('t');
+    expect(removedCounts(report)).toEqual({ link: 1 });
+  });
+
+  it('removes a link that has no rel at all', () => {
+    const { doc, report } = run('<head><link href="https://x.test/a"></head>');
+    expect(doc.querySelector('link')).toBeNull();
+    expect(report.removed.link).toBe(1);
+  });
+
+  it.each(['stylesheet', 'icon', 'ICON', 'shortcut icon', 'Stylesheet', '  stylesheet\t'])(
+    'keeps <link rel=%j>',
+    (rel) => {
+      const { doc, report } = run(`<head><link rel="${rel}" href="https://x.test/a"></head>`);
+      expect(doc.querySelectorAll('link')).toHaveLength(1);
+      expect(report.removed.link).toBe(0);
+    },
+  );
+
+  it('removes links inside template content and counts each once', () => {
+    const { html, report } = run(
+      '<template><link rel="preload" href="https://x.test/a" as="script"></template><link rel="prefetch" href="https://x.test/b"><link rel="stylesheet" href="s.css">',
+    );
+    expect(html).not.toContain('preload');
+    expect(html).not.toContain('prefetch');
+    expect(report.removed.link).toBe(2);
+    expect(report.externalResources).toBe(1); // only the stylesheet is left to count
+  });
+
+  it('does not count a removed link as an external resource', () => {
+    const { report } = run('<link rel="stylesheet preload" href="https://x.test/a.css">');
+    expect(report.removed.link).toBe(1);
+    expect(report.externalResources).toBe(0);
+  });
+});
+
 /** A parser that counts how many passes the sanitizer makes (one parse per pass). */
 function countingParser(): { parser: DOMParser; calls: () => number } {
   const real = new DOMParser();
@@ -398,6 +455,16 @@ function stripControlsAndSpace(value: string): string {
     .join('');
 }
 
+/** A <link> survives only when its rel is stylesheet or icon (with the legacy `shortcut`). */
+function isKeptLink(el: Element): boolean {
+  const tokens = (el.getAttribute('rel') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  return (
+    tokens.length > 0 &&
+    tokens.every((t) => ['stylesheet', 'icon', 'shortcut'].includes(t)) &&
+    tokens.some((t) => t === 'stylesheet' || t === 'icon')
+  );
+}
+
 /** Why `el` is unsafe, or null. Written from the requirement text, not from the sanitizer. */
 function unsafeReason(el: Element): string | null {
   const name = el.localName.toLowerCase();
@@ -405,6 +472,7 @@ function unsafeReason(el: Element): string | null {
   if (name === 'meta' && (el.getAttribute('http-equiv') ?? '').toLowerCase() === 'refresh') {
     return 'meta refresh';
   }
+  if (name === 'link' && !isKeptLink(el)) return `link rel="${el.getAttribute('rel') ?? ''}"`;
   if (name === 'animate' || name === 'set') {
     const target = Array.from(el.attributes).find((a) => a.name.toLowerCase() === 'attributename');
     const value = (target?.value ?? '').trim().toLowerCase();
@@ -445,6 +513,7 @@ function expectedFor(input: Document): Expectation {
     base: 0,
     noscript: 0,
     metaRefresh: 0,
+    link: 0,
     eventHandler: 0,
     scriptUrl: 0,
     smilHref: 0,
@@ -466,6 +535,10 @@ function expectedFor(input: Document): Expectation {
       }
       if (unsafeReason(el)?.startsWith('meta refresh')) {
         counts.metaRefresh += 1;
+        continue;
+      }
+      if (unsafeReason(el)?.startsWith('link rel')) {
+        counts.link += 1;
         continue;
       }
       if (unsafeReason(el)?.startsWith('SMIL')) {

@@ -1,6 +1,8 @@
 import {
   ALLOWED_FILE_EXTENSIONS,
   EXTERNAL_RESOURCE_SELECTOR,
+  LINK_REL_ALLOWED,
+  LINK_REL_REQUIRED_ONE_OF,
   LOCAL_URL_PREFIXES,
   MAX_INPUT_BYTES,
   MAX_SANITIZE_PASSES,
@@ -22,6 +24,7 @@ export interface SanitizeReport {
     base: number;
     noscript: number;
     metaRefresh: number;
+    link: number;
     eventHandler: number;
     scriptUrl: number;
     smilHref: number;
@@ -87,6 +90,7 @@ function emptyRemoved(): SanitizeReport['removed'] {
     base: 0,
     noscript: 0,
     metaRefresh: 0,
+    link: 0,
     eventHandler: 0,
     scriptUrl: 0,
     smilHref: 0,
@@ -133,6 +137,20 @@ function isMetaRefresh(name: string, el: Element): boolean {
   return name === 'meta' && attributeIgnoringCase(el, 'http-equiv')?.toLowerCase() === 'refresh';
 }
 
+/** True for a `<link>` whose `rel` is not stylesheet or icon (see LINK_REL_ALLOWED). */
+function isDisallowedLink(name: string, el: Element): boolean {
+  if (name !== 'link') return false;
+  const tokens = (attributeIgnoringCase(el, 'rel') ?? '')
+    .toLowerCase()
+    .split(/[\t\n\f\r ]+/)
+    .filter((token) => token !== '');
+  const allowed = tokens.every((token) => (LINK_REL_ALLOWED as readonly string[]).includes(token));
+  const hasRequired = tokens.some((token) =>
+    (LINK_REL_REQUIRED_ONE_OF as readonly string[]).includes(token),
+  );
+  return !(allowed && hasRequired);
+}
+
 function isExternalResource(el: Element): boolean {
   if (!el.matches(EXTERNAL_RESOURCE_SELECTOR)) return false;
   const url = (el.localName === 'link' ? el.getAttribute('href') : el.getAttribute('src')) ?? '';
@@ -172,6 +190,11 @@ function sanitizePass(
       }
       if (isMetaRefresh(name, el)) {
         removed.metaRefresh += 1;
+        el.remove();
+        continue;
+      }
+      if (isDisallowedLink(name, el)) {
+        removed.link += 1;
         el.remove();
         continue;
       }

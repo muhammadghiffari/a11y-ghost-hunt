@@ -65,6 +65,7 @@ test.describe('hostile fixture', () => {
       base: 1,
       noscript: 0,
       metaRefresh: 1,
+      link: 0,
       eventHandler: 3,
       scriptUrl: 2,
       smilHref: 2,

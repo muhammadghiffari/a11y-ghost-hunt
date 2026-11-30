@@ -261,6 +261,30 @@ function smilElement(): fc.Arbitrary<string> {
     );
 }
 
+/** A <link> with a rel that is a hint, a keeper, a mix of both, or missing. */
+const linkElement: fc.Arbitrary<string> = fc
+  .tuple(
+    fc.constantFrom(
+      'stylesheet',
+      'icon',
+      'shortcut icon',
+      'preconnect',
+      'dns-prefetch',
+      'prefetch',
+      'prerender',
+      'preload',
+      'modulepreload',
+      'import',
+      'PRELOAD',
+      'stylesheet preload',
+      'canonical',
+      '',
+    ),
+    fc.constantFrom('https://x.test/a', '#frag', 'a.css', 'data:text/css,p{}'),
+    fc.boolean(),
+  )
+  .map(([rel, href, withRel]) => `<link${withRel ? ` rel="${rel}"` : ''} href="${href}">`);
+
 function wrap(tag: string, attrs: string, children: string, closed: boolean): string {
   return `<${tag}${attrs}>${children}${closed ? `</${tag}>` : ''}`;
 }
@@ -275,6 +299,7 @@ const fragment: fc.Memo<string> = fc.memo<string>((n): fc.Arbitrary<string> => {
       arbitrary: fc.tuple(fc.constantFrom(...VOIDS), attributesArb).map(([t, a]) => `<${t}${a}>`),
     },
     { weight: 2, arbitrary: smilElement() },
+    { weight: 2, arbitrary: linkElement },
     {
       weight: 2,
       arbitrary: fc
