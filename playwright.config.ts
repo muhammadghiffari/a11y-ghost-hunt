@@ -18,7 +18,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: `npx vite build --outDir ${OUT_DIR} --emptyOutDir && npx vite preview --outDir ${OUT_DIR} --port ${String(PORT)} --strictPort`,
-    env: { VITE_BASE: BASE },
+    env: { VITE_BASE: BASE, VITE_E2E_HARNESS: '1' },
     url: `http://localhost:${String(PORT)}${BASE}`,
     reuseExistingServer: !process.env['CI'],
     timeout: 120_000,

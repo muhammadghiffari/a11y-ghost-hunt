@@ -58,6 +58,14 @@ Guidance: the form lists powers. Look at the Powers available in the IDE, try on
 - Agent workflow (`.kiro/workflows/fix-ghosts.json`, see [WORKFLOW_BRIEF.md](WORKFLOW_BRIEF.md)): TODO(observed) or "not built".
 - Headless Kiro CLI in CI: TODO(observed) or "not built".
 
+## Sandbox spike (spec 01, task 6.0)
+Observed on the first run of `tests/e2e/sandbox-spike.spec.ts` (Chromium, `vite preview`):
+- The pipeline works as designed: axe-core runs from a nonce-carrying script inside `<iframe sandbox="allow-scripts">` under `default-src 'none'`, and ghosts with non-zero rects reach the parent. No change to the CSP or the sandbox was needed.
+- Playwright reports a `request` event for an image the CSP blocked, with failure text `csp`. A live server on another port received no hit. The test therefore lists CSP-blocked requests apart from real attempts.
+- Neither the CSP nor the sandbox stops `<meta http-equiv="refresh" content="0; url=...">`. On the test-only unsanitized path the frame navigated itself to the target and the server received the request. Only the sanitizer (R1.3) removes it. The unsanitized test asserts that this is the only request that escapes.
+- Removing the CSP `<meta>` from the srcdoc makes the unsanitized test fail with the `script`, `onerror` and `onerror-external` canaries set, so the canary check can fail.
+- A canary the page tries to set with `parent.name = ...` throws in an opaque-origin frame even when the page's script runs, so it proves nothing. The fixture also posts `{ canary }` to the parent, which a running script can do, and a nonce-carrying probe shows that channel works.
+
 ## Where Kiro surprised me
 TODO(observed): one genuinely unexpected thing, good or bad. (Judges asked for this explicitly.)
 

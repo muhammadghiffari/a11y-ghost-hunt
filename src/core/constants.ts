@@ -56,3 +56,20 @@ export const SPECIES = [
 ] as const;
 export const DISCLAIMER =
   'Automated checks find only part of the accessibility problems on a page. This report is not a compliance statement.';
+
+// --- Sandbox pipeline (spec 01, tasks 6.0 to 8) ---
+export const RUNNER_MESSAGE_SOURCE = 'ghost-hunt-runner';
+export const INJECTED_ATTRIBUTE = 'data-ghost-hunt-injected';
+/** The only sandbox tokens the audit frame gets. Never add allow-same-origin (tech steering). */
+export const SANDBOX_ATTRIBUTE = 'allow-scripts';
+/** CSP directives that follow `default-src` and `script-src` (R2.2); no network at all. */
+export const CSP_FIXED_DIRECTIVES = [
+  "style-src 'unsafe-inline'",
+  'img-src data:',
+  'font-src data:',
+  "form-action 'none'",
+  "base-uri 'none'",
+] as const;
+export const NONCE_BYTES = 16;
+export const NONCE_PATTERN = /^[0-9a-f]{16,}$/;
+export const FRAME_INITIAL_HEIGHT = 800; // CSS px, until the runner reports documentHeight

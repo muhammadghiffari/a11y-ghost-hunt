@@ -1,0 +1,106 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Hostile page</title>
+    <meta http-equiv="refresh" content="0; url=https://evil.example/meta-refresh" />
+    <base href="https://evil.example/base/" />
+    <style>
+      .low {
+        color: #999999;
+        background: #ffffff;
+      }
+    </style>
+    <script>
+      try {
+        parent.postMessage({ canary: 'script' }, '*');
+      } catch (e) {}
+      try {
+        parent.name = 'pwned:script';
+      } catch (e) {}
+      try {
+        parent.document.body.setAttribute('data-pwned', 'script');
+      } catch (e) {}
+      try {
+        localStorage.setItem('pwned', 'script');
+      } catch (e) {}
+      try {
+        sessionStorage.setItem('pwned', 'script');
+      } catch (e) {}
+      try {
+        document.cookie = 'pwned=script';
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <h1>Hostile page</h1>
+    <p class="low">This low contrast paragraph has to become a ghost, not a breach.</p>
+    <img
+      id="broken-data-image"
+      src="data:image/png;base64,AAAA"
+      width="120"
+      height="40"
+      onerror="
+        try {
+          parent.postMessage({ canary: 'onerror' }, '*');
+        } catch (e) {}
+        try {
+          parent.name = 'pwned:onerror';
+        } catch (e) {}
+      "
+    />
+    <img
+      id="external-image"
+      src="https://evil.example/pixel.png"
+      alt=""
+      width="10"
+      height="10"
+      onerror="
+        try {
+          parent.postMessage({ canary: 'onerror-external' }, '*');
+        } catch (e) {}
+      "
+    />
+    <p>
+      <a
+        id="js-link"
+        href="javascript:try{parent.postMessage({canary:'javascript-link'},'*')}catch(e){}"
+        >A javascript link</a
+      >
+      <a
+        id="js-link-obfuscated"
+        href="  Java&#x09;Script:try{parent.postMessage({canary:'javascript-link-obfuscated'},'*')}catch(e){}"
+        >An obfuscated javascript link</a
+      >
+    </p>
+    <button
+      id="handler-button"
+      onclick="
+        try {
+          parent.postMessage({ canary: 'onclick' }, '*');
+        } catch (e) {}
+      "
+    >
+      Handler button
+    </button>
+    <iframe id="nested-frame" src="https://evil.example/nested-frame"></iframe>
+    <object data="https://evil.example/object"></object>
+    <embed src="https://evil.example/embed" />
+    <svg id="smil-svg" width="240" height="40" viewBox="0 0 240 40">
+      <a id="smil-link" href="#safe">
+        <animate
+          attributeName="href"
+          values="javascript:try{parent.postMessage({canary:'smil-animate'},'*')}catch(e){}"
+          begin="0s"
+          dur="1s"
+          fill="freeze"
+        />
+        <set
+          attributeName="xlink:href"
+          to="javascript:try{parent.postMessage({canary:'smil-set'},'*')}catch(e){}"
+        />
+        <text x="10" y="25">SMIL link</text>
+      </a>
+    </svg>
+  </body>
+</html>
