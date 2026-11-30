@@ -346,6 +346,93 @@ function unsafeReason(el: Element): string | null {
   return null;
 }
 
+type Counts = SanitizeReport['removed'];
+
+interface Expectation {
+  names: string[];
+  text: string;
+  counts: Counts;
+}
+
+/**
+ * What the Sanitizer should keep and count, worked out top-down from the requirement text:
+ * a removed element takes its whole subtree (template content included) with it and is the
+ * only thing counted for that subtree.
+ */
+function expectedFor(input: Document): Expectation {
+  const counts: Counts = {
+    script: 0,
+    iframe: 0,
+    object: 0,
+    embed: 0,
+    base: 0,
+    noscript: 0,
+    metaRefresh: 0,
+    eventHandler: 0,
+    scriptUrl: 0,
+    smilHref: 0,
+  };
+  const names: string[] = [];
+  let text = '';
+  const visit = (parent: ParentNode & Node): void => {
+    for (const node of Array.from(parent.childNodes)) {
+      if (node.nodeType === 3) {
+        text += node.nodeValue ?? '';
+        continue;
+      }
+      if (node.nodeType !== 1) continue;
+      const el = node as Element;
+      const name = el.localName.toLowerCase();
+      if (SCRIPT_ELEMENTS.includes(name)) {
+        counts[name as 'script'] += 1;
+        continue;
+      }
+      if (unsafeReason(el)?.startsWith('meta refresh')) {
+        counts.metaRefresh += 1;
+        continue;
+      }
+      if (unsafeReason(el)?.startsWith('SMIL')) {
+        counts.smilHref += 1;
+        continue;
+      }
+      for (const attr of Array.from(el.attributes)) {
+        const attrName = attr.name.toLowerCase();
+        if (attrName.startsWith('on')) counts.eventHandler += 1;
+        else if (URL_ATTRIBUTE_NAMES.includes(attrName)) {
+          const normalized = stripControlsAndSpace(attr.value).toLowerCase();
+          if (normalized.startsWith('javascript:') || normalized.startsWith('vbscript:')) {
+            counts.scriptUrl += 1;
+          }
+        }
+      }
+      names.push(name);
+      if (name === 'template' && 'content' in el) visit((el as HTMLTemplateElement).content);
+      visit(el);
+    }
+  };
+  visit(input);
+  return { names, text, counts };
+}
+
+/** A carriage return that came from "&#13;" is read back as a line feed after serializing. */
+function foldNewlines(text: string): string {
+  return text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+}
+
+function textOf(root: ParentNode & Node): string {
+  let text = '';
+  for (const node of Array.from(root.childNodes)) {
+    if (node.nodeType === 3) text += node.nodeValue ?? '';
+    else if (node.nodeType === 1) {
+      const el = node as Element;
+      if (el.localName === 'template' && 'content' in el)
+        text += textOf((el as HTMLTemplateElement).content);
+      text += textOf(el);
+    }
+  }
+  return text;
+}
+
 // 1000 runs of a jsdom parse take longer than vitest's 5 s default.
 const PROPERTY_TIMEOUT_MS = 60_000;
 
@@ -383,6 +470,29 @@ describe('sanitizeHtml: properties', () => {
           const second = sanitizeHtml(first.html, parser);
           expect(second.html).toBe(first.html);
           expect(Object.values(second.report.removed).every((n) => n === 0)).toBe(true);
+        }),
+        { numRuns: 1000 },
+      );
+    },
+    PROPERTY_TIMEOUT_MS,
+  );
+
+  it(
+    'Property 3: Sanitizer preserves content and counts honestly',
+    () => {
+      // Feature: 01-audit-engine, Property 3
+      // Validates: Requirements 1.5, 1.7
+      const parser = new DOMParser();
+      fc.assert(
+        fc.property(htmlWithInjections, (html) => {
+          const expected = expectedFor(parser.parseFromString(html, 'text/html'));
+          const { html: out, report } = sanitizeHtml(html, parser);
+          const output = parser.parseFromString(out, 'text/html');
+          expect(allElements(output).map((el) => el.localName.toLowerCase())).toEqual(
+            expected.names,
+          );
+          expect(foldNewlines(textOf(output))).toBe(foldNewlines(expected.text));
+          expect(report.removed).toEqual(expected.counts);
         }),
         { numRuns: 1000 },
       );
