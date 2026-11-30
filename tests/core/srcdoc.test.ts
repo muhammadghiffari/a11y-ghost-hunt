@@ -238,4 +238,45 @@ describe('buildSrcdoc: properties', () => {
       { numRuns: 1000 },
     );
   }, 60_000);
+
+  it('Property 17: The audited document matches the srcdoc and strips back to the input', () => {
+    // Feature: 01-audit-engine, Property 17
+    // Validates: Requirements 2.9
+    /** Same tag and same position among siblings, all the way down (template content included). */
+    const sameShape = (a: Element, b: Element, path: string): string | null => {
+      if (a.localName !== b.localName) return `${path}: <${a.localName}> vs <${b.localName}>`;
+      const pairs: Array<[ParentNode, ParentNode]> = [[a, b]];
+      if (a.localName === 'template' && 'content' in a && 'content' in b) {
+        pairs.push([(a as HTMLTemplateElement).content, (b as HTMLTemplateElement).content]);
+      }
+      for (const [left, right] of pairs) {
+        if (left.children.length !== right.children.length) {
+          return `${path}: ${String(left.children.length)} vs ${String(right.children.length)} children`;
+        }
+        for (let i = 0; i < left.children.length; i += 1) {
+          const l = left.children[i] as Element;
+          const r = right.children[i] as Element;
+          const problem = sameShape(l, r, `${path} > ${l.localName}[${String(i)}]`);
+          if (problem !== null) return problem;
+        }
+      }
+      return null;
+    };
+
+    fc.assert(
+      fc.property(htmlWithInjections, nonceArb, (html, nonce) => {
+        const sanitized = sanitizeHtml(html, parser).html;
+        const audit = buildAuditDocument(sanitized, parser);
+        const frame = parser.parseFromString(
+          buildSrcdoc(sanitized, { nonce, axeSource: 'a', runnerSource: 'b' }, parser),
+          'text/html',
+        );
+        expect(sameShape(audit.documentElement, frame.documentElement, 'html')).toBeNull();
+
+        stripInjected(audit);
+        expect(serializeDocument(audit)).toBe(sanitized);
+      }),
+      { numRuns: 1000 },
+    );
+  }, 60_000);
 });
