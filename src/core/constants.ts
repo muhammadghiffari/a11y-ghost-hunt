@@ -1,4 +1,5 @@
 export const MAX_INPUT_BYTES = 512 * 1024;
+export const ALLOWED_FILE_EXTENSIONS = ['.html', '.htm'] as const;
 export const AUDIT_TIMEOUT_MS = 10_000;
 export const WIDTHS = [375, 768, 1280] as const;
 export const DEFAULT_WIDTH = 1280;
