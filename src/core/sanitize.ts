@@ -1,6 +1,15 @@
-// SPIKE (spec 01 task 6.0): the smallest sanitizer that makes the pipeline run end to end.
-// Task 6.2 replaces it with the specified one.
-import { ALLOWED_FILE_EXTENSIONS, MAX_INPUT_BYTES, REMOVED_ELEMENTS } from './constants';
+import {
+  ALLOWED_FILE_EXTENSIONS,
+  EXTERNAL_RESOURCE_SELECTOR,
+  LOCAL_URL_PREFIXES,
+  MAX_INPUT_BYTES,
+  NEUTRAL_URL,
+  REMOVED_ELEMENTS,
+  SCRIPT_URL_SCHEMES,
+  SMIL_ELEMENTS,
+  SMIL_URL_ATTRIBUTE_NAMES,
+  URL_ATTRIBUTES,
+} from './constants';
 import type { Result } from './types';
 
 export interface SanitizeReport {
@@ -17,14 +26,6 @@ export interface SanitizeReport {
     smilHref: number;
   };
   externalResources: number;
-}
-
-function isScriptUrl(value: string): boolean {
-  const normalized = Array.from(value)
-    .filter((c) => c.charCodeAt(0) > 0x20)
-    .join('')
-    .toLowerCase();
-  return normalized.startsWith('javascript:') || normalized.startsWith('vbscript:');
 }
 
 export interface InputError {
@@ -64,12 +65,8 @@ export function validateInput(input: {
   return { ok: true, value: input.text };
 }
 
-export function sanitizeHtml(
-  html: string,
-  parser: DOMParser,
-): { html: string; report: SanitizeReport } {
-  const doc = parser.parseFromString(html, 'text/html');
-  const removed = {
+function emptyRemoved(): SanitizeReport['removed'] {
+  return {
     script: 0,
     iframe: 0,
     object: 0,
@@ -81,23 +78,133 @@ export function sanitizeHtml(
     scriptUrl: 0,
     smilHref: 0,
   };
-  doc.querySelectorAll(REMOVED_ELEMENTS.join(',')).forEach((el) => {
-    el.remove();
-  });
-  doc.querySelectorAll('meta[http-equiv]').forEach((el) => {
-    if (el.getAttribute('http-equiv')?.toLowerCase() === 'refresh') el.remove();
-  });
-  doc.querySelectorAll('animate, set').forEach((el) => {
-    const name = (el.getAttribute('attributeName') ?? '').toLowerCase();
-    if (name === 'href' || name === 'xlink:href') el.remove();
-  });
-  doc.querySelectorAll('*').forEach((el) => {
+}
+
+type RemovedElementName = (typeof REMOVED_ELEMENTS)[number];
+
+function isRemovedElementName(name: string): name is RemovedElementName {
+  return (REMOVED_ELEMENTS as readonly string[]).includes(name);
+}
+
+/** R1.4: drop every character U+0000 to U+0020, lowercase, then look for a script scheme. */
+function isScriptUrl(value: string): boolean {
+  const normalized = Array.from(value)
+    .filter((c) => c.charCodeAt(0) > 0x20)
+    .join('')
+    .toLowerCase();
+  return SCRIPT_URL_SCHEMES.some((scheme) => normalized.startsWith(scheme));
+}
+
+/** Case-insensitive attribute lookup: SVG keeps `attributeName`, HTML elements lowercase it. */
+function attributeIgnoringCase(el: Element, lowerName: string): string | null {
+  for (const attr of Array.from(el.attributes)) {
+    if (attr.name.toLowerCase() === lowerName) return attr.value;
+  }
+  return null;
+}
+
+/**
+ * R1.9. The value is trimmed because Chromium strips leading and trailing HTML whitespace
+ * before it resolves a SMIL attribute name, so `attributeName=" href"` still targets href.
+ */
+function isSmilHrefAnimation(name: string, el: Element): boolean {
+  if (!(SMIL_ELEMENTS as readonly string[]).includes(name)) return false;
+  const target = attributeIgnoringCase(el, 'attributename');
+  return (
+    target !== null &&
+    (SMIL_URL_ATTRIBUTE_NAMES as readonly string[]).includes(target.trim().toLowerCase())
+  );
+}
+
+function isMetaRefresh(name: string, el: Element): boolean {
+  return name === 'meta' && attributeIgnoringCase(el, 'http-equiv')?.toLowerCase() === 'refresh';
+}
+
+function isExternalResource(el: Element): boolean {
+  if (!el.matches(EXTERNAL_RESOURCE_SELECTOR)) return false;
+  const url = (el.localName === 'link' ? el.getAttribute('href') : el.getAttribute('src')) ?? '';
+  const normalized = url.trim().toLowerCase();
+  return !LOCAL_URL_PREFIXES.some((prefix) => normalized.startsWith(prefix));
+}
+
+/**
+ * Parses with an inert DOMParser, removes active content top-down (a removed element's
+ * descendants are not counted again) and serializes. See requirements 1.3 to 1.9.
+ */
+export function sanitizeHtml(
+  html: string,
+  parser: DOMParser,
+): { html: string; report: SanitizeReport } {
+  const doc = parser.parseFromString(html, 'text/html');
+  const removed = emptyRemoved();
+  let externalResources = 0;
+
+  const cleanAttributes = (el: Element): void => {
     for (const attr of Array.from(el.attributes)) {
       const name = attr.name.toLowerCase();
-      if (name.startsWith('on')) el.removeAttribute(attr.name);
-      else if (isScriptUrl(attr.value)) attr.value = '#';
+      if (name.startsWith('on')) {
+        el.removeAttributeNode(attr);
+        removed.eventHandler += 1;
+      } else if ((URL_ATTRIBUTES as readonly string[]).includes(name) && isScriptUrl(attr.value)) {
+        attr.value = NEUTRAL_URL;
+        removed.scriptUrl += 1;
+      }
     }
-  });
-  const dt = doc.doctype ? '<!DOCTYPE html>' : '';
-  return { html: dt + doc.documentElement.outerHTML, report: { removed, externalResources: 0 } };
+  };
+
+  const walk = (parent: ParentNode, insideTemplate: boolean): void => {
+    for (const el of Array.from(parent.children)) {
+      const name = el.localName.toLowerCase();
+      if (isRemovedElementName(name)) {
+        removed[name] += 1;
+        el.remove();
+        continue;
+      }
+      if (isMetaRefresh(name, el)) {
+        removed.metaRefresh += 1;
+        el.remove();
+        continue;
+      }
+      if (isSmilHrefAnimation(name, el)) {
+        removed.smilHref += 1;
+        el.remove();
+        continue;
+      }
+      cleanAttributes(el);
+      if (!insideTemplate && isExternalResource(el)) externalResources += 1;
+      if (name === 'template' && 'content' in el) {
+        // A parser with declarative shadow DOM turns this content into a live shadow root.
+        walk((el as HTMLTemplateElement).content, true);
+      }
+      walk(el, insideTemplate);
+    }
+  };
+  walk(doc, false);
+
+  return { html: serializeDocument(doc), report: { removed, externalResources } };
+}
+
+function quoteDoctypeId(id: string): string {
+  return id.includes('"') ? `'${id}'` : `"${id}"`;
+}
+
+function serializeDoctype(doctype: DocumentType): string {
+  let out = `<!DOCTYPE ${doctype.name}`;
+  if (doctype.publicId !== '') {
+    out += ` PUBLIC ${quoteDoctypeId(doctype.publicId)}`;
+    if (doctype.systemId !== '') out += ` ${quoteDoctypeId(doctype.systemId)}`;
+  } else if (doctype.systemId !== '') {
+    out += ` SYSTEM ${quoteDoctypeId(doctype.systemId)}`;
+  }
+  return `${out}>`;
+}
+
+/**
+ * The one serializer for every document the engine produces: the doctype (only if the parsed
+ * document has one, with its public and system ids so the rendering mode survives) followed
+ * by `documentElement.outerHTML`.
+ */
+export function serializeDocument(doc: Document): string {
+  const doctype = doc.doctype ? serializeDoctype(doc.doctype) : '';
+  return doctype + doc.documentElement.outerHTML;
 }
