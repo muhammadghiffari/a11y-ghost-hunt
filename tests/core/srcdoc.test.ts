@@ -2,7 +2,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { AXE_TAGS, INJECTED_ATTRIBUTE } from '../../src/core/constants';
-import { sanitizeHtml, serializeDocument } from '../../src/core/sanitize';
+import { serializeDocument } from '../../src/core/sanitize';
+import { sanitizedOrNull } from '../sanitizeHelpers';
 import { htmlWithInjections } from '../arbitraries';
 import {
   buildAuditDocument,
@@ -200,7 +201,10 @@ describe('buildSrcdoc: properties', () => {
         scriptText,
         scriptText,
         (html, nonce, axe, runner) => {
-          const sanitized = sanitizeHtml(html, parser).html;
+          const result = sanitizedOrNull(html, parser);
+          fc.pre(result !== null);
+          if (result === null) return;
+          const sanitized = result.html;
           const original = parser.parseFromString(sanitized, 'text/html');
           const srcdoc = buildSrcdoc(
             sanitized,
@@ -265,7 +269,10 @@ describe('buildSrcdoc: properties', () => {
 
     fc.assert(
       fc.property(htmlWithInjections, nonceArb, (html, nonce) => {
-        const sanitized = sanitizeHtml(html, parser).html;
+        const result = sanitizedOrNull(html, parser);
+        fc.pre(result !== null);
+        if (result === null) return;
+        const sanitized = result.html;
         const audit = buildAuditDocument(sanitized, parser);
         const frame = parser.parseFromString(
           buildSrcdoc(sanitized, { nonce, axeSource: 'a', runnerSource: 'b' }, parser),

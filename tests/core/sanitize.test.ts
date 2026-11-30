@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { MAX_INPUT_BYTES } from '../../src/core/constants';
+import { MAX_INPUT_BYTES, MAX_SANITIZE_PASSES } from '../../src/core/constants';
 import { htmlWithInjections } from '../arbitraries';
+import { sanitizedOrNull, sanitizedOrThrow } from '../sanitizeHelpers';
 import {
   sanitizeHtml,
   serializeDocument,
@@ -72,7 +73,7 @@ describe('validateInput', () => {
 
 function run(html: string): { html: string; report: SanitizeReport; doc: Document } {
   const parser = new DOMParser();
-  const out = sanitizeHtml(html, parser);
+  const out = sanitizedOrThrow(html, parser);
   return { ...out, doc: parser.parseFromString(out.html, 'text/html') };
 }
 
@@ -251,7 +252,7 @@ describe('sanitizeHtml: document shape (R1.7)', () => {
     const first = run(
       '<!doctype html><script>1</script><p onclick="2"><a href="javascript:3">a</a></p><svg><animate attributeName="href" values="javascript:4"/></svg>',
     );
-    const second = sanitizeHtml(first.html, new DOMParser());
+    const second = sanitizedOrThrow(first.html, new DOMParser());
     expect(second.html).toBe(first.html);
     expect(removedCounts(second.report)).toEqual({});
   });
@@ -267,15 +268,74 @@ describe('sanitizeHtml: serializer round trip (R1.6, R1.7)', () => {
     const firstParse = serializeDocument(parser.parseFromString(input, 'text/html'));
     expect(count(input)).toBe(1);
     expect(count(firstParse)).toBe(2);
-    expect(count(sanitizeHtml(input, parser).html)).toBe(2);
+    expect(count(sanitizedOrThrow(input, parser).html)).toBe(2);
   });
 
   it('is idempotent when an entity produced a carriage return, which the parser turns into a line feed', () => {
     // Found by Property 2: serializing writes a raw CR, the next parse reads it as LF.
     const parser = new DOMParser();
-    const first = sanitizeHtml('<p title="a&#13;b">x</p>', parser);
-    expect(sanitizeHtml(first.html, parser).html).toBe(first.html);
+    const first = sanitizedOrThrow('<p title="a&#13;b">x</p>', parser);
+    expect(sanitizedOrThrow(first.html, parser).html).toBe(first.html);
     expect(first.html).toContain('title="a\nb"');
+  });
+});
+
+/** A parser that counts how many passes the sanitizer makes (one parse per pass). */
+function countingParser(): { parser: DOMParser; calls: () => number } {
+  const real = new DOMParser();
+  let calls = 0;
+  const parser: DOMParser = {
+    parseFromString: (text: string, type: DOMParserSupportedType): Document => {
+      calls += 1;
+      return real.parseFromString(text, type);
+    },
+  };
+  return { parser, calls: () => calls };
+}
+
+describe('sanitizeHtml: no fixed point fails closed (R1.6, review F1)', () => {
+  it('rejects the benign <plaintext>hi: every pass writes more markup that the next parse swallows', () => {
+    const { parser, calls } = countingParser();
+    const out = sanitizeHtml('<plaintext>hi', parser);
+    expect(out).toEqual({
+      ok: false,
+      error: { code: 'NO_FIXED_POINT', message: 'This page cannot be audited safely.' },
+    });
+    expect(calls()).toBe(MAX_SANITIZE_PASSES);
+  });
+
+  it('rejects <plaintext> inside a larger page, and does not return the last pass', () => {
+    const out = sanitizeHtml(
+      '<main><h1>Title</h1><plaintext>hi <img src="data:,x"></main>',
+      new DOMParser(),
+    );
+    expect(out.ok).toBe(false);
+    expect('value' in out).toBe(false);
+  });
+
+  it('accepts an input that needs exactly MAX_SANITIZE_PASSES passes', () => {
+    // Three passes change the markup and the last one confirms it. Found by the sandbox review.
+    const input = '<form><math><mtext></form><form><mglyph><style><mtext></form><form>';
+    const { parser, calls } = countingParser();
+    const out = sanitizeHtml(input, parser);
+    expect(calls()).toBe(MAX_SANITIZE_PASSES);
+    expect(out.ok).toBe(true);
+    if (out.ok) expect(sanitizeHtml(out.value.html, new DOMParser())).toEqual(out);
+  });
+
+  it('accepts inputs that converge in fewer passes', () => {
+    const three = countingParser();
+    expect(sanitizeHtml('<form><mtext></form><form>', three.parser).ok).toBe(true);
+    expect(three.calls()).toBe(3);
+    const two = countingParser();
+    const plain = sanitizeHtml('<p>hi</p>', two.parser);
+    expect(plain.ok).toBe(true);
+    expect(two.calls()).toBe(2);
+  });
+
+  it('still counts the removals of an input that converges', () => {
+    const { report } = run('<p onclick="1">a</p><script>2</script>');
+    expect(removedCounts(report)).toEqual({ eventHandler: 1, script: 1 });
   });
 });
 
@@ -484,7 +544,10 @@ describe('sanitizeHtml: properties', () => {
       const parser = new DOMParser();
       fc.assert(
         fc.property(htmlWithInjections, (html) => {
-          const out = sanitizeHtml(html, parser).html;
+          const sanitized = sanitizedOrNull(html, parser);
+          fc.pre(sanitized !== null); // no fixed point: nothing is returned, so nothing to check
+          if (sanitized === null) return;
+          const out = sanitized.html;
           const reparsed = parser.parseFromString(out, 'text/html');
           const problems = allElements(reparsed)
             .map(unsafeReason)
@@ -505,10 +568,13 @@ describe('sanitizeHtml: properties', () => {
       const parser = new DOMParser();
       fc.assert(
         fc.property(htmlWithInjections, (html) => {
-          const first = sanitizeHtml(html, parser);
-          const second = sanitizeHtml(first.html, parser);
-          expect(second.html).toBe(first.html);
-          expect(Object.values(second.report.removed).every((n) => n === 0)).toBe(true);
+          const first = sanitizedOrNull(html, parser);
+          fc.pre(first !== null); // inputs without a fixed point return NO_FIXED_POINT instead
+          if (first === null) return;
+          const second = sanitizedOrNull(first.html, parser);
+          expect(second).not.toBeNull(); // a fixed point sanitizes again to itself
+          expect(second?.html).toBe(first.html);
+          expect(Object.values(second?.report.removed ?? {}).every((n) => n === 0)).toBe(true);
         }),
         { numRuns: 1000 },
       );
@@ -526,7 +592,10 @@ describe('sanitizeHtml: properties', () => {
         fc.property(htmlWithInjections, (html) => {
           fc.pre(survivesSerialization(html, parser));
           const expected = expectedFor(parser.parseFromString(html, 'text/html'));
-          const { html: out, report } = sanitizeHtml(html, parser);
+          const sanitized = sanitizedOrNull(html, parser);
+          fc.pre(sanitized !== null);
+          if (sanitized === null) return;
+          const { html: out, report } = sanitized;
           const output = parser.parseFromString(out, 'text/html');
           expect(allElements(output).map((el) => el.localName.toLowerCase())).toEqual(
             expected.names,

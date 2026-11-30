@@ -119,6 +119,51 @@ test.describe('hostile fixture', () => {
   });
 });
 
+test.describe('no fixed point (review F1)', () => {
+  test('<plaintext>hi is refused: the message shows, no frame is built, no audit runs', async ({
+    page,
+    baseURL,
+  }) => {
+    const requests = await recordRequests(page, baseURL ?? '');
+    await openHarness(page);
+    await page.locator('#source').fill('<plaintext>hi');
+    await page.locator('#haunt').click();
+
+    await expect(page.locator('#result')).toHaveAttribute('data-status', 'error');
+    await expect(page.locator('#result')).toHaveAttribute('data-error-code', 'NO_FIXED_POINT');
+    await expect(page.locator('#audit-error')).toHaveText('This page cannot be audited safely.');
+    await expect(page.locator('#audit-status')).toHaveText('');
+    await expect(page.locator(FRAME)).toHaveCount(0);
+    await expect(page.locator('#result')).toHaveText('');
+    await expect(page.locator('#haunt')).toBeEnabled();
+    expect((await appState(page)).canaries).toEqual([]);
+    expect(requests.foreign()).toEqual([]);
+  });
+
+  test('a refused page removes the frame of the previous run', async ({ page }) => {
+    await openHarness(page);
+    await hauntHtml(page, '<p>fine</p>');
+    await readResult(page);
+    await expect(page.locator(FRAME)).toHaveCount(1);
+
+    await page.locator('#source').fill('<plaintext>hi');
+    await page.locator('#haunt').click();
+    await expect(page.locator('#result')).toHaveAttribute('data-error-code', 'NO_FIXED_POINT');
+    await expect(page.locator(FRAME)).toHaveCount(0);
+    await expect(page.locator('#result')).toHaveText('');
+  });
+
+  test('an input that needs exactly the pass cap is still audited in Chromium', async ({
+    page,
+  }) => {
+    await openHarness(page);
+    await hauntHtml(page, '<form><math><mtext></form><form><mglyph><style><mtext></form><form>');
+    const payload = await readResult(page);
+    expect(payload.axeVersion).not.toBe('');
+    await expect(page.locator(FRAME)).toHaveCount(1);
+  });
+});
+
 test.describe('trust boundary', () => {
   test('a message from the app window is ignored even with the right nonce and a valid body', async ({
     page,

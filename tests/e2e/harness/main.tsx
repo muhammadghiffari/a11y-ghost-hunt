@@ -9,8 +9,9 @@ import { AUDIT_TIMEOUT_MS, DEFAULT_WIDTH, WIDTHS } from '../../../src/core/const
 import { sanitizeHtml, validateInput } from '../../../src/core/sanitize';
 import { buildSrcdoc } from '../../../src/core/srcdoc';
 import { AuditFrame } from '../../../src/ui/components/AuditFrame';
+import type { Result } from '../../../src/core/types';
 import { AXE_SOURCE, RUNNER_SOURCE } from '../../../src/ui/state/auditSources';
-import { useAudit, type PreparedAudit } from '../../../src/ui/state/useAudit';
+import { useAudit, type AuditError, type PreparedAudit } from '../../../src/ui/state/useAudit';
 
 declare global {
   interface Window {
@@ -43,30 +44,36 @@ window.addEventListener('message', (e: MessageEvent<unknown>) => {
   if (typeof d === 'object' && d !== null && 'canary' in d) window.__canaries.push(d);
 });
 
-function prepareFor(name: string): ((source: string, nonce: string) => PreparedAudit) | undefined {
+type Prepare = (source: string, nonce: string) => Result<PreparedAudit, AuditError>;
+
+function prepareFor(name: string): Prepare | undefined {
   const build = (html: string, nonce: string, runnerSource: string): string =>
     buildSrcdoc(html, { nonce, axeSource: AXE_SOURCE, runnerSource }, new DOMParser());
+  // The sanitized scenarios keep the production rule: a page with no fixed point gets no srcdoc.
+  const sanitized =
+    (runnerSource: string): Prepare =>
+    (source, nonce) => {
+      const out = sanitizeHtml(source, new DOMParser());
+      if (!out.ok) {
+        return { ok: false, error: { code: 'NO_FIXED_POINT', message: out.error.message } };
+      }
+      return {
+        ok: true,
+        value: { srcDoc: build(out.value.html, nonce, runnerSource), sanitizeReport: null },
+      };
+    };
   switch (name) {
     case 'unsanitized':
       return (source, nonce) => ({
-        srcDoc: build(source, nonce, RUNNER_SOURCE),
-        sanitizeReport: null,
+        ok: true,
+        value: { srcDoc: build(source, nonce, RUNNER_SOURCE), sanitizeReport: null },
       });
     case 'probe':
-      return (source, nonce) => ({
-        srcDoc: build(sanitizeHtml(source, new DOMParser()).html, nonce, PROBE + RUNNER_SOURCE),
-        sanitizeReport: null,
-      });
+      return sanitized(PROBE + RUNNER_SOURCE);
     case 'silent':
-      return (source, nonce) => ({
-        srcDoc: build(sanitizeHtml(source, new DOMParser()).html, nonce, ''),
-        sanitizeReport: null,
-      });
+      return sanitized('');
     case 'forge':
-      return (source, nonce) => ({
-        srcDoc: build(sanitizeHtml(source, new DOMParser()).html, nonce, FORGER),
-        sanitizeReport: null,
-      });
+      return sanitized(FORGER);
     default:
       return undefined;
   }
