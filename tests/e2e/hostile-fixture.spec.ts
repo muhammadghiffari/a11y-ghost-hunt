@@ -232,3 +232,22 @@ test.describe('timeout and status', () => {
     await expect(page.locator(FRAME)).toHaveCSS('width', '375px');
   });
 });
+
+test.describe('first audit (task 8.3)', () => {
+  test('a tiny page with an image missing alt and low-contrast text shows both rules', async ({
+    page,
+  }) => {
+    await openHarness(page);
+    await hauntHtml(
+      page,
+      '<!doctype html><html lang="en"><head><title>Tiny</title></head><body><main><h1>Tiny</h1><p style="color:#aaa;background:#fff">Pale text</p><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="40" height="40"></main></body></html>',
+    );
+    const payload = await readResult(page);
+    const ids = payload.violations.map((r) => r.id);
+    expect(ids).toEqual(expect.arrayContaining(['image-alt', 'color-contrast']));
+    await expect(page.locator('#audit-status')).toHaveText(
+      /^Audit finished: \d+ nodes with violations/,
+    );
+    await expect(page.locator('#haunt')).toBeEnabled();
+  });
+});
