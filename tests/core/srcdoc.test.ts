@@ -2,9 +2,15 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { AXE_TAGS, INJECTED_ATTRIBUTE } from '../../src/core/constants';
-import { sanitizeHtml } from '../../src/core/sanitize';
+import { sanitizeHtml, serializeDocument } from '../../src/core/sanitize';
 import { htmlWithInjections } from '../arbitraries';
-import { buildCsp, buildSrcdoc, escapeScriptText } from '../../src/core/srcdoc';
+import {
+  buildAuditDocument,
+  buildCsp,
+  buildSrcdoc,
+  escapeScriptText,
+  stripInjected,
+} from '../../src/core/srcdoc';
 
 const NONCE = '0123456789abcdef0123456789abcdef';
 const parser = new DOMParser();
@@ -94,6 +100,57 @@ describe('buildSrcdoc', () => {
         RangeError,
       );
     }
+  });
+});
+
+describe('buildAuditDocument and stripInjected (R2.9)', () => {
+  const head =
+    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="description" content="d"><title>T</title></head>';
+  const page = `<!DOCTYPE html><html lang="en">${head}<body><p>hi</p></body></html>`;
+
+  it('resolves a positional head selector to the same element as the frame does', () => {
+    const selector = 'head > meta:nth-child(3)';
+    const inFrame = parser
+      .parseFromString(
+        buildSrcdoc(page, { nonce: NONCE, axeSource: '', runnerSource: '' }, parser),
+        'text/html',
+      )
+      .querySelector(selector);
+    const inAudit = buildAuditDocument(page, parser).querySelector(selector);
+    const inPlainParse = parser.parseFromString(page, 'text/html').querySelector(selector);
+    expect(inAudit?.getAttribute('name')).toBe('viewport');
+    expect(inFrame?.getAttribute('name')).toBe('viewport');
+    // The drift this exists for: a plain parse points the same selector at a different element.
+    expect(inPlainParse?.getAttribute('name')).toBe('description');
+  });
+
+  it('has the same head tags in the same order as the srcdoc', () => {
+    const tags = (doc: Document): string[] =>
+      Array.from(doc.head.children).map((el) => el.localName);
+    const frame = parser.parseFromString(
+      buildSrcdoc(page, { nonce: NONCE, axeSource: 'a', runnerSource: 'b' }, parser),
+      'text/html',
+    );
+    expect(tags(buildAuditDocument(page, parser))).toEqual(tags(frame));
+  });
+
+  it('strips back to the input byte for byte', () => {
+    const doc = buildAuditDocument(page, parser);
+    stripInjected(doc);
+    expect(serializeDocument(doc)).toBe(page);
+  });
+
+  it('removes only what was inserted, even when the page uses the marker attribute itself', () => {
+    const own = `<!DOCTYPE html><html><head><meta ${INJECTED_ATTRIBUTE}="" name="mine"><title>T</title></head><body><div ${INJECTED_ATTRIBUTE}="">keep</div></body></html>`;
+    const doc = buildAuditDocument(own, parser);
+    stripInjected(doc);
+    expect(serializeDocument(doc)).toBe(own);
+  });
+
+  it('is a no-op on a document that was never built by buildAuditDocument', () => {
+    const doc = parser.parseFromString(page, 'text/html');
+    stripInjected(doc);
+    expect(serializeDocument(doc)).toBe(page);
   });
 });
 
