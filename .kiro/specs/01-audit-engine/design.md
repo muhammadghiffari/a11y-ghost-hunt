@@ -13,7 +13,7 @@ Design choices that matter:
 flowchart LR
   A[Demo / paste / upload] --> B[validateInput]
   B -->|ok| C[sanitizeHtml]
-  C --> D[buildSrcdoc]
+  C -->|ok| D[buildSrcdoc]
   D --> E[iframe sandbox=allow-scripts]
   E --> F[runner.js + axe-core]
   F -->|postMessage + nonce| G[acceptMessage]
@@ -22,6 +22,7 @@ flowchart LR
   H --> J[buildReport]
   H --> K[diffGhosts]
   B -->|error| X[Error message]
+  C -->|NO_FIXED_POINT| X
   G -->|timeout| Y[Timeout + Retry]
 ```
 
@@ -107,9 +108,9 @@ export function sanitizeHtml(html: string, parser: DOMParser): Result<{ html: st
 ```
 Algorithm: `parser.parseFromString(html, 'text/html')`; walk with `querySelectorAll('*')`; remove elements in `REMOVED_ELEMENTS`, `meta[http-equiv]` whose lowercase value is `refresh`, every `<link>` whose `rel` is not stylesheet or icon (counted as `removed.link`: the tokens must all be in `LINK_REL_ALLOWED` and at least one in `LINK_REL_REQUIRED_ONE_OF`, so preconnect, dns-prefetch, prefetch, prerender, preload, modulepreload, import and a missing `rel` are removed), and `SMIL_ELEMENTS` (matched by lowercase local name, so it works inside SVG) whose lowercase `attributeName` is in `SMIL_URL_ATTRIBUTE_NAMES`; for every remaining element delete attributes starting with `on`; for URL attributes apply the `javascript:` / `vbscript:` test and set `#`. Serialize as `doctype + documentElement.outerHTML` (doctype only when the parsed document has one). Counting external resources: `link[rel~=stylesheet][href]`, `img[src]`, `source[src]`, `video[src]`, `audio[src]`, `track[src]`, `input[type=image][src]` whose value does not start with `data:` or `#`. Nodes removed inside removed parents are counted once (remove top-down).
 
-**Fixed point and `NO_FIXED_POINT`.** One parse-clean-serialize pass is repeated until a pass returns exactly its input, at most `MAX_SANITIZE_PASSES` (4) times, where the confirming pass counts (an input that changes in three passes and is confirmed by the fourth is accepted). `sanitizeHtml` returns `ok: true` only from the pass that reproduced its input, so every returned `html` is a fixed point: `sanitizeHtml(html).html === html`. If the cap is reached first, it returns `{ ok: false, error: { code: 'NO_FIXED_POINT' } }` and never the last pass: the page the browser parses would differ from the page that was cleaned. The benign `<plaintext>hi` is such an input (each pass writes closing tags that the next parse reads as text). `MAX_SANITIZE_PASSES` is not raised to cover it: more passes do not help `<plaintext>`. The caller treats the error like an input rejection: no srcdoc is built, no frame is rendered, no audit starts (see Error Handling).
+**Fixed point and `NO_FIXED_POINT`.** One parse-clean-serialize pass is repeated until a pass returns exactly its input, at most `MAX_SANITIZE_PASSES` (4) times, where the confirming pass counts (an input that changes in three passes and is confirmed by the fourth is accepted). `sanitizeHtml` returns `ok: true` only from the pass that reproduced its input, so every returned `html` is a fixed point: sanitizing it again returns `ok: true` and the same `html`. If the cap is reached first, it returns `{ ok: false, error: { code: 'NO_FIXED_POINT', message } }` and never the last pass: the page the browser parses would differ from the page that was cleaned. The benign `<plaintext>hi` is such an input (each pass writes closing tags that the next parse reads as text). `MAX_SANITIZE_PASSES` is not raised to cover it: more passes do not help `<plaintext>`. The caller treats the error like an input rejection: no srcdoc is built, no frame is rendered, no audit starts (see Error Handling).
 
-**What R1.6 and R1.7 promise.** Serializing a parsed tree does not always give markup that parses back to the same tree (for example `<math><table><p><form>` gains a second `<p>`; foster parenting can nest an `<a>` that re-parsing hoists out). No serialize-based sanitizer can keep such a tree. R1.7 (no change to text, element order or other attributes) therefore holds for inputs whose first parse survives serialization, and Property 3 only claims it for those. R1.6 (idempotence) holds for every input the sanitizer accepts and is replaced by `NO_FIXED_POINT` for inputs that never converge.
+**What R1.6 and R1.7 promise.** Serializing a parsed tree does not always give markup that parses back to the same tree (for example `<math><table><p><form>` gains a second `<p>`; foster parenting can nest an `<a>` that re-parsing hoists out). No serialize-based sanitizer can keep such a tree. R1.7 (no change to text, element order or other attributes) therefore holds for inputs whose first parse survives serialization, and Property 3 only claims it for those. R1.6 (idempotence) holds for every input the sanitizer accepts and is replaced by `NO_FIXED_POINT` for inputs that reach no fixed point within `MAX_SANITIZE_PASSES`.
 
 Known edge cases (the property tests will probe them): `<template>` content, SVG `<a xlink:href>`, SVG `<animate attributeName="href" values="javascript:...">` and `<set attributeName="xlink:href" to="javascript:...">`, attribute names with odd case, entity-encoded `javascript&colon;` (the parser decodes entities before we see the value, so the test is on the decoded value).
 
@@ -172,7 +173,7 @@ export function mdCell(s: string): string;                     // newlines -> sp
 
 ### React glue (minimal; spec 04 styles it)
 - `useAudit(width, options?)`: owns nonce, timeout and status (`idle | auditing | done | error`). `options` is `{ timeoutMs?, prepare? }`, where `prepare(source, nonce)` returns `Result<{ srcDoc, sanitizeReport }, AuditError>` (the default sanitizes, then calls `buildSrcdoc`; tests swap it). It returns `{ status, payload, error, sanitizeReport, srcDoc, runId, frameHeight, statusMessage, errorMessage, frameRef, run(source), rerun() }`. `run` audits a source text that `validateInput` already accepted. A change of `width` re-audits (R2.6). Mapping the payload to ghosts and shadows (`mapResults`) happens outside the hook. When `prepare` returns an error, the run ends at once with status `error`, `srcDoc` is `null`, no listener or timer is installed, and the previous run's frame is dropped.
-- `AuditFrame`: renders the iframe with `sandbox="allow-scripts"`, `srcDoc`, `title="Audited page"`, sets its width and (after the result) its height from `documentHeight`.
+- `AuditFrame`: renders the polite status region, the `role="alert"` error region and, only while `srcDoc` is not `null`, the iframe with `sandbox="allow-scripts"`, `srcDoc`, `title="Audited page"`; sets its width and (after the result) its height from `documentHeight`. A page that `prepare` refused (`NO_FIXED_POINT`) therefore shows its message and no iframe.
 - `IntakePanel`: demo select, textarea, file input, sanitize notices, error text.
 
 ## Data Models
@@ -200,7 +201,7 @@ Each property is implemented as one fast-check test named `Property N: ...` (see
 **Validates: Requirements 1.3, 1.4, 1.9**
 
 ### Property 2: Sanitizer is idempotent
-*For any* HTML for which `sanitizeHtml` returns `ok: true`, `sanitizeHtml(sanitizeHtml(x).html)` returns the same `html` and an all-zero removal report. For any other HTML it returns `NO_FIXED_POINT`. The property discards those inputs with `fc.pre` (so a generator that produced only such inputs would fail the run); examples cover `<plaintext>hi` (rejected), the 3-pass `<form><mtext></form><form>` and an input that needs exactly `MAX_SANITIZE_PASSES` passes (both accepted).
+*For any* HTML for which `sanitizeHtml` returns `ok: true`, sanitizing the returned `html` again returns `ok: true`, the same `html` and an all-zero removal report. Inputs that return `NO_FIXED_POINT` are discarded with `fc.pre` (fast-check fails a run with too many discards, so a generator that produced only such inputs would fail). Unit tests next to the property cover the rest: `<plaintext>hi` returns `NO_FIXED_POINT`, and the 3-pass `<form><mtext></form><form>` and an input that needs exactly `MAX_SANITIZE_PASSES` passes are accepted.
 **Validates: Requirements 1.6**
 
 ### Property 3: Sanitizer preserves content and counts honestly
@@ -267,9 +268,9 @@ Each property is implemented as one fast-check test named `Property N: ...` (see
 | Situation | Code | What the user sees | Behavior |
 |---|---|---|---|
 | Empty or whitespace input | `EMPTY` | "Nothing to haunt: the page is empty." | No audit |
-| Sanitizer reaches no fixed point in `MAX_SANITIZE_PASSES` | `NO_FIXED_POINT` | "This page cannot be audited safely." | No srcdoc, no frame, no audit; the previous frame is removed |
 | Over 512 KB | `TOO_LARGE` | "This page is 740 KB; the limit is 512 KB." | No audit |
 | Wrong file type | `NOT_HTML_FILE` | "Upload an .html or .htm file." | No audit |
+| Sanitizer reaches no fixed point in `MAX_SANITIZE_PASSES` | `NO_FIXED_POINT` | "This page cannot be audited safely." | No srcdoc, no frame, no audit; the previous frame is removed |
 | No valid message in 10 s | `TIMEOUT` | "The audit timed out after 10 s." + Retry | Clear ghosts, keep source |
 | Runner reports an error | `RUNNER_ERROR` | "The audit failed: <message>." + Retry | Clear ghosts |
 | Message from wrong source or nonce | `IGNORED` | nothing | Silently dropped |
@@ -277,7 +278,7 @@ Each property is implemented as one fast-check test named `Property N: ...` (see
 Errors are values (`Result`), never thrown across the core boundary. Error text is shown in a live region (`role="alert"`).
 
 ## Testing Strategy
-- **Property tests** (fast-check, `numRuns` 200; 1000 for sanitizer and srcdoc; the `FC_NUM_RUNS` environment variable overrides every count for quick local runs, and CI leaves it unset): Properties 1-17. Sanitizer and srcdoc tests run with `// @vitest-environment jsdom` (dev dependency `jsdom`), others in the default node environment. Generators in `tests/arbitraries.ts`: `htmlWithInjections`, `axeNode`, `axeResults`, `ghostList`.
+- **Property tests** (fast-check, `numRuns` 200; 1000 for sanitizer): Properties 1-17. Sanitizer and srcdoc tests run with `// @vitest-environment jsdom` (dev dependency `jsdom`), others in the default node environment. Generators in `tests/arbitraries.ts`: `htmlWithInjections`, `axeNode`, `axeResults`, `ghostList`.
 - **Unit tests**: `validateInput` (empty, 512 KB boundary, file extensions), table cases for `speciesFor`, `levelLabel` boundaries (0, 1, 19, 20, 49, 50, 79, 80, 100), contrast extraction from a real axe fixture, `mdCell` known strings.
 - **Sandbox spike (task 6.0, first)**: `tests/fixtures/hostile.html` holds a `<script>`, an `<img onerror>`, a `javascript:` link, `<meta http-equiv="refresh">`, and an SVG `<a>` with `<animate attributeName="href" values="javascript:...">`. Each payload tries to set a canary in the parent (`parent.name`, `localStorage`, `sessionStorage`, `document.cookie`, a DOM attribute on the app root). The Playwright test audits it (a) through the normal pipeline and (b) through a test-only path that passes the fixture to `buildSrcdoc` unsanitized, so the CSP and the sandbox are tested on their own. Both must keep every canary unset and app storage unchanged; (a) must deliver ghosts to the parent with at least one non-null rect of non-zero size. A test-only probe script carrying the nonce confirms that `parent.document` and `localStorage` throw inside the frame (opaque origin). Re-run this test after any change to CSP, headers, the sandbox attribute or `vite.config.ts` (see `tech.md`).
 - **E2E (Playwright)**: paste a small fixture, wait for ghosts, assert expected rule ids present; run a hostile fixture containing scripts, `onerror`, `javascript:` links and an iframe and assert that nothing executes (a `window.name` canary stays unset) and the sanitize notice lists the removals; resize to 375 and assert a re-audit happens; assert the same fixture twice gives byte-identical Report JSON.
