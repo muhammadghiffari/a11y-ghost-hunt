@@ -22,8 +22,12 @@
     "check:specs": "node scripts/check-specs.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource-variable/newsreader": "5.3.0",
     "axe-core": "4.14.1",
     "diff": "9.0.0",
+    "lucide-react": "1.84.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "zod": "4.6.7"
