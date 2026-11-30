@@ -36,11 +36,16 @@ export function buildConfigScript(nonce: string): string {
 }
 
 /**
- * Inserts the CSP `<meta>` as the first child of `<head>` and the nonce-carrying scripts at its
- * end. The body is never touched, so selectors computed in the frame match a parse of the same
- * HTML (design.md, "Selector drift in <head>").
+ * Inserts the CSP `<meta>` as the first child of `<head>` and the scripts at its end. The body is
+ * never touched, so selectors computed in the frame match a parse of the same HTML (design.md,
+ * "Selector drift in <head>"). With a `null` nonce the nodes are the same but inert: the CSP says
+ * `script-src 'none'` and the scripts carry no nonce.
  */
-function insertHeadNodes(doc: Document, nonce: string, scriptTexts: readonly string[]): void {
+function insertHeadNodes(
+  doc: Document,
+  nonce: string | null,
+  scriptTexts: readonly string[],
+): void {
   const meta = doc.createElement('meta');
   meta.setAttribute('http-equiv', 'Content-Security-Policy');
   meta.setAttribute('content', buildCsp(nonce));
@@ -48,10 +53,45 @@ function insertHeadNodes(doc: Document, nonce: string, scriptTexts: readonly str
   doc.head.insertBefore(meta, doc.head.firstChild);
   for (const text of scriptTexts) {
     const script = doc.createElement('script');
-    script.setAttribute('nonce', nonce);
+    if (nonce !== null) script.setAttribute('nonce', nonce);
     script.setAttribute(INJECTED_ATTRIBUTE, '');
     script.textContent = escapeScriptText(text);
     doc.head.appendChild(script);
+  }
+}
+
+/**
+ * The document the frame audits, without the script text: the Sanitized HTML plus exactly the
+ * nodes `buildSrcdoc` inserts into `<head>` (R2.9). A selector that axe computed in the frame
+ * resolves to the same element here. Exorcism edits this document, calls `stripInjected` and
+ * serializes with `serializeDocument`.
+ */
+export function buildAuditDocument(sanitizedHtml: string, parser: DOMParser): Document {
+  return buildInjectedDocument(sanitizedHtml, parser, null, ['', '', '']);
+}
+
+/** The one place that parses and inserts, shared by `buildSrcdoc` and `buildAuditDocument`. */
+function buildInjectedDocument(
+  sanitizedHtml: string,
+  parser: DOMParser,
+  nonce: string | null,
+  scriptTexts: readonly string[],
+): Document {
+  const doc = parser.parseFromString(sanitizedHtml, 'text/html');
+  insertHeadNodes(doc, nonce, scriptTexts);
+  return doc;
+}
+
+/**
+ * Removes what `buildAuditDocument` inserted: the CSP meta at the start of `<head>` and the
+ * marked scripts in it. Only those positions are touched, so a page that carries the marker
+ * attribute on its own elements loses nothing (the Sanitizer has already removed its scripts).
+ */
+export function stripInjected(doc: Document): void {
+  const first = doc.head.firstElementChild;
+  if (first?.localName === 'meta' && first.hasAttribute(INJECTED_ATTRIBUTE)) first.remove();
+  for (const child of Array.from(doc.head.children)) {
+    if (child.localName === 'script' && child.hasAttribute(INJECTED_ATTRIBUTE)) child.remove();
   }
 }
 
@@ -64,11 +104,11 @@ export function buildSrcdoc(sanitizedHtml: string, opts: SrcdocOptions, parser: 
   if (!NONCE_PATTERN.test(opts.nonce)) {
     throw new RangeError('buildSrcdoc: nonce must be at least 16 lowercase hex characters');
   }
-  const doc = parser.parseFromString(sanitizedHtml, 'text/html');
-  insertHeadNodes(doc, opts.nonce, [
-    opts.axeSource,
-    buildConfigScript(opts.nonce),
-    opts.runnerSource,
-  ]);
-  return serializeDocument(doc);
+  return serializeDocument(
+    buildInjectedDocument(sanitizedHtml, parser, opts.nonce, [
+      opts.axeSource,
+      buildConfigScript(opts.nonce),
+      opts.runnerSource,
+    ]),
+  );
 }
