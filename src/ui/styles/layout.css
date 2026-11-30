@@ -1,0 +1,84 @@
+/* Shell layout. Media queries use literal widths: 480, 768, 1024, 1280 (design-system.md). */
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.site-header {
+  display: grid;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--border-decor);
+  background: var(--surface-panel);
+}
+
+.site-header__tagline {
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+}
+
+.site-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+  padding: var(--space-6) var(--space-4) var(--space-12);
+}
+
+.site-footer {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  border-top: 1px solid var(--border-decor);
+  background: var(--surface-panel);
+  color: var(--text-secondary);
+}
+
+.site-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+}
+
+@media (min-width: 768px) {
+  .site-header {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: var(--space-6) var(--space-8);
+  }
+
+  .site-header .page-nav {
+    grid-column: 1 / -1;
+  }
+
+  .site-main {
+    padding: var(--space-8) var(--space-8) var(--space-16);
+  }
+
+  .site-footer {
+    padding-inline: var(--space-8);
+  }
+}
+
+/* Séance Table: one column below 1024 px, paste box beside the other controls from 1024 px. */
+.seance__form {
+  display: grid;
+  gap: var(--space-6);
+}
+
+@media (min-width: 1024px) {
+  .seance__form {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+
+  .seance__form > :nth-child(2) {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+  }
+
+  .seance__form > :not(:nth-child(2)) {
+    grid-column: 2;
+  }
+}
