@@ -1,6 +1,7 @@
 // SPIKE (spec 01 task 6.0): the smallest sanitizer that makes the pipeline run end to end.
 // Task 6.2 replaces it with the specified one.
-import { REMOVED_ELEMENTS } from './constants';
+import { ALLOWED_FILE_EXTENSIONS, MAX_INPUT_BYTES, REMOVED_ELEMENTS } from './constants';
+import type { Result } from './types';
 
 export interface SanitizeReport {
   removed: {
@@ -24,6 +25,43 @@ function isScriptUrl(value: string): boolean {
     .join('')
     .toLowerCase();
   return normalized.startsWith('javascript:') || normalized.startsWith('vbscript:');
+}
+
+export interface InputError {
+  code: 'EMPTY' | 'TOO_LARGE' | 'NOT_HTML_FILE';
+  message: string;
+}
+
+/** R1.1 and R1.2. Returns the text unchanged when it may be audited. */
+export function validateInput(input: {
+  text: string;
+  fileName?: string;
+}): Result<string, InputError> {
+  if (input.fileName !== undefined) {
+    const name = input.fileName.toLowerCase();
+    if (!ALLOWED_FILE_EXTENSIONS.some((ext) => name.endsWith(ext))) {
+      return {
+        ok: false,
+        error: { code: 'NOT_HTML_FILE', message: 'Upload an .html or .htm file.' },
+      };
+    }
+  }
+  if (input.text.trim() === '') {
+    return { ok: false, error: { code: 'EMPTY', message: 'Nothing to haunt: the page is empty.' } };
+  }
+  const bytes = new TextEncoder().encode(input.text).length;
+  if (bytes > MAX_INPUT_BYTES) {
+    const kb = Math.ceil(bytes / 1024);
+    const limitKb = MAX_INPUT_BYTES / 1024;
+    return {
+      ok: false,
+      error: {
+        code: 'TOO_LARGE',
+        message: `This page is ${String(kb)} KB; the limit is ${String(limitKb)} KB.`,
+      },
+    };
+  }
+  return { ok: true, value: input.text };
 }
 
 export function sanitizeHtml(
