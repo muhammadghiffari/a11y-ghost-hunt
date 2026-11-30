@@ -1,6 +1,8 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { acceptMessage } from '../../src/core/acceptMessage';
 import type { RunnerPayload } from '../../src/core/types';
+import { runnerPayload } from '../arbitraries';
 
 const NONCE = 'abcdef0123456789abcdef0123456789';
 const frameWindow = { name: 'the audit frame' };
@@ -63,6 +65,21 @@ describe('acceptMessage (R2.4)', () => {
         ],
       },
     };
+    expect(acceptMessage({ source: frameWindow, data }, frameWindow, NONCE).ok).toBe(true);
+  });
+
+  it('accepts a check that has no data key, which is what JSON leaves of an undefined value', () => {
+    // Found by Property 16: z.unknown() alone makes the key required in zod 4.
+    const noData = {
+      ...payload,
+      violations: [
+        {
+          ...payload.violations[0],
+          nodes: [{ ...payload.violations[0]?.nodes[0], any: [{ id: 'color-contrast' }] }],
+        },
+      ],
+    };
+    const data = { ...result, payload: noData };
     expect(acceptMessage({ source: frameWindow, data }, frameWindow, NONCE).ok).toBe(true);
   });
 
@@ -195,5 +212,109 @@ describe('acceptMessage (R2.4)', () => {
     const data = { ...result, payload: { ...payload, evil: '<script>' } };
     const out = acceptMessage({ source: frameWindow, data }, frameWindow, NONCE);
     expect(out).toEqual({ ok: true, value: payload });
+  });
+});
+
+// Each corruption breaks exactly one thing that the schema promises. They take a deep copy.
+type Obj = Record<string, unknown>;
+const rule0 = (p: Obj): Obj => (p['violations'] as Obj[])[0] as Obj;
+const node0 = (p: Obj): Obj => (rule0(p)['nodes'] as Obj[])[0] as Obj;
+const PAYLOAD_CORRUPTIONS: Array<(p: Obj) => void> = [
+  (p) => delete p['violations'],
+  (p) => (p['incomplete'] = 'none'),
+  (p) => (p['axeVersion'] = 4),
+  (p) => (p['documentHeight'] = -1),
+  (p) => (p['documentHeight'] = '640'),
+  (p) => (rule0(p)['id'] = 7),
+  (p) => (rule0(p)['impact'] = 'severe'),
+  (p) => (rule0(p)['tags'] = [1]),
+  (p) => (rule0(p)['nodes'] = {}),
+  (p) => delete node0(p)['target'],
+  (p) => (node0(p)['html'] = null),
+  (p) => (node0(p)['any'] = [{ data: 1 }]),
+  (p) => delete node0(p)['rect'],
+  (p) => (node0(p)['rect'] = { x: 1, y: 2, width: 'wide', height: 4 }),
+  (p) => (node0(p)['rect'] = { x: Number.NaN, y: 2, width: 3, height: 4 }),
+];
+
+function favouring<T extends string>(good: T, bad: readonly T[]): fc.Arbitrary<T> {
+  return fc.oneof(
+    { weight: 12, arbitrary: fc.constant(good) },
+    { weight: 1, arbitrary: fc.constantFrom(...bad) },
+  );
+}
+
+describe('acceptMessage: properties', () => {
+  it('Property 16: Only authentic messages are accepted', () => {
+    // Feature: 01-audit-engine, Property 16
+    // Validates: Requirements 2.4
+    const NONCE_A = 'abcdef0123456789abcdef0123456789';
+    const frame = { name: 'frame' };
+    const other = { name: 'other' };
+
+    fc.assert(
+      fc.property(
+        fc.record({
+          // The good value is weighted heavily so that most runs have only one thing wrong
+          // (or nothing), which is what makes each single flaw get tested.
+          source: favouring('frame', ['other', 'null', 'undefined']),
+          marker: favouring('ok', ['wrong', 'missing', 'number']),
+          nonce: favouring('ok', ['different', 'prefix', 'empty', 'missing', 'number']),
+          kind: fc.constantFrom('result', 'error'),
+          shape: favouring('object', ['null', 'string', 'array', 'number']),
+          corruption: fc.option(fc.integer({ min: 0, max: PAYLOAD_CORRUPTIONS.length - 1 }), {
+            freq: 2,
+          }),
+          payload: runnerPayload,
+        }),
+        (c) => {
+          // Round-trip through JSON like postMessage data from the page (turns -0 into 0).
+          const body = JSON.parse(JSON.stringify(c.payload)) as Obj;
+          const expectedPayload = JSON.parse(JSON.stringify(c.payload)) as unknown;
+          let message: Obj =
+            c.kind === 'result'
+              ? { type: 'result', payload: body }
+              : { type: 'error', message: 'axe failed' };
+          if (c.corruption !== null) {
+            if (c.kind === 'result') PAYLOAD_CORRUPTIONS[c.corruption]?.(body);
+            else delete message['message'];
+          }
+          message = { ...message };
+          if (c.marker === 'ok') message['source'] = 'ghost-hunt-runner';
+          else if (c.marker === 'wrong') message['source'] = 'ghost-hunt-runner-x';
+          else if (c.marker === 'number') message['source'] = 1;
+          if (c.nonce === 'ok') message['nonce'] = NONCE_A;
+          else if (c.nonce === 'different') message['nonce'] = 'f'.repeat(32);
+          else if (c.nonce === 'prefix') message['nonce'] = NONCE_A.slice(0, 31);
+          else if (c.nonce === 'empty') message['nonce'] = '';
+          else if (c.nonce === 'number') message['nonce'] = 12;
+
+          const data: unknown =
+            c.shape === 'object'
+              ? message
+              : { null: null, string: JSON.stringify(message), array: [message], number: 5 }[
+                  c.shape
+                ];
+          const source = { frame, other, null: null, undefined: undefined }[c.source];
+
+          const authentic =
+            c.source === 'frame' &&
+            c.marker === 'ok' &&
+            c.nonce === 'ok' &&
+            c.shape === 'object' &&
+            c.corruption === null;
+          const outcome = acceptMessage({ source, data }, frame, NONCE_A);
+
+          if (!authentic) {
+            expect(outcome).toEqual({ ok: false, error: 'IGNORED' });
+          } else if (c.kind === 'result') {
+            expect(outcome).toEqual({ ok: true, value: expectedPayload });
+          } else {
+            expect(outcome).toEqual({ ok: false, error: 'RUNNER_ERROR' });
+          }
+        },
+      ),
+      { numRuns: 1000 },
+    );
   });
 });

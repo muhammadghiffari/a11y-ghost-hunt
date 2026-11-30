@@ -13,7 +13,7 @@ const RectSchema = z.object({
 
 const RawCheckSchema = z.object({
   id: z.string(),
-  data: z.unknown(),
+  data: z.unknown().optional(),
   message: z.string().optional(),
 });
 

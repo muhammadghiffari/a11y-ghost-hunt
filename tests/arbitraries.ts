@@ -1,4 +1,6 @@
 import fc from 'fast-check';
+import { IMPACTS } from '../src/core/constants';
+import type { RawCheck, RawNode, RawRule, Rect, RunnerPayload } from '../src/core/types';
 
 // ---------------------------------------------------------------------------
 // htmlWithInjections (spec 01 task 6.2)
@@ -358,3 +360,58 @@ export const htmlWithInjections: fc.Arbitrary<string> = fc
     if (html === '') return `${doctype}${body}`;
     return `${doctype}${html}<head>${head}</head><body>${body}</body></html>`;
   });
+
+// ---------------------------------------------------------------------------
+// runnerPayload (spec 01 task 7.4): what the runner posts, valid by construction.
+// Every list has at least one element so a test can corrupt a nested field.
+// ---------------------------------------------------------------------------
+
+const coordinate = fc.double({ noNaN: true, noDefaultInfinity: true, min: -1e6, max: 1e6 });
+const rectArb: fc.Arbitrary<Rect> = fc.record({
+  x: coordinate,
+  y: coordinate,
+  width: coordinate,
+  height: coordinate,
+});
+const jsonValue = fc.jsonValue();
+const rawCheckArb: fc.Arbitrary<RawCheck> = fc.record(
+  { id: asciiText, data: jsonValue, message: asciiText },
+  { requiredKeys: ['id'] },
+);
+const impactArb = fc.constantFrom(...IMPACTS);
+const rawNodeArb: fc.Arbitrary<RawNode> = fc.record(
+  {
+    target: fc.array(fc.oneof(asciiText, fc.array(asciiText, { maxLength: 3 })), {
+      minLength: 1,
+      maxLength: 3,
+    }),
+    html: fc.oneof(asciiText, specialText),
+    impact: fc.option(impactArb),
+    failureSummary: asciiText,
+    any: fc.array(rawCheckArb, { maxLength: 2 }),
+    all: fc.array(rawCheckArb, { maxLength: 2 }),
+    none: fc.array(rawCheckArb, { maxLength: 2 }),
+    rect: fc.option(rectArb),
+  },
+  { requiredKeys: ['target', 'html', 'any', 'all', 'none', 'rect'] },
+);
+const rawRuleArb: fc.Arbitrary<RawRule> = fc.record(
+  {
+    id: fc.stringMatching(/^[a-z][a-z-]{2,20}$/),
+    impact: fc.option(impactArb),
+    tags: fc.array(fc.constantFrom('wcag2a', 'wcag143', 'wcag2aa', 'best-practice'), {
+      maxLength: 4,
+    }),
+    help: asciiText,
+    helpUrl: asciiText,
+    nodes: fc.array(rawNodeArb, { minLength: 1, maxLength: 3 }),
+  },
+  { requiredKeys: ['id', 'tags', 'help', 'helpUrl', 'nodes'] },
+);
+
+export const runnerPayload: fc.Arbitrary<RunnerPayload> = fc.record({
+  axeVersion: fc.constantFrom('4.14.1', '4.10.0'),
+  documentHeight: fc.double({ noNaN: true, noDefaultInfinity: true, min: 0, max: 1e6 }),
+  violations: fc.array(rawRuleArb, { minLength: 1, maxLength: 3 }),
+  incomplete: fc.array(rawRuleArb, { maxLength: 2 }),
+});
