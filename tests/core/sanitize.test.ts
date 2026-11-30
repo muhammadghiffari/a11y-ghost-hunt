@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { MAX_INPUT_BYTES } from '../../src/core/constants';
+import { htmlWithInjections } from '../arbitraries';
 import { sanitizeHtml, validateInput, type SanitizeReport } from '../../src/core/sanitize';
 
 describe('validateInput', () => {
@@ -274,5 +276,81 @@ describe('sanitizeHtml: external resources (R1.8)', () => {
       '<object><img src="https://x.test/a.png"></object><img src="javascript:1">',
     );
     expect(report.externalResources).toBe(0);
+  });
+});
+
+/** Every element of a document, including the content of <template> elements. */
+function allElements(root: ParentNode): Element[] {
+  const out: Element[] = [];
+  const visit = (parent: ParentNode): void => {
+    for (const el of Array.from(parent.children)) {
+      out.push(el);
+      if (el.localName === 'template' && 'content' in el)
+        visit((el as HTMLTemplateElement).content);
+      visit(el);
+    }
+  };
+  visit(root);
+  return out;
+}
+
+const SCRIPT_ELEMENTS = ['script', 'iframe', 'object', 'embed', 'base', 'noscript'];
+const URL_ATTRIBUTE_NAMES = [
+  'href',
+  'src',
+  'action',
+  'formaction',
+  'xlink:href',
+  'poster',
+  'background',
+];
+
+function stripControlsAndSpace(value: string): string {
+  return Array.from(value)
+    .filter((c) => c.charCodeAt(0) > 0x20)
+    .join('');
+}
+
+/** Why `el` is unsafe, or null. Written from the requirement text, not from the sanitizer. */
+function unsafeReason(el: Element): string | null {
+  const name = el.localName.toLowerCase();
+  if (SCRIPT_ELEMENTS.includes(name)) return `<${name}> element`;
+  if (name === 'meta' && (el.getAttribute('http-equiv') ?? '').toLowerCase() === 'refresh') {
+    return 'meta refresh';
+  }
+  if (name === 'animate' || name === 'set') {
+    const target = Array.from(el.attributes).find((a) => a.name.toLowerCase() === 'attributename');
+    const value = (target?.value ?? '').trim().toLowerCase();
+    if (value === 'href' || value === 'xlink:href') return `SMIL ${name} on ${value}`;
+  }
+  for (const attr of Array.from(el.attributes)) {
+    const attrName = attr.name.toLowerCase();
+    if (attrName.startsWith('on')) return `attribute ${attr.name}`;
+    if (URL_ATTRIBUTE_NAMES.includes(attrName)) {
+      const normalized = stripControlsAndSpace(attr.value).toLowerCase();
+      if (normalized.startsWith('javascript:') || normalized.startsWith('vbscript:')) {
+        return `script URL in ${attr.name}`;
+      }
+    }
+  }
+  return null;
+}
+
+describe('sanitizeHtml: properties', () => {
+  it('Property 1: Sanitizer output is safe', () => {
+    // Feature: 01-audit-engine, Property 1
+    // Validates: Requirements 1.3, 1.4, 1.9
+    const parser = new DOMParser();
+    fc.assert(
+      fc.property(htmlWithInjections, (html) => {
+        const out = sanitizeHtml(html, parser).html;
+        const reparsed = parser.parseFromString(out, 'text/html');
+        const problems = allElements(reparsed)
+          .map(unsafeReason)
+          .filter((reason): reason is string => reason !== null);
+        expect(problems).toEqual([]);
+      }),
+      { numRuns: 1000 },
+    );
   });
 });
