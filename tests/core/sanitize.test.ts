@@ -252,6 +252,16 @@ describe('sanitizeHtml: document shape (R1.7)', () => {
   });
 });
 
+describe('sanitizeHtml: serializer round trip (R1.6)', () => {
+  it('is idempotent when an entity produced a carriage return, which the parser turns into a line feed', () => {
+    // Found by Property 2: serializing writes a raw CR, the next parse reads it as LF.
+    const parser = new DOMParser();
+    const first = sanitizeHtml('<p title="a&#13;b">x</p>', parser);
+    expect(sanitizeHtml(first.html, parser).html).toBe(first.html);
+    expect(first.html).toContain('title="a\nb"');
+  });
+});
+
 describe('sanitizeHtml: external resources (R1.8)', () => {
   it('counts what cannot load in the sandbox and ignores data: and fragment URLs', () => {
     const { html, report } = run(
@@ -336,21 +346,47 @@ function unsafeReason(el: Element): string | null {
   return null;
 }
 
+// 1000 runs of a jsdom parse take longer than vitest's 5 s default.
+const PROPERTY_TIMEOUT_MS = 60_000;
+
 describe('sanitizeHtml: properties', () => {
-  it('Property 1: Sanitizer output is safe', () => {
-    // Feature: 01-audit-engine, Property 1
-    // Validates: Requirements 1.3, 1.4, 1.9
-    const parser = new DOMParser();
-    fc.assert(
-      fc.property(htmlWithInjections, (html) => {
-        const out = sanitizeHtml(html, parser).html;
-        const reparsed = parser.parseFromString(out, 'text/html');
-        const problems = allElements(reparsed)
-          .map(unsafeReason)
-          .filter((reason): reason is string => reason !== null);
-        expect(problems).toEqual([]);
-      }),
-      { numRuns: 1000 },
-    );
-  });
+  it(
+    'Property 1: Sanitizer output is safe',
+    () => {
+      // Feature: 01-audit-engine, Property 1
+      // Validates: Requirements 1.3, 1.4, 1.9
+      const parser = new DOMParser();
+      fc.assert(
+        fc.property(htmlWithInjections, (html) => {
+          const out = sanitizeHtml(html, parser).html;
+          const reparsed = parser.parseFromString(out, 'text/html');
+          const problems = allElements(reparsed)
+            .map(unsafeReason)
+            .filter((reason): reason is string => reason !== null);
+          expect(problems).toEqual([]);
+        }),
+        { numRuns: 1000 },
+      );
+    },
+    PROPERTY_TIMEOUT_MS,
+  );
+
+  it(
+    'Property 2: Sanitizer is idempotent',
+    () => {
+      // Feature: 01-audit-engine, Property 2
+      // Validates: Requirements 1.6
+      const parser = new DOMParser();
+      fc.assert(
+        fc.property(htmlWithInjections, (html) => {
+          const first = sanitizeHtml(html, parser);
+          const second = sanitizeHtml(first.html, parser);
+          expect(second.html).toBe(first.html);
+          expect(Object.values(second.report.removed).every((n) => n === 0)).toBe(true);
+        }),
+        { numRuns: 1000 },
+      );
+    },
+    PROPERTY_TIMEOUT_MS,
+  );
 });
