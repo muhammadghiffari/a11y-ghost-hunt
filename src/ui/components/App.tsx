@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_WIDTH } from '../../core/constants';
 import { mapResults } from '../../core/ghosts';
 import { buildReport } from '../../core/report';
 import { sanitizeHtml } from '../../core/sanitize';
 import { GlyphSprite } from '../glyphs/GlyphSprite';
 import { noticeLines } from '../state/noticeText';
+import { useAnnouncer } from '../state/useAnnouncer';
 import { useAudit } from '../state/useAudit';
 import { useExorcism } from '../state/useExorcism';
 import { useMotionPreference } from '../state/useMotionPreference';
@@ -17,14 +18,22 @@ import { SeanceTable } from './SeanceTable';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { SkipLink } from './SkipLink';
+import { StatusRegion } from './StatusRegion';
 
 export function App() {
   const motion = useMotionPreference();
+  const { announcement, announce } = useAnnouncer();
   const [notices, setNotices] = useState<string[] | null>(null);
   const [width, setWidth] = useState<number>(DEFAULT_WIDTH);
   const [targetName, setTargetName] = useState('');
   const audit = useAudit(width);
   const { run } = audit;
+
+  // The audit status ("Auditing...", "Audit finished: ...") goes through the one status region
+  // (spec 01 R2.7, spec 04 task 5.3); the line in the Haunted Page shows the same text.
+  useEffect(() => {
+    if (audit.statusMessage !== '') announce(audit.statusMessage);
+  }, [audit.statusMessage, audit.runId, announce]);
 
   // Ghosts and Shadows only from a finished run; a running, failed or refused run shows none.
   const found = useMemo(() => {
@@ -98,6 +107,8 @@ export function App() {
             {exorcism.active && <ExorcismPanel exorcism={exorcism} targetName={targetName} />}
           </div>
         )}
+        {/* Inside a landmark, so axe's region rule holds; out of the grid flow (visually hidden). */}
+        <StatusRegion announcement={announcement} />
       </main>
       <SiteFooter />
     </div>

@@ -7,10 +7,15 @@ export interface AuditFrameProps {
   width: number;
   height: number;
   frameRef: RefObject<HTMLIFrameElement>;
-  /** Polite live region text, for example "Auditing...". */
+  /** Status line text, for example "Auditing...". */
   statusMessage: string;
   /** Alert region text, or null. */
   errorMessage: string | null;
+  /**
+   * True (the default): the status line is its own polite live region. The app passes false and
+   * announces the same text through its one StatusRegion instead (spec 04 task 5.3).
+   */
+  live?: boolean | undefined;
 }
 
 /**
@@ -18,11 +23,16 @@ export interface AuditFrameProps {
  * (it would give the page the app's origin), allow-top-navigation, allow-popups or allow-forms.
  */
 export function AuditFrame(props: AuditFrameProps) {
+  const live = props.live ?? true;
   return (
     <div>
-      <p role="status" aria-live="polite" id="audit-status">
-        {props.statusMessage}
-      </p>
+      {live ? (
+        <p role="status" aria-live="polite" id="audit-status">
+          {props.statusMessage}
+        </p>
+      ) : (
+        <p id="audit-status">{props.statusMessage}</p>
+      )}
       <p role="alert" id="audit-error">
         {props.errorMessage}
       </p>

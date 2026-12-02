@@ -6,7 +6,10 @@ export interface HauntedPageProps {
   width: number;
 }
 
-/** The audited page in its sandbox, with the audit status and error regions (spec 01 R2). */
+/**
+ * The audited page in its sandbox, with the audit status line and error region (spec 01 R2).
+ * The status line is not a live region here: the app announces it through its StatusRegion.
+ */
 export function HauntedPage(props: HauntedPageProps) {
   const { audit } = props;
   // A page the Sanitizer refused is reported beside the paste box, so it is not repeated here.
@@ -29,6 +32,7 @@ export function HauntedPage(props: HauntedPageProps) {
         frameRef={audit.frameRef}
         statusMessage={audit.statusMessage}
         errorMessage={errorMessage}
+        live={false}
       />
     </section>
   );
