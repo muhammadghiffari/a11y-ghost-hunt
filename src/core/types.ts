@@ -1,9 +1,11 @@
-import type { IMPACTS, SPECIES } from './constants';
+import type { IMPACTS, LEVEL_BANDS, SPECIES } from './constants';
 
 export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
 
 export type Impact = (typeof IMPACTS)[number];
 export type Species = (typeof SPECIES)[number];
+/** Calm, Uneasy, Restless, Haunted or Cursed (R4.3). */
+export type LevelLabel = (typeof LEVEL_BANDS)[number]['label'];
 
 /** Page-relative CSS px. */
 export interface Rect {
