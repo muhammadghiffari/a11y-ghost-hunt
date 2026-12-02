@@ -56,6 +56,15 @@ function sameProperty(a: string, b: string): boolean {
   return a.startsWith('--') || b.startsWith('--') ? a === b : a.toLowerCase() === b.toLowerCase();
 }
 
+/** The value of `prop` in a style attribute, without its importance flag, or null. */
+export function inlineDeclarationValue(style: string, prop: string): string | null {
+  const part = parseInlineStyle(style).find(
+    (p) => 'property' in p && sameProperty(p.property, prop),
+  );
+  if (part === undefined || !('property' in part)) return null;
+  return part.value.replace(/\s*!\s*important\s*$/i, '');
+}
+
 /**
  * Replaces `prop` in the element's inline style (at its first position; later duplicates of
  * the same property are dropped) or appends it, and returns the Change with the whole

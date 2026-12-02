@@ -6,8 +6,10 @@ import { sanitizeHtml } from '../../core/sanitize';
 import { GlyphSprite } from '../glyphs/GlyphSprite';
 import { noticeLines } from '../state/noticeText';
 import { useAudit } from '../state/useAudit';
+import { useExorcism } from '../state/useExorcism';
 import { useMotionPreference } from '../state/useMotionPreference';
 import { Atmosphere } from './Atmosphere';
+import { ExorcismPanel } from './ExorcismPanel';
 import { HauntedPage } from './HauntedPage';
 import { Hero } from './Hero';
 import { Ledger } from './Ledger';
@@ -24,26 +26,6 @@ export function App() {
   const audit = useAudit(width);
   const { run } = audit;
 
-  // Returns the refusal text when the page has no safe form to audit, else null.
-  const onHaunt = useCallback(
-    (source: string, _width: number, name: string): string | null => {
-      setTargetName(name);
-      const result = sanitizeHtml(source, new DOMParser());
-      // Always start the run: a refused page ends it at once with no frame and no ghosts, so
-      // the previous page's result never stays next to the refusal (spec 01 R1.6).
-      run(source);
-      if (!result.ok) {
-        // Notices from an earlier page must not stay next to the refusal. An empty list keeps
-        // the first-run state as it was: shown until one Haunt has really happened.
-        setNotices((previous) => (previous === null ? null : []));
-        return result.error.message;
-      }
-      setNotices(noticeLines(result.value.report));
-      return null;
-    },
-    [run],
-  );
-
   // Ghosts and Shadows only from a finished run; a running, failed or refused run shows none.
   const found = useMemo(() => {
     if (audit.status !== 'done' || audit.payload === null) return null;
@@ -57,6 +39,40 @@ export function App() {
     });
     return { ghosts, shadows, report };
   }, [audit.status, audit.payload, targetName, width]);
+
+  // Exorcism edits the Sanitized HTML and re-audits each new source through the same run
+  // (spec 03 task 8.1), so its plan always belongs to the ghosts on screen.
+  const exorcism = useExorcism({
+    ghosts: found?.ghosts ?? null,
+    status: audit.status,
+    runId: audit.runId,
+    width,
+    run,
+  });
+  const { start, stop } = exorcism;
+
+  // Returns the refusal text when the page has no safe form to audit, else null.
+  const onHaunt = useCallback(
+    (source: string, _width: number, name: string): string | null => {
+      setTargetName(name);
+      const result = sanitizeHtml(source, new DOMParser());
+      // Always start the run: a refused page ends it at once with no frame and no ghosts, so
+      // the previous page's result never stays next to the refusal (spec 01 R1.6).
+      run(source);
+      if (!result.ok) {
+        // Notices from an earlier page must not stay next to the refusal. An empty list keeps
+        // the first-run state as it was: shown until one Haunt has really happened.
+        setNotices((previous) => (previous === null ? null : []));
+        stop();
+        return result.error.message;
+      }
+      setNotices(noticeLines(result.value.report));
+      // A new page starts a new Exorcism: its original is the Sanitized HTML that was audited.
+      start(result.value.html);
+      return null;
+    },
+    [run, start, stop],
+  );
 
   return (
     <div className="app">
@@ -73,8 +89,14 @@ export function App() {
         {/* DOM order is the visual order (spec 04 R1.3): Séance Table, Haunted Page, Ledger. */}
         <SeanceTable onHaunt={onHaunt} onWidthChange={setWidth} notices={notices} />
         <HauntedPage audit={audit} width={width} />
-        {found !== null && (
-          <Ledger ghosts={found.ghosts} shadows={found.shadows} report={found.report} />
+        {(found !== null || exorcism.active) && (
+          // One column beside the Haunted Page from 1024 px: the Ledger, then Exorcism (R1.3).
+          <div className="results-column">
+            {found !== null && (
+              <Ledger ghosts={found.ghosts} shadows={found.shadows} report={found.report} />
+            )}
+            {exorcism.active && <ExorcismPanel exorcism={exorcism} targetName={targetName} />}
+          </div>
         )}
       </main>
       <SiteFooter />
