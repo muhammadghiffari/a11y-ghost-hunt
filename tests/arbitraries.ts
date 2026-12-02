@@ -1,8 +1,9 @@
 import fc from 'fast-check';
-import type { Rgb } from '../src/core/color';
+import { toHex, type Rgb } from '../src/core/color';
 import { IMPACTS, SNIPPET_MAX, SPECIES } from '../src/core/constants';
 import { ghostId } from '../src/core/ghosts';
-import { SPECIES_BY_RULE } from '../src/core/species';
+import { SPECIES_BY_RULE, speciesFor } from '../src/core/species';
+import type { UserInput, UserInputs } from '../src/exorcism/types';
 import type {
   ContrastData,
   Ghost,
@@ -723,4 +724,316 @@ export const hexColor: fc.Arbitrary<string> = fc.oneof(
       fc.string({ maxLength: 12 }),
     ),
   },
+);
+
+// ---------------------------------------------------------------------------
+// viewportContent and exorcismScenario (spec 03 tasks 3.1 and 4.2)
+// ---------------------------------------------------------------------------
+
+const viewportDeclaration = fc.oneof(
+  {
+    weight: 3,
+    arbitrary: fc.constantFrom(
+      'width=device-width',
+      'initial-scale=1',
+      'minimum-scale=1',
+      'viewport-fit=cover',
+      'shrink-to-fit=no',
+      'height=device-height',
+      'interactive-widget=resizes-content',
+      'width = 600',
+    ),
+  },
+  {
+    weight: 2,
+    arbitrary: fc
+      .tuple(
+        fc.constantFrom('user-scalable', 'maximum-scale'),
+        fc.constantFrom('=no', '=0', '=1', '=1.0', ' = no', '=yes', '=5', ''),
+      )
+      .chain(([key, value]) => caseVariants(key).map((cased) => cased + value)),
+  },
+  { weight: 1, arbitrary: fc.constantFrom('', ' ', 'junk', 'a=b=c', '=1') },
+);
+
+/** The `content` of a viewport meta: declarations joined by commas and semicolons. */
+export const viewportContent: fc.Arbitrary<string> = fc
+  .tuple(
+    fc.array(fc.tuple(viewportDeclaration, fc.constantFrom(',', ', ', ';', ' ; ', ',,', ' ,\t')), {
+      maxLength: 6,
+    }),
+    fc.constantFrom('', ' ', '\n'),
+  )
+  .map(([parts, pad]) => pad + parts.map(([d, sep]) => d + sep).join('') + pad);
+
+/** Text for element content and attribute values, made safe to put into markup. */
+const markupText = fc
+  .oneof(asciiText, specialText)
+  .map((t) => t.replaceAll('&', '&amp;').replaceAll('<', '&lt;'));
+const attributeText = (value: string): string =>
+  value.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+
+const tabindexAttr = fc.option(
+  fc.constantFrom('1', '2', '5', '32767', '0', '-1', ' 3', '+4', '2abc', 'x', ''),
+  { nil: undefined },
+);
+const inlineStyle = fc.option(
+  fc.constantFrom(
+    '',
+    'color: #999',
+    'margin:0;color:red',
+    'COLOR: blue !important; padding: 2px',
+    'background: url("a;b.png"); color: #777',
+    'font-weight: bold;',
+    ';;',
+    'color',
+    '--Color: red; color: rgb(1, 2, 3)',
+  ),
+  { nil: undefined },
+);
+
+function attr(name: string, value: string | undefined): string {
+  return value === undefined ? '' : ` ${name}="${attributeText(value)}"`;
+}
+
+/** One element of the grammar, and the rules a ghost on it would plausibly have. */
+interface Template {
+  make: (id: string) => string;
+  suited: readonly string[];
+}
+
+const template = (suited: readonly string[], make: (id: string) => string): Template => ({
+  make,
+  suited,
+});
+
+/** The element grammar of the design's `exorcismScenario`; every element gets a unique id. */
+const elementTemplate: fc.Arbitrary<Template> = fc.oneof(
+  {
+    // Images are weighted up so the assisted alt-text recipe runs often.
+    weight: 3,
+    arbitrary: fc
+      .tuple(fc.option(fc.constantFrom('', 'A loaf', ' '), { nil: undefined }), inlineStyle)
+      .map(([alt, style]) =>
+        template(
+          ['image-alt', 'color-contrast'],
+          (id) => `<img id="${id}" src="data:,"${attr('alt', alt)}${attr('style', style)}>`,
+        ),
+      ),
+  },
+  fc
+    .tuple(fc.boolean(), tabindexAttr, inlineStyle, markupText)
+    .map(([href, tab, style, text]) =>
+      template(
+        ['tabindex', 'color-contrast', 'link-name'],
+        (id) =>
+          `<a id="${id}"${href ? ' href="#t"' : ''}${attr('tabindex', tab)}${attr('style', style)}>${text}</a>`,
+      ),
+    ),
+  fc
+    .tuple(tabindexAttr, inlineStyle, markupText)
+    .map(([tab, style, text]) =>
+      template(
+        ['tabindex', 'color-contrast'],
+        (id) =>
+          `<button id="${id}"${attr('tabindex', tab)}${attr('style', style)}>${text}</button>`,
+      ),
+    ),
+  fc
+    .tuple(tabindexAttr, markupText)
+    .map(([tab, text]) =>
+      template(
+        ['tabindex', 'select-name'],
+        (id) => `<select id="${id}"${attr('tabindex', tab)}><option>${text}</option></select>`,
+      ),
+    ),
+  fc
+    .tuple(fc.constantFrom('text', 'hidden', 'HIDDEN', 'checkbox', ' hidden '), tabindexAttr)
+    .map(([type, tab]) =>
+      template(
+        ['tabindex', 'label'],
+        (id) => `<input id="${id}" type="${type}"${attr('tabindex', tab)}>`,
+      ),
+    ),
+  fc
+    .tuple(tabindexAttr, markupText)
+    .map(([tab, text]) =>
+      template(['tabindex'], (id) => `<div id="${id}"${attr('tabindex', tab)}>${text}</div>`),
+    ),
+  fc
+    .tuple(markupText, markupText)
+    .map(([a, b]) =>
+      template(
+        ['scrollable-region-focusable', 'color-contrast'],
+        (id) => `<div id="${id}" style="overflow: auto; height: 40px">${a}<p>${b}</p></div>`,
+      ),
+    ),
+  fc
+    .tuple(inlineStyle, markupText, markupText)
+    .map(([style, a, b]) =>
+      template(
+        ['color-contrast'],
+        (id) => `<p id="${id}"${attr('style', style)}>${a} <b>${b}</b></p>`,
+      ),
+    ),
+  fc
+    .tuple(tabindexAttr, markupText)
+    .map(([tab, text]) =>
+      template(
+        ['tabindex'],
+        (id) =>
+          `<details><summary id="${id}"${attr('tabindex', tab)}>${text}</summary>${text}</details>`,
+      ),
+    ),
+);
+
+/** Rules the scenario ghosts use: every table rule, and two manual ones. */
+export const SCENARIO_RULES = [
+  'color-contrast',
+  'link-in-text-block',
+  'meta-viewport',
+  'tabindex',
+  'scrollable-region-focusable',
+  'html-has-lang',
+  'document-title',
+  'image-alt',
+  'button-name',
+  'link-name',
+  'select-name',
+  'label',
+  'list',
+  'heading-order',
+] as const;
+
+const scenarioColor = fc.oneof(
+  { weight: 6, arbitrary: rgb.map(toHex) },
+  { weight: 1, arbitrary: fc.constantFrom('', 'transparent', '#12', 'rgb(1, 2, 3)') },
+);
+const scenarioContrast: fc.Arbitrary<ContrastData> = fc.record({
+  fgColor: scenarioColor,
+  bgColor: scenarioColor,
+  contrastRatio: fc.double({ min: 1, max: 21, noNaN: true }),
+  expectedContrastRatio: fc.constantFrom(3, 4.5),
+});
+
+const scenarioInput: fc.Arbitrary<UserInput> = fc.oneof(
+  { weight: 1, arbitrary: fc.constant<UserInput>({ decorative: true }) },
+  {
+    weight: 4,
+    arbitrary: fc
+      .oneof(
+        fc.string({ unit: 'grapheme', maxLength: 30 }),
+        fc.constantFrom('', '  ', 'A loaf', ' en ', 'pt-BR', 'x'.repeat(201), '"quoted" & <b>'),
+      )
+      .map((text) => ({ text })),
+  },
+);
+
+/** A ghost as mapResults would build it, for a rule and a target. */
+export function scenarioGhost(ruleId: string, target: string[], contrast?: ContrastData): Ghost {
+  const ghost: Ghost = {
+    id: ghostId(ruleId, target),
+    ruleId,
+    impact: 'serious',
+    species: speciesFor(ruleId),
+    wcag: [],
+    target,
+    html: '<x>',
+    rect: null,
+    help: `help for ${ruleId}`,
+    helpUrl: `https://example.test/${ruleId}`,
+    summary: '',
+  };
+  return contrast === undefined ? ghost : { ...ghost, contrast };
+}
+
+export interface ExorcismScenario {
+  html: string;
+  ghosts: Ghost[];
+  inputs: UserInputs;
+}
+
+/**
+ * Small pages from the element grammar, with ghosts whose target is `#<id>` (or, for the
+ * viewport meta, sometimes its position in the audit document's head) for a random supported
+ * rule, contrast data on color-contrast ghosts, and random user inputs for assisted ones.
+ * The head always holds several metas, and the body two elements that share a class.
+ */
+export const exorcismScenario: fc.Arbitrary<ExorcismScenario> = fc
+  .record({
+    description: fc.boolean(),
+    viewport: fc.option(viewportContent, { nil: undefined }),
+    title: fc.boolean(),
+    doctype: fc.boolean(),
+    body: fc.array(elementTemplate, { minLength: 1, maxLength: 8 }),
+    picks: fc.array(
+      fc.record({
+        element: fc.nat(),
+        rule: fc.constantFrom(...SCENARIO_RULES),
+        /** Most ghosts get a rule that fits their element, so recipes really run. */
+        suited: fc.boolean(),
+        which: fc.nat(),
+        positional: fc.boolean(),
+        contrast: scenarioContrast,
+        input: fc.option(scenarioInput, { nil: undefined }),
+      }),
+      { maxLength: 10 },
+    ),
+  })
+  .map((s) => {
+    const head = ['<meta charset="utf-8">'];
+    if (s.description) head.push('<meta name="description" content="A test page">');
+    // Position of the viewport meta in the audit document: the CSP meta is child 1.
+    const viewportIndex = head.length + 2;
+    if (s.viewport !== undefined) {
+      head.push(`<meta id="vp" name="viewport" content="${attributeText(s.viewport)}">`);
+    }
+    if (s.title) head.push('<title>Scenario</title>');
+    const ids = s.body.map((_, i) => `e${String(i)}`);
+    const body = s.body.map((t, i) => t.make(ids[i] ?? `e${String(i)}`)).join('');
+    const html = `${s.doctype ? '<!DOCTYPE html>' : ''}<html><head>${head.join('')}</head><body>${body}<span class="dup">a</span><span class="dup">b</span></body></html>`;
+
+    const targets: Array<{ target: string[]; suited: readonly string[] }> = ids.map((id, i) => ({
+      target: [`#${id}`],
+      suited: s.body[i]?.suited ?? [],
+    }));
+    if (s.viewport !== undefined) targets.push({ target: ['#vp'], suited: ['meta-viewport'] });
+    const ghosts: Ghost[] = [];
+    const inputs: UserInputs = {};
+    const seen = new Set<string>();
+    for (const pick of s.picks) {
+      const chosen = targets[pick.element % targets.length] ?? { target: ['#e0'], suited: [] };
+      let target = chosen.target;
+      if (target[0] === '#vp' && pick.positional) {
+        target = [`head > meta:nth-child(${String(viewportIndex)})`];
+      }
+      const suitedRule = chosen.suited[pick.which % Math.max(1, chosen.suited.length)];
+      const rule = pick.suited && suitedRule !== undefined ? suitedRule : pick.rule;
+      const ghost = scenarioGhost(
+        rule,
+        target,
+        rule === 'color-contrast' ? pick.contrast : undefined,
+      );
+      if (seen.has(ghost.id)) continue;
+      seen.add(ghost.id);
+      ghosts.push(ghost);
+      if (pick.input !== undefined) inputs[ghost.id] = pick.input;
+    }
+    return { html, ghosts, inputs };
+  });
+
+/** Targets that must never be edited (spec 03 Property 2), for any exorcismScenario page. */
+export const badTarget: fc.Arbitrary<string[]> = fc.constantFrom(
+  [],
+  [''],
+  ['#nope'],
+  ['.dup'],
+  ['span'],
+  ['iframe', '#e0'],
+  ['x-host >>> #e0'],
+  ['head > meta:nth-child(1)'],
+  ['head > script'],
+  ['meta'],
+  ['head > meta:nth-child(9)'],
+  ['p[[['],
 );
