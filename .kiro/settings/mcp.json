@@ -4,6 +4,16 @@
       "command": "npx",
       "args": ["@playwright/mcp@latest"],
       "disabled": false
+    },
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@1.13.0",
+        "--headless",
+        "--isolated",
+        "--no-usage-statistics"
+      ]
     }
   }
 }
