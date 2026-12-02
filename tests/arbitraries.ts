@@ -10,12 +10,14 @@ import type { UserInput, UserInputs } from '../src/exorcism/types';
 import type {
   ContrastData,
   Ghost,
+  Impact,
   RawCheck,
   RawNode,
   RawRule,
   Rect,
   RunnerPayload,
   Shadow,
+  Species,
 } from '../src/core/types';
 
 // ---------------------------------------------------------------------------
@@ -1155,3 +1157,10 @@ export const markerGhostList: fc.Arbitrary<Ghost[]> = fc.oneof(
   { weight: 3, arbitrary: ghostList },
   { weight: 1, arbitrary: crowdedGhostList },
 );
+
+/** Ledger filters (spec 04 R3.2): an impact or 'all', and a species or 'all'. */
+export const ledgerFilters: fc.Arbitrary<{ impact: Impact | 'all'; species: Species | 'all' }> =
+  fc.record({
+    impact: fc.constantFrom('all' as const, ...IMPACTS),
+    species: fc.constantFrom('all' as const, ...SPECIES),
+  });
