@@ -179,7 +179,7 @@
 
 /* Regions (R1.3). Below 1024 px one column in DOM order: Séance Table, Haunted Page, Ledger.
    From 1024 px the hero and the Séance Table keep the full width, and the Haunted Page sits
-   beside the column that holds the Ledger (Exorcism joins that column with spec 03). The
+   beside the column that holds the Ledger and Exorcism (.results-column). The
    column is minmax(0, ...) so the audited frame, which keeps its audited width, scrolls inside
    the Stage instead of widening the page (R1.4). */
 .site-main {
@@ -202,7 +202,23 @@
     grid-column: 1;
   }
 
-  .site-main > .ledger {
+  .site-main > .results-column {
     grid-column: 2;
+  }
+}
+
+/* The Ledger and Exorcism stack in one column (R1.3): beside the Haunted Page from 1024 px,
+   below it before that, with the same gap as the page's own rows. */
+.results-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .results-column {
+    gap: var(--space-12);
   }
 }

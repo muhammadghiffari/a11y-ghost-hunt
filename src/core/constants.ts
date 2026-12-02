@@ -110,3 +110,5 @@ export const CONTRAST_LIGHTNESS_STEP = 0.5;
 export const ASSISTED_TEXT_MAX = 200;
 /** A language code for `html-has-lang` (R3.4). */
 export const LANG_CODE_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+/** Unchanged tokens shown on each side of a change in the HTML diff (R7.2). */
+export const DIFF_CONTEXT = 3;

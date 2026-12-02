@@ -779,3 +779,268 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Exorcism (spec 03 task 8). A size container like the Ledger, so facts sit beside their
+   labels only when the panel itself is wide enough. */
+.exorcism {
+  container-type: inline-size;
+}
+
+.exorcism code {
+  overflow-wrap: anywhere;
+}
+
+.exorcism__lead {
+  color: var(--text-secondary);
+}
+
+.exorcism__actions,
+.history {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* A control that can't act right now (nothing to do, or an audit is running): dashed edge,
+   secondary text and no accent fill, so the state never relies on color alone. */
+.exorcism .button[aria-disabled='true'] {
+  border-style: dashed;
+  border-color: var(--border-control);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+}
+
+/* The summary of the last move; focus lands here after a single fix. */
+.exorcism-summary {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--highlight);
+}
+
+/* Empty, it stays in the accessibility tree (a live region must exist before its text
+   arrives), only without its edge. */
+.exorcism-summary:not(:has(p, li)) {
+  border-left-color: transparent;
+}
+
+.exorcism-summary__pending {
+  color: var(--text-secondary);
+}
+
+.exorcism-summary__text {
+  font-weight: 600;
+}
+
+.exorcism-summary__new {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding-left: var(--space-4);
+  list-style: disc;
+}
+
+/* Groups (auto, assisted, manual, changes) are separated by hairlines, like Ledger rows. */
+.exorcism__group {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-decor);
+}
+
+.plan-list,
+.change-list {
+  display: grid;
+}
+
+.plan-item {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--border-decor);
+}
+
+.plan-item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.plan-item__title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.plan-item__ghost {
+  color: var(--text-secondary);
+}
+
+.plan-item__haunted,
+.guidance__reason {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-control);
+  border-left-width: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+.plan-item__haunted {
+  border-left-color: var(--impact-serious);
+}
+
+.guidance {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Before/after preview (R7.5) and the Change list: evidence on the raised surface. */
+.fix-preview {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+.fix-preview--empty {
+  color: var(--text-secondary);
+}
+
+.fix-preview__title {
+  font-weight: 600;
+}
+
+.fix-preview__list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.fix-preview__change,
+.change-list__item {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.change-list__item {
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--border-decor);
+}
+
+.change-list__item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.fix-preview__label {
+  display: inline-block;
+  min-width: 4.5rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.fix-preview__contrast {
+  display: grid;
+  gap: var(--space-1) var(--space-4);
+}
+
+.fix-preview__contrast dt {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.fix-preview__contrast dd {
+  margin: 0;
+}
+
+@container (min-width: 26rem) {
+  .fix-preview__contrast {
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
+/* A color sample; its value is always written beside it. The edge keeps a white or black
+   sample visible on any surface. */
+.swatch {
+  display: inline-block;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-inline-end: var(--space-1);
+  vertical-align: -0.3em;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+}
+
+/* Assisted answer: label, help, field, the decorative choice, preview and Exorcise. */
+.assisted {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.control--text {
+  padding: var(--space-2) var(--space-3);
+}
+
+.control--text:disabled {
+  border-style: dashed;
+  color: var(--text-secondary);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.check__box {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--action-bg);
+  cursor: pointer;
+}
+
+/* HTML diff (R7.2): + and - are visible text; the tint only repeats them. */
+.diff {
+  display: grid;
+  padding: var(--space-2) 0;
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+}
+
+.diff__row {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr);
+  padding: 0 var(--space-3);
+  border-left: 3px solid transparent;
+}
+
+.diff__row--add {
+  border-left-color: var(--link);
+  background: color-mix(in oklab, var(--link) 10%, var(--surface-raised));
+}
+
+.diff__row--remove {
+  border-left-color: var(--impact-critical);
+  background: color-mix(in oklab, var(--impact-critical) 10%, var(--surface-raised));
+}
+
+.diff__mark {
+  font-weight: 600;
+}
+
+.diff__token {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff__skip {
+  padding: var(--space-1) var(--space-3);
+  color: var(--text-muted);
+}
