@@ -1110,3 +1110,48 @@ export const targetResult: fc.Arbitrary<TargetResult> = fc
     name,
     report: buildReport({ name, width: 1280, axeVersion: '4.14.1', ghosts, shadows: [] }),
   }));
+
+// ---------------------------------------------------------------------------
+// Spec 04 (Haunted UI): stage size, scale, crowded ghost lists, filters
+// ---------------------------------------------------------------------------
+
+/** Stage sizes from the design: width and height from 200 to 2000 px, fractional ones included. */
+export const stageSize: fc.Arbitrary<{ width: number; height: number }> = fc.record({
+  width: fc.oneof(
+    { weight: 3, arbitrary: fc.integer({ min: 200, max: 2000 }) },
+    { weight: 1, arbitrary: fc.double({ min: 200, max: 2000, noNaN: true }) },
+  ),
+  height: fc.oneof(
+    { weight: 3, arbitrary: fc.integer({ min: 200, max: 2000 }) },
+    { weight: 1, arbitrary: fc.double({ min: 200, max: 2000, noNaN: true }) },
+  ),
+});
+
+/** Stage px per page px, 0.25 to 2. */
+export const stageScale: fc.Arbitrary<number> = fc.oneof(
+  fc.constantFrom(0.25, 0.5, 1, 2),
+  fc.double({ min: 0.25, max: 2, noNaN: true }),
+);
+
+/**
+ * 60 to 120 ghosts that all share one rect (spec 04 task 2.4): the case where every marker starts
+ * on the same spot. The rect may sit in a corner or far outside the Stage, so clamping piles them up.
+ */
+export const crowdedGhostList: fc.Arbitrary<Ghost[]> = fc
+  .tuple(
+    fc.array(ghostArb, { minLength: 60, maxLength: 120 }),
+    fc.oneof(
+      fc.constant<Rect>({ x: 0, y: 0, width: 0, height: 0 }),
+      fc.constant<Rect>({ x: 100, y: 100, width: 10, height: 10 }),
+      fc.constant<Rect>({ x: -1e6, y: -1e6, width: 1, height: 1 }),
+      fc.constant<Rect>({ x: 1e6, y: 1e6, width: 1e6, height: 1e6 }),
+      rectArb,
+    ),
+  )
+  .map(([ghosts, rect]) => ghosts.map((ghost) => ({ ...ghost, rect })));
+
+/** A ghost list for the marker properties: mostly random, sometimes crowded on one spot. */
+export const markerGhostList: fc.Arbitrary<Ghost[]> = fc.oneof(
+  { weight: 3, arbitrary: ghostList },
+  { weight: 1, arbitrary: crowdedGhostList },
+);

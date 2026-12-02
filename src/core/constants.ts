@@ -112,3 +112,11 @@ export const ASSISTED_TEXT_MAX = 200;
 export const LANG_CODE_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 /** Unchanged tokens shown on each side of a change in the HTML diff (R7.2). */
 export const DIFF_CONTEXT = 3;
+
+// --- Haunted UI (spec 04) ---
+/** The golden angle in radians: the spiral step that moves a marker off a taken spot (R2.6). */
+export const MARKER_GOLDEN_ANGLE = 2.399963;
+/** Spiral steps `layoutMarkers` tries before it keeps the last candidate (spec 04 design). */
+export const MARKER_SPIRAL_STEPS = 500;
+/** The marker layer is never smaller than this many CSS px on either side (spec 04 design). */
+export const STAGE_MIN_SIZE = 200;
