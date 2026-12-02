@@ -123,6 +123,8 @@ for (const width of WIDTHS) {
       await page.screenshot({
         path: `${SCREENSHOT_DIR}shell-${String(width)}.png`,
         fullPage: true,
+        // The first screen has a one-time intro; capture its final state, not a frame of it.
+        animations: 'disabled',
       });
     });
   });

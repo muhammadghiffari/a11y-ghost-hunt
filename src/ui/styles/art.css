@@ -1,0 +1,298 @@
+/* First-screen art (docs/ART_ASSETS.md): the night backdrop, the painted ghost, the candle and
+   the footer cobweb, plus the one-time intro and the plaque frames of the first-screen panels.
+   Every image is decorative and comes from CSS, so Vite prefixes the base path. Semantic
+   tokens only, no raw hex, no !important (tests/ui/tokens.test.ts checks this file too).
+
+   Text over images: text never sits on an image without a scrim of --surface-page between
+   them. The scrims are the two --hero-scrim* values below, both at least 85% opaque, and
+   tests/ui/art.test.ts proves the worst case from this file: the scrim over pure white.
+   tests/e2e/first-screen.spec.ts checks that the hero text stays where the scrim is full. */
+
+/* The page-width box the full-bleed backdrop measures itself against (100cqw). Named, and
+   no rule queries it; it only gives the hero's backdrop a width that excludes the scrollbar,
+   so the band reaches both edges without widening the page. */
+.app {
+  container: app / inline-size;
+}
+
+/* ---------- Hero backdrop ---------- */
+
+.hero {
+  --hero-scrim: color-mix(in srgb, var(--surface-page) 88%, transparent);
+  --hero-scrim-strong: color-mix(in srgb, var(--surface-page) 92%, transparent);
+  /* From 960 px the scrim is full up to here (share of the backdrop's width), then fades out
+     over the art column. The text column ends before it at every width (first-screen e2e). */
+  --hero-scrim-end: 60%;
+
+  position: relative;
+  isolation: isolate; /* the spirit and the candle blend with the backdrop only */
+}
+
+.hero__backdrop {
+  position: absolute;
+  z-index: -1;
+  /* Up under main's top padding and down through the row gap, so the band meets the header
+     hairline and dissolves into the fog just before the Séance Table. */
+  top: calc(-1 * var(--space-6));
+  bottom: calc(-1 * var(--space-8));
+  left: calc(50% - 50cqw);
+  right: calc(50% - 50cqw);
+  pointer-events: none;
+  /* Below 960 px: a taller crop that keeps the moon and the trees, under a uniform, stronger
+     scrim, because the text spans the whole width here. Layers, top first: the scrim, the
+     image, the page color while the image loads. */
+  background:
+    linear-gradient(var(--hero-scrim-strong), var(--hero-scrim-strong)),
+    url('/art/hero-night.webp') 84% 0 / cover no-repeat,
+    var(--surface-page);
+  /* The last 2rem (the row gap, no text) fade out, so the band has no seam against the fog.
+     Where the fade meets text, the text sees a mix of the scrimmed image and the fog, and both
+     are darker than the proven worst case (art.test.ts), so the proof still holds. */
+  mask-image: linear-gradient(to bottom, black calc(100% - var(--space-8)), transparent);
+}
+
+@media (min-width: 768px) {
+  .hero__backdrop {
+    top: calc(-1 * var(--space-12));
+    bottom: calc(-1 * var(--space-12));
+    mask-image: linear-gradient(to bottom, black calc(100% - var(--space-16)), transparent);
+  }
+}
+
+@media (min-width: 960px) {
+  /* The wide crop: the calm left of the painting under the text, the moon and the trees on
+     the right, beside and behind the drawing. */
+  .hero__backdrop {
+    background:
+      linear-gradient(to right, var(--hero-scrim) 0 var(--hero-scrim-end), transparent 84%),
+      url('/art/hero-night.webp') 100% 14% / cover no-repeat,
+      var(--surface-page);
+  }
+}
+
+/* ---------- Hero drawing: the page of HTML and the painted ghost ---------- */
+
+/* Below 960 px only the ghost shows, beside the headline. */
+.hero-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+}
+
+.hero-art__page {
+  display: none;
+}
+
+/* The ghost and its shadow, blended as one group so the image's black background vanishes
+   and the intro can fade the group without showing it. */
+.hero-art__spirit {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen;
+}
+
+/* hero-ghost.webp is 2048 px square with the body in its middle 56%; the crop zooms in so the
+   ghost fills its box. Square box, so no layout shift while it loads. */
+.hero-art__ghost {
+  position: absolute;
+  inset: 0;
+  background: url('/art/hero-ghost.webp') 50% 44% / 120% no-repeat;
+}
+
+.hero-art__shadow {
+  position: absolute;
+  top: 90%;
+  left: 28%;
+  width: 44%;
+  height: 7%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--link) 35%, transparent),
+    transparent
+  );
+}
+
+@media (min-width: 960px) {
+  .hero-art {
+    width: 100%;
+    max-width: 28rem;
+    align-self: center;
+    justify-self: end;
+    aspect-ratio: 360 / 320;
+  }
+
+  /* The page of HTML on the right, below the painted moon. */
+  .hero-art__page {
+    display: block;
+    position: absolute;
+    top: 26%;
+    right: 0;
+    width: 58%;
+    height: auto;
+  }
+
+  /* The ghost on the left, mirrored so its raised arm waves at the page. It stands over the
+     dark trees, clear of the moon, so the screen blend keeps its face. */
+  .hero-art__spirit {
+    inset: auto;
+    top: 18%;
+    left: 0;
+    width: 62%;
+    aspect-ratio: 1;
+  }
+
+  .hero-art__ghost {
+    background-size: 100%;
+    background-position: 50% 50%;
+    scale: -1 1;
+  }
+
+  .hero-art__shadow {
+    top: 84%;
+    left: 30%;
+    width: 40%;
+    height: 6%;
+  }
+}
+
+/* The page drawing lets a little of the night through its panel. */
+.hero-art__frame {
+  fill: color-mix(in oklab, var(--surface-panel) 88%, transparent);
+}
+
+/* ---------- Candle beside the first-run text (static) ---------- */
+
+/* candle.webp is 2752 by 1536 with a small candle in the middle; the crop keeps the candle and
+   its glow. A fixed box, so nothing shifts while it loads. */
+.first-run__candle {
+  width: 2.5rem;
+  aspect-ratio: 3 / 5;
+  background: url('/art/candle.webp') 50% 48% / auto 140% no-repeat;
+  mix-blend-mode: screen;
+}
+
+@media (min-width: 768px) {
+  .first-run__candle {
+    width: 3.25rem;
+  }
+}
+
+/* ---------- One-time intro (spec 04 R6; design-system Motion) ----------
+   Once per page load and under 1 s: the headline rises 8 px and fades in (--dur-reveal), and
+   the ghost fades and settles. Transform and opacity only. Hero.tsx removes .hero--intro after
+   INTRO_MS, so it never replays. Under reduced motion (system or toggle) none of this applies:
+   the final state shows at once. While it runs the ghost bob waits, so at most three layers
+   move: the fog, the headline and the ghost. */
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes spirit-settle {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='reduced']) .hero--intro .hero__title {
+    animation: hero-rise var(--dur-reveal) var(--ease-out) both;
+  }
+
+  html:not([data-motion='reduced']) .hero--intro .hero-art__spirit {
+    animation: spirit-settle 700ms var(--ease-out) 150ms both;
+  }
+
+  html:not([data-motion='reduced']) .hero--intro .hero-art__ghost,
+  html:not([data-motion='reduced']) .hero--intro .hero-art__shadow {
+    animation-play-state: paused;
+  }
+}
+
+/* ---------- Plaque frames for the first-screen panels ----------
+   Four short corner strokes inside the hairline frame, like the corners of a crypt plaque.
+   Decorative: the panel's own 1px border stays its edge. Corner strokes sit inside the padding
+   and never touch text. */
+.demo-card,
+.own-html {
+  --corner: var(--border-control);
+  --corner-surface: var(--surface-panel);
+  --corner-in: 6px;
+  --corner-len: 14px;
+
+  background:
+    linear-gradient(var(--corner), var(--corner)) left var(--corner-in) top var(--corner-in) /
+      var(--corner-len) 1px,
+    linear-gradient(var(--corner), var(--corner)) left var(--corner-in) top var(--corner-in) / 1px
+      var(--corner-len),
+    linear-gradient(var(--corner), var(--corner)) right var(--corner-in) top var(--corner-in) /
+      var(--corner-len) 1px,
+    linear-gradient(var(--corner), var(--corner)) right var(--corner-in) top var(--corner-in) / 1px
+      var(--corner-len),
+    linear-gradient(var(--corner), var(--corner)) left var(--corner-in) bottom var(--corner-in) /
+      var(--corner-len) 1px,
+    linear-gradient(var(--corner), var(--corner)) left var(--corner-in) bottom var(--corner-in) /
+      1px var(--corner-len),
+    linear-gradient(var(--corner), var(--corner)) right var(--corner-in) bottom var(--corner-in) /
+      var(--corner-len) 1px,
+    linear-gradient(var(--corner), var(--corner)) right var(--corner-in) bottom var(--corner-in) /
+      1px var(--corner-len),
+    var(--corner-surface);
+  background-repeat: no-repeat;
+}
+
+/* The featured card keeps its tint (6% --link into the panel; contrast in SPEC_CHANGES.md). */
+.demo-card--featured {
+  --corner: var(--link);
+  --corner-surface: color-mix(in oklab, var(--link) 6%, var(--surface-panel));
+}
+
+/* Each page's icon sits in a small round seal. */
+.demo-card__icon {
+  box-sizing: content-box;
+  padding: var(--space-2);
+  border: 1px solid var(--border-decor);
+  border-radius: 50%;
+  background: var(--surface-raised);
+}
+
+.demo-card--featured .demo-card__icon {
+  border-color: var(--link);
+  color: var(--link);
+}
+
+/* ---------- Séance Table head: a hairline under the title row ---------- */
+.seance__head {
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-decor);
+}
+
+/* ---------- Footer cobweb (from 480 px) ---------- */
+/* cobweb-corner.webp has the web in its top-left corner; mirrored, it hangs in the footer's
+   top-right corner. The footer text keeps clear of it. */
+@media (min-width: 480px) {
+  .site-footer {
+    position: relative;
+    isolation: isolate;
+    padding-right: calc(var(--space-4) + 9rem);
+  }
+
+  .site-footer::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: 0;
+    width: 9rem;
+    height: 9rem;
+    max-height: 100%;
+    background: url('/art/cobweb-corner.webp') 0 0 / 100% no-repeat;
+    mix-blend-mode: screen;
+    transform: scaleX(-1);
+    pointer-events: none;
+  }
+}
