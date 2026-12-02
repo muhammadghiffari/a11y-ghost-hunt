@@ -66,6 +66,15 @@ Observed on the first run of `tests/e2e/sandbox-spike.spec.ts` (Chromium, `vite 
 - Removing the CSP `<meta>` from the srcdoc makes the unsanitized test fail with the `script`, `onerror` and `onerror-external` canaries set, so the canary check can fail.
 - A canary the page tries to set with `parent.name = ...` throws in an opaque-origin frame even when the page's script runs, so it proves nothing. The fixture also posts `{ canary }` to the parent, which a running script can do, and a nonce-carrying probe shows that channel works.
 
+## Audit engine (spec 01 tasks 2 to 5, 9 to 11; spec 04 task 9)
+Recorded by the agent in a Kiro Web session on 2026-12-02 (branch `feat/engine`). Edit it into your own words.
+- Right: the tasks were small enough to do one commit each, and the design's signatures (`ghostId`, `mapResults`, `buildReport`, `parseReport`) were used as written. The level formula, the bands and the report fields needed no interpretation.
+- Spec gap found while writing a generator: Property 6 says ids are unique "given that rule ids contain no `::`". That is not enough. `ghostId('r', ['a >> b'])` equals `ghostId('r', ['a', 'b'])`, and `ghostId('a:', [':b'])` equals `ghostId('a', ['::b'])`. axe never writes such selectors or rule ids, so the test states the extra precondition and pins both collisions. `design.md` was not changed.
+- A property that passed when it should not have: a mutant of `hauntingLevel` that lost one point above weight 300 passed Properties 10 and 11, because fast-check mostly generates short arrays. A second generator with long lists (and an exhaustive 0 to 400 check) now catches it.
+- Property 13 and `-0`: `buildReport` writes `-0` as `0` because JSON cannot keep it. With that line removed, Property 13 fails and fast-check shrinks the counterexample to one ghost with `contrastRatio: -0`.
+- Wrong: the agent's own arithmetic in a level example (expected 60, the formula gives 41 for W = 15), caught by the test run. A mutation check also left three mutants in `src/core/ghosts.ts` at once because the backup path was read-only; they were reverted by hand and the suite re-run.
+- axe surprise while building the Haunted Hotel: a `placeholder` counts as an accessible name for the `label` rule in axe-core 4.14.1, so a field with only a placeholder is no ghost. The demo now uses visible text that is not a label.
+
 ## Where Kiro surprised me
 TODO(observed): one genuinely unexpected thing, good or bad. (Judges asked for this explicitly.)
 
