@@ -5,7 +5,14 @@ import axe from 'axe-core';
 import { AUDIT_TIMEOUT_MS, AXE_TAGS, SANDBOX_ATTRIBUTE } from '../../src/core/constants';
 import { hauntingLevel, levelSentence } from '../../src/core/level';
 import { serializeReport } from '../../src/core/report';
-import { APP_PATH, DEMOS, download, downloadReport, waitForLedger } from './app-helpers';
+import {
+  APP_PATH,
+  DEMOS,
+  animationsSettled,
+  download,
+  downloadReport,
+  waitForLedger,
+} from './app-helpers';
 import { recordRequests } from './harness-helpers';
 
 const FRAME = 'iframe[title="Audited page"]';
@@ -18,6 +25,8 @@ async function hauntTheBakery(page: Page): Promise<void> {
 
 /** axe on the app itself, with the product's tags. The audited frame is not the app. */
 async function appViolations(page: Page): Promise<string[]> {
+  // The steady state: a Ledger row that is still fading in has a lower contrast for a moment.
+  await animationsSettled(page);
   await page.addScriptTag({ content: axe.source });
   const violations = await page.evaluate(
     async (tags) => {

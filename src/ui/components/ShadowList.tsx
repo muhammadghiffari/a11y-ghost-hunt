@@ -1,7 +1,11 @@
 import type { Shadow } from '../../core/types';
+import { Glyph } from '../glyphs/Glyph';
 import { targetText, wcagText } from '../state/ledgerText';
 
-/** axe's "needs review" nodes, apart from the ghosts; they never change the level (spec 01 R3.6). */
+/**
+ * axe's "needs review" nodes, apart from the ghosts (spec 01 R3.6, spec 04 R3.5). They have no
+ * impact, never change the level and are not filtered, so their stone has a plain edge.
+ */
 export function ShadowList(props: { shadows: readonly Shadow[] }) {
   const { shadows } = props;
   return (
@@ -14,10 +18,18 @@ export function ShadowList(props: { shadows: readonly Shadow[] }) {
       {shadows.length > 0 && (
         <ul className="ledger__list">
           {shadows.map((shadow, index) => (
-            <li key={`${String(index)}:${shadow.id}`} className="ghost-row">
-              <h3>
-                {shadow.species}: {shadow.ruleId}
-              </h3>
+            <li key={`${String(index)}:${shadow.id}`} className="ghost-row ghost-row--shadow">
+              <div className="ghost-row__head">
+                <span className="tombstone" aria-hidden="true">
+                  <Glyph species={shadow.species} />
+                </span>
+                <div className="ghost-row__title">
+                  <h3 className="ghost-row__heading">
+                    <span className="ghost-row__species">{shadow.species}:</span>{' '}
+                    <span className="ghost-row__rule">{shadow.ruleId}</span>
+                  </h3>
+                </div>
+              </div>
               <dl className="facts">
                 <dt>Problem</dt>
                 <dd>{shadow.help}</dd>

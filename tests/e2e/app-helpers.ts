@@ -33,8 +33,23 @@ export async function download(
   return { name: file.suggestedFilename(), text: readFileSync(await file.path(), 'utf8') };
 }
 
+/**
+ * Waits until every finite animation (the results reveal, the meter fill) has finished. A row
+ * that is still fading in has a lower contrast, which axe would report; the ambient loops (fog,
+ * ghost bob) never finish and are left out.
+ */
+export async function animationsSettled(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .filter((a) => a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY)
+      .every((a) => a.playState === 'finished' || a.playState === 'idle'),
+  );
+}
+
 /** axe on the app with the product's own tags; the audited frame's content is left out (R7.1). */
 export async function appAxeViolations(page: Page): Promise<string[]> {
+  await animationsSettled(page);
   await page.addScriptTag({ content: axe.source });
   return page.evaluate(
     async (tags) => {
