@@ -1,6 +1,17 @@
 import fc from 'fast-check';
-import { IMPACTS } from '../src/core/constants';
-import type { RawCheck, RawNode, RawRule, Rect, RunnerPayload } from '../src/core/types';
+import { IMPACTS, SNIPPET_MAX, SPECIES } from '../src/core/constants';
+import { ghostId } from '../src/core/ghosts';
+import { SPECIES_BY_RULE } from '../src/core/species';
+import type {
+  ContrastData,
+  Ghost,
+  RawCheck,
+  RawNode,
+  RawRule,
+  Rect,
+  RunnerPayload,
+  Shadow,
+} from '../src/core/types';
 
 // ---------------------------------------------------------------------------
 // htmlWithInjections (spec 01 task 6.2)
@@ -440,3 +451,213 @@ export const runnerPayload: fc.Arbitrary<RunnerPayload> = fc.record({
   violations: fc.array(rawRuleArb, { minLength: 1, maxLength: 3 }),
   incomplete: fc.array(rawRuleArb, { maxLength: 2 }),
 });
+
+// ---------------------------------------------------------------------------
+// cssSelector, axeNode, axeResults (spec 01 task 3.1) and ghostList, shadowList.
+// ---------------------------------------------------------------------------
+
+/** Selectors shaped like the ones axe writes: compound parts joined by ` > ` or a space. */
+const compoundSelector = fc
+  .tuple(
+    fc.constantFrom('a', 'p', 'img', 'div', 'li', 'ul', 'button', 'input', 'h2', 'span', 'html'),
+    fc.constantFrom(
+      '',
+      '',
+      '#hero',
+      '#nav-2',
+      '.price',
+      '.low.contrast',
+      ':nth-child(2)',
+      ':nth-child(10)',
+      ':first-child',
+      '[alt=""]',
+      '[href$="menu.html"]',
+      '[data-x="a|b`c"]',
+      '.\\31 23',
+      '.été',
+    ),
+  )
+  .map(([tag, suffix]) => tag + suffix);
+
+/** Never contains `>>`, never starts or ends with a space (what axe produces). */
+export const cssSelector: fc.Arbitrary<string> = fc
+  .tuple(
+    compoundSelector,
+    fc.array(fc.tuple(fc.constantFrom(' > ', ' '), compoundSelector), { maxLength: 3 }),
+  )
+  .map(([first, rest]) => first + rest.map(([combinator, part]) => combinator + part).join(''));
+
+/** Rule ids as axe writes them: lowercase words joined by `-`. Never contains `:`. */
+export const ruleIdArb: fc.Arbitrary<string> = fc.oneof(
+  fc.constantFrom(...SPECIES_BY_RULE.keys()),
+  fc.constantFrom('aria-allowed-attr', 'aria-roles', 'autocomplete-valid', 'video-caption'),
+  fc.stringMatching(/^[a-z][a-z0-9-]{0,20}$/),
+);
+
+const nastyText = fc.oneof(asciiText, specialText);
+const longSnippet = fc.oneof(
+  longText,
+  fc.string({ unit: 'grapheme', minLength: 280, maxLength: 340 }),
+  // A surrogate pair right on the SNIPPET_MAX boundary.
+  fc.constantFrom(`${'x'.repeat(SNIPPET_MAX - 1)}👻 tail`, `${'y'.repeat(SNIPPET_MAX)}👻`),
+);
+
+const rawTarget: fc.Arbitrary<Array<string | string[]>> = fc.array(
+  fc.oneof(
+    { weight: 4, arbitrary: cssSelector },
+    { weight: 1, arbitrary: fc.array(cssSelector, { minLength: 2, maxLength: 3 }) },
+    { weight: 1, arbitrary: nastyText },
+  ),
+  { minLength: 1, maxLength: 3 },
+);
+
+const contrastCheckData = fc.record(
+  {
+    fgColor: fc.constantFrom('#999999', '#777', 'rgb(1, 2, 3)', ''),
+    bgColor: fc.constantFrom('#ffffff', '#f4ece4', 'transparent'),
+    contrastRatio: fc.oneof(fc.double({ min: 1, max: 21, noNaN: true }), fc.constant(0)),
+    expectedContrastRatio: fc.constantFrom('4.5:1', '3:1', '7:1', 4.5, 3, 'n/a', null),
+    fontSize: fc.constant('12.0pt (16px)'),
+    fontWeight: fc.constant('normal'),
+    messageKey: fc.constantFrom(null, 'bgGradient'),
+  },
+  { requiredKeys: ['contrastRatio', 'expectedContrastRatio'] },
+);
+
+const axeCheck: fc.Arbitrary<RawCheck> = fc.record(
+  {
+    id: fc.oneof(fc.constantFrom('color-contrast', 'has-alt', 'aria-label'), asciiText),
+    data: fc.oneof(contrastCheckData, jsonValue),
+    message: nastyText,
+  },
+  { requiredKeys: ['id'] },
+);
+
+export const axeNode: fc.Arbitrary<RawNode> = fc.record(
+  {
+    target: rawTarget,
+    html: fc.oneof(nastyText, longSnippet),
+    impact: fc.option(impactArb),
+    failureSummary: nastyText,
+    any: fc.array(axeCheck, { maxLength: 2 }),
+    all: fc.array(axeCheck, { maxLength: 2 }),
+    none: fc.array(axeCheck, { maxLength: 2 }),
+    rect: fc.option(rectArb),
+  },
+  { requiredKeys: ['target', 'html', 'any', 'all', 'none', 'rect'] },
+);
+
+const axeRule: fc.Arbitrary<RawRule> = fc.record(
+  {
+    id: ruleIdArb,
+    impact: fc.option(impactArb),
+    tags: fc.array(
+      fc.constantFrom(
+        'wcag2a',
+        'wcag2aa',
+        'wcag21aa',
+        'wcag22aa',
+        'best-practice',
+        'wcag111',
+        'wcag143',
+        'wcag1410',
+        'wcag2411',
+        'wcag412',
+        'cat.color',
+        'EN-9.1.4.3',
+      ),
+      { maxLength: 5 },
+    ),
+    help: nastyText,
+    helpUrl: nastyText,
+    nodes: fc.array(axeNode, { maxLength: 4 }),
+  },
+  { requiredKeys: ['id', 'tags', 'help', 'helpUrl', 'nodes'] },
+);
+
+/** A runner payload that may be empty, with real and made-up rules (task 3.1). */
+export const axeResults: fc.Arbitrary<RunnerPayload> = fc.record({
+  axeVersion: fc.constantFrom('4.14.1', '4.10.0'),
+  documentHeight: fc.double({ noNaN: true, noDefaultInfinity: true, min: 0, max: 1e6 }),
+  violations: fc.array(axeRule, { maxLength: 5 }),
+  incomplete: fc.array(axeRule, { maxLength: 3 }),
+});
+
+// Already in numeric order; fc.subarray keeps the order, as extractWcag would.
+const wcagList = fc.subarray(['1.1.1', '1.3.1', '1.4.3', '1.4.10', '2.4.4', '2.5.8', '4.1.2'], {
+  maxLength: 3,
+});
+
+const ghostTarget = fc.array(fc.oneof(cssSelector, nastyText), { minLength: 1, maxLength: 3 });
+const snippet = fc.oneof(
+  nastyText,
+  fc.string({ unit: 'grapheme-ascii', minLength: 250, maxLength: SNIPPET_MAX }),
+);
+/** Any finite number, -0 and extremes included. */
+const anyFinite = fc.double({ noNaN: true, noDefaultInfinity: true });
+const contrastData: fc.Arbitrary<ContrastData> = fc.record({
+  fgColor: nastyText,
+  bgColor: nastyText,
+  contrastRatio: anyFinite,
+  expectedContrastRatio: anyFinite,
+});
+/** Rects as spec 04 needs them: null, zero-size, negative or very large. */
+const ghostRect: fc.Arbitrary<Rect | null> = fc.option(
+  fc.oneof(
+    rectArb,
+    fc.constant({ x: 0, y: 0, width: 0, height: 0 }),
+    fc.constant({ x: -50, y: -50, width: 10, height: 10 }),
+    fc.constant({ x: 1e6, y: 1e6, width: 1e6, height: 1e6 }),
+  ),
+);
+
+export const ghostArb: fc.Arbitrary<Ghost> = fc
+  .record(
+    {
+      ruleId: ruleIdArb,
+      impact: impactArb,
+      species: fc.constantFrom(...SPECIES),
+      wcag: wcagList,
+      target: ghostTarget,
+      html: snippet,
+      rect: ghostRect,
+      help: nastyText,
+      helpUrl: nastyText,
+      summary: nastyText,
+      contrast: contrastData,
+    },
+    {
+      requiredKeys: [
+        'ruleId',
+        'impact',
+        'species',
+        'wcag',
+        'target',
+        'html',
+        'rect',
+        'help',
+        'helpUrl',
+        'summary',
+      ],
+    },
+  )
+  .map((rest) => ({ id: ghostId(rest.ruleId, rest.target), ...rest }));
+
+/** 0 to 120 ghosts (spec 01 Properties 10, 11, 13; spec 04 reuses it). */
+export const ghostList: fc.Arbitrary<Ghost[]> = fc.array(ghostArb, { maxLength: 120 });
+
+export const shadowArb: fc.Arbitrary<Shadow> = fc
+  .record({
+    ruleId: ruleIdArb,
+    species: fc.constantFrom(...SPECIES),
+    wcag: wcagList,
+    target: ghostTarget,
+    html: snippet,
+    rect: ghostRect,
+    help: nastyText,
+    helpUrl: nastyText,
+    message: nastyText,
+  })
+  .map((rest) => ({ id: ghostId(rest.ruleId, rest.target), ...rest }));
+
+export const shadowList: fc.Arbitrary<Shadow[]> = fc.array(shadowArb, { maxLength: 20 });
