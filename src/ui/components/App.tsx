@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { DEFAULT_WIDTH } from '../../core/constants';
 import { mapResults } from '../../core/ghosts';
+import { buildReport } from '../../core/report';
 import { sanitizeHtml } from '../../core/sanitize';
 import { GlyphSprite } from '../glyphs/GlyphSprite';
 import { noticeLines } from '../state/noticeText';
@@ -17,12 +18,14 @@ export function App() {
   const motion = useMotionPreference();
   const [notices, setNotices] = useState<string[] | null>(null);
   const [width, setWidth] = useState<number>(DEFAULT_WIDTH);
+  const [targetName, setTargetName] = useState('');
   const audit = useAudit(width);
   const { run } = audit;
 
   // Returns the refusal text when the page has no safe form to audit, else null.
   const onHaunt = useCallback(
-    (source: string): string | null => {
+    (source: string, _width: number, name: string): string | null => {
+      setTargetName(name);
       const result = sanitizeHtml(source, new DOMParser());
       // Always start the run: a refused page ends it at once with no frame and no ghosts, so
       // the previous page's result never stays next to the refusal (spec 01 R1.6).
@@ -40,10 +43,18 @@ export function App() {
   );
 
   // Ghosts and Shadows only from a finished run; a running, failed or refused run shows none.
-  const found = useMemo(
-    () => (audit.status === 'done' && audit.payload !== null ? mapResults(audit.payload) : null),
-    [audit.status, audit.payload],
-  );
+  const found = useMemo(() => {
+    if (audit.status !== 'done' || audit.payload === null) return null;
+    const { ghosts, shadows } = mapResults(audit.payload);
+    const report = buildReport({
+      name: targetName,
+      width,
+      axeVersion: audit.payload.axeVersion,
+      ghosts,
+      shadows,
+    });
+    return { ghosts, shadows, report };
+  }, [audit.status, audit.payload, targetName, width]);
 
   return (
     <div className="app">
@@ -57,7 +68,9 @@ export function App() {
       <main id="main" className="site-main" tabIndex={-1}>
         <SeanceTable onHaunt={onHaunt} onWidthChange={setWidth} notices={notices} />
         <HauntedPage audit={audit} width={width} />
-        {found !== null && <Ledger ghosts={found.ghosts} shadows={found.shadows} />}
+        {found !== null && (
+          <Ledger ghosts={found.ghosts} shadows={found.shadows} report={found.report} />
+        )}
       </main>
       <SiteFooter />
     </div>

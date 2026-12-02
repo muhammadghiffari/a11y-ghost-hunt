@@ -1,12 +1,15 @@
-import { hauntingLevel, levelSentence } from '../../core/level';
-import type { Ghost, Shadow } from '../../core/types';
+import { levelSentence } from '../../core/level';
+import type { Ghost, Report, Shadow } from '../../core/types';
 import { ghostCountText } from '../state/ledgerText';
 import { GhostRow } from './GhostRow';
+import { ReportDownloads } from './ReportDownloads';
 import { ShadowList } from './ShadowList';
 
 export interface LedgerProps {
   ghosts: readonly Ghost[];
   shadows: readonly Shadow[];
+  /** The Report of the same audit: its level is the one shown, and it is what gets downloaded. */
+  report: Report;
 }
 
 /**
@@ -14,12 +17,13 @@ export interface LedgerProps {
  * ghost order, and the Shadows apart. Filters, markers and styling come with spec 04.
  */
 export function Ledger(props: LedgerProps) {
-  const { ghosts, shadows } = props;
+  const { ghosts, shadows, report } = props;
   return (
     <section id="ledger" className="panel ledger" aria-labelledby="ledger-heading">
       <h2 id="ledger-heading">Ledger</h2>
-      <p className="ledger__level">{levelSentence(hauntingLevel(ghosts))}</p>
+      <p className="ledger__level">{levelSentence(report.level)}</p>
       <p>{ghostCountText(ghosts)}</p>
+      <ReportDownloads report={report} />
       {ghosts.length === 0 ? (
         <p>
           No automated violations found. Automated tools can&apos;t find every issue, so check by

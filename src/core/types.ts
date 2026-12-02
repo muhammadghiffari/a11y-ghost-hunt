@@ -1,4 +1,4 @@
-import type { IMPACTS, LEVEL_BANDS, SPECIES } from './constants';
+import type { IMPACTS, LEVEL_BANDS, REPORT_SCHEMA_VERSION, SPECIES } from './constants';
 
 export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
 
@@ -51,6 +51,32 @@ export interface Shadow {
   help: string;
   helpUrl: string;
   message: string;
+}
+
+/** A ghost as the Report stores it: without the layout-dependent rect (R5.1). */
+export type ReportGhost = Omit<Ghost, 'rect'>;
+/** A Shadow as the Report stores it, also without its rect. */
+export type ReportShadow = Omit<Shadow, 'rect'>;
+
+export interface ReportCounts {
+  total: number;
+  byImpact: Record<Impact, number>;
+  /** Every species, in SPECIES order, zeros included. */
+  bySpecies: Record<Species, number>;
+  shadows: number;
+}
+
+/** The exported audit (R5.1). No timestamps, so the same audit gives the same bytes (R7.1). */
+export interface Report {
+  schemaVersion: typeof REPORT_SCHEMA_VERSION;
+  tool: { name: string; axeVersion: string };
+  target: { name: string; width: number };
+  level: number;
+  label: LevelLabel;
+  counts: ReportCounts;
+  ghosts: ReportGhost[];
+  shadows: ReportShadow[];
+  disclaimer: string;
 }
 
 // Raw axe subset: what the runner posts. Optional fields also allow `undefined`
