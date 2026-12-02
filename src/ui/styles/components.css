@@ -688,11 +688,94 @@
   border-radius: var(--radius-sm);
 }
 
-/* Ledger: long selectors and snippets wrap, never widen the page. */
+/* Ledger: long selectors and snippets wrap, never widen the page. The Ledger is a size
+   container, so a ghost's facts sit beside their labels only when its own column is wide
+   enough (not at 375 px, and not in the 2fr column at 1024 px). */
+.ledger {
+  container-type: inline-size;
+}
+
 .ledger code {
   overflow-wrap: anywhere;
 }
 
+/* One ghost (or Shadow) per row, separated by hairlines. */
+.ledger__list {
+  display: grid;
+}
+
+.ghost-row {
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--border-decor);
+}
+
+.ghost-row h3 {
+  overflow-wrap: anywhere;
+}
+
+/* Facts: the label above its value when narrow, beside it when wide. No browser dd indent. */
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.facts dt {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.facts dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.facts dd + dt {
+  margin-top: var(--space-2);
+}
+
+@container (min-width: 26rem) {
+  .facts {
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .facts dd + dt {
+    margin-top: 0;
+  }
+
+  /* The HTML snippet takes the full row under its label, so it does not wrap in a thin column. */
+  .facts dd:has(> .snippet) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The HTML snippet is evidence: set apart on the raised surface, line breaks kept. */
 .snippet {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
   white-space: pre-wrap;
+}
+
+/* Shadows close the list with a hairline, like a last row. */
+.shadow-list {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-decor);
+}
+
+.shadow-list > * + * {
+  margin-top: var(--space-3);
+}
+
+/* Stays display: list-item so the disclosure marker shows; padding centers the text in the
+   44 px target instead of leaving the space under it. */
+.shadow-list > summary {
+  padding-block: var(--space-2);
+  font-weight: 600;
+  cursor: pointer;
 }
