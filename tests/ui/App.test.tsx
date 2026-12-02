@@ -69,6 +69,28 @@ describe('App: first run (R9.1)', () => {
   });
 });
 
+describe('App: status region (spec 04 task 5.3, spec 01 R2.7)', () => {
+  it('announces the audit status in the one status region; the visible line is not live', () => {
+    const region = container.querySelector('#status-region');
+    expect(region?.getAttribute('role')).toBe('status');
+    expect(region?.textContent).toBe('');
+
+    typeIntoPasteBox('<p>hi</p>');
+    haunt();
+
+    expect(region?.textContent).toBe('Auditing...');
+    const line = container.querySelector('#audit-status');
+    expect(line?.textContent).toBe('Auditing...');
+    expect(line?.hasAttribute('role')).toBe(false);
+    expect(line?.hasAttribute('aria-live')).toBe(false);
+    // Spec 03's Exorcism summary keeps its own region; nothing else in the app is live.
+    const live = [...container.querySelectorAll('[role="status"], [aria-live]')].map((el) =>
+      el.id === '' ? el.className : el.id,
+    );
+    expect(live.sort()).toEqual(['exorcism-summary__live', 'status-region']);
+  });
+});
+
 describe('App: Haunt', () => {
   it('refuses <plaintext>hi: the message shows beside the paste box and no notices appear', () => {
     typeIntoPasteBox('<plaintext>hi');

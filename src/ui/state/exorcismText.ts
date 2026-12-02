@@ -13,6 +13,9 @@ export interface ExorcismSummary {
   newGhosts: Ghost[];
   /** Ids whose recipe made a change but which the re-audit still reports (R5.3). */
   stillHaunted: string[];
+  /** The Haunting Level before the move (null when unknown) and after it, for the meter (04-R4.3). */
+  levelBefore: number | null;
+  levelAfter: number;
 }
 
 function count(n: number, one: string, many: string): string {
@@ -36,13 +39,15 @@ export function summarize(
   after: readonly Ghost[],
   applied: readonly string[],
 ): ExorcismSummary {
+  const levelBefore = before === null ? null : hauntingLevel(before);
+  const levelAfter = hauntingLevel(after);
   const level =
-    before === null
-      ? `Haunting level is now ${String(hauntingLevel(after))}.`
-      : `Haunting level ${String(hauntingLevel(before))} to ${String(hauntingLevel(after))}.`;
+    levelBefore === null
+      ? `Haunting level is now ${String(levelAfter)}.`
+      : `Haunting level ${String(levelBefore)} to ${String(levelAfter)}.`;
   if (move !== 'apply' || before === null) {
     const lead = move === 'apply' ? 'The page was exorcised.' : MOVE_TEXT[move];
-    return { text: `${lead} ${level}`, newGhosts: [], stillHaunted: [] };
+    return { text: `${lead} ${level}`, newGhosts: [], stillHaunted: [], levelBefore, levelAfter };
   }
   const diff = diffGhosts(before, after);
   const afterIds = new Set(after.map((g) => g.id));
@@ -62,7 +67,7 @@ export function summarize(
       `${count(newGhosts.length, 'new ghost', 'new ghosts')} appeared after this exorcism, listed below.`,
     );
   }
-  return { text: parts.join(' '), newGhosts, stillHaunted };
+  return { text: parts.join(' '), newGhosts, stillHaunted, levelBefore, levelAfter };
 }
 
 /** Shown when an Exorcism had nothing to write ("Apply produced no changes", design.md). */

@@ -1,0 +1,390 @@
+/* Ledger: the Haunting meter, the filters, the ghost rows as tombstone cards and the results
+   reveal (spec 04 task 7). Loaded after components.css, whose first Ledger rules (spec 01 task 9)
+   it builds on. Semantic tokens and --impact-* only; no raw hex, no !important. */
+
+.ledger {
+  position: relative; /* the corner cobweb (stage.css) is placed in it */
+}
+
+/* --- Haunting meter (R4) --- */
+.haunt-meter {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.haunt-meter__text {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* The number is evidence: mono, with figures of one width, so digits do not jump. */
+.haunt-meter__number {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The only pill in the UI (design-system.md). It clips its fill to the pill shape; it holds
+   nothing focusable, so no focus ring can be cut. */
+.haunt-meter__track {
+  display: block;
+  height: 12px;
+  border: 1px solid var(--border-control);
+  border-radius: 999px;
+  background: var(--surface-page);
+  overflow: clip;
+}
+
+/* Filled by transform only. --meter-level and --meter-from are set inline by HauntMeter. */
+.haunt-meter__fill {
+  display: block;
+  height: 100%;
+  background: var(--highlight);
+  transform: scaleX(var(--meter-level, 0));
+  transform-origin: left center;
+  transition: transform var(--dur-meter) var(--ease-out);
+}
+
+@keyframes meter-fill {
+  from {
+    transform: scaleX(var(--meter-from, 0));
+  }
+}
+
+/* The fill grows from the level before (0 on a first audit) once, as the meter mounts with a
+   new result. Under reduced motion it shows the final level at once. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='reduced']) .haunt-meter__fill {
+    animation: meter-fill var(--dur-meter) var(--ease-out);
+  }
+}
+
+.haunt-meter__change {
+  color: var(--text-secondary);
+}
+
+.haunt-meter__change-value {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.ledger__summary {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* --- Filters (R3.2) --- */
+.ledger-filters {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius);
+  background: var(--surface-page);
+}
+
+.ledger-filters__group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.ledger-filters__label {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.ledger-filters__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.filter-button {
+  padding-inline: var(--space-3);
+  font-weight: 500;
+}
+
+/* Pressed: a 2 px violet edge and a check, so the state is never color alone. The hover edge
+   stays 1 px and has no check. */
+.filter-button[aria-pressed='true'] {
+  padding-inline: calc(var(--space-3) - 1px);
+  border-width: 2px;
+  border-color: var(--highlight);
+}
+
+.filter-button__check {
+  color: var(--highlight);
+}
+
+.filter-button__count {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The marker's edge in small, as a legend: the same width and style per impact. */
+.impact-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface-page);
+}
+
+.filter-button--critical .impact-dot {
+  border: 3px solid var(--impact-critical);
+}
+
+.filter-button--serious .impact-dot {
+  border: 2px solid var(--impact-serious);
+}
+
+.filter-button--moderate .impact-dot {
+  border: 2px dashed var(--impact-moderate);
+}
+
+.filter-button--minor .impact-dot {
+  border: 1px dotted var(--impact-minor);
+}
+
+.ledger-filters__species {
+  max-width: 22rem;
+}
+
+.control--select {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+}
+
+.ledger-filters__result {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.ledger__no-match {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px dashed var(--border-control);
+  border-radius: var(--radius);
+}
+
+/* --- Ghost rows as tombstone cards (R3.1) --- */
+.ledger .ledger__list {
+  gap: var(--space-4);
+}
+
+.ledger .ghost-row {
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+/* The selected ghost (aria-current): a 2 px violet edge and the "Selected" tag. */
+.ledger .ghost-row[aria-current='true'] {
+  padding: calc(var(--space-4) - 1px);
+  border-width: 2px;
+  border-color: var(--highlight);
+}
+
+.ghost-row__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+/* The stone: an arch with the species glyph and the marker's edge for this impact. */
+.tombstone {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 60px;
+  border: 1px solid var(--border-control);
+  border-radius: 50% 50% var(--radius-sm) var(--radius-sm) / 42% 42% var(--radius-sm)
+    var(--radius-sm);
+  background: var(--surface-page);
+  color: var(--text-primary);
+}
+
+.tombstone .glyph {
+  width: 30px;
+  height: 30px;
+  margin-top: var(--space-1);
+}
+
+.ghost-row--critical .tombstone {
+  border: 3px solid var(--impact-critical);
+}
+
+.ghost-row--serious .tombstone {
+  border: 2px solid var(--impact-serious);
+}
+
+.ghost-row--moderate .tombstone {
+  border: 2px dashed var(--impact-moderate);
+}
+
+.ghost-row--minor .tombstone {
+  border: 1px dotted var(--impact-minor);
+}
+
+.ghost-row--shadow .tombstone {
+  color: var(--text-secondary);
+}
+
+.ghost-row__title {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.ghost-row__heading {
+  overflow-wrap: anywhere;
+}
+
+/* The heading reads "Faded: color-contrast"; the rule id sits on its own line in the mono face. */
+.ghost-row__rule {
+  display: block;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.ghost-row__heading:focus-visible {
+  outline-offset: 2px;
+}
+
+.ghost-row__impact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+}
+
+.ghost-row__impact dt {
+  color: var(--text-muted);
+}
+
+.ghost-row__impact dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.ghost-row--critical .ghost-row__impact dd {
+  color: var(--impact-critical);
+}
+
+.ghost-row--serious .ghost-row__impact dd {
+  color: var(--impact-serious);
+}
+
+.ghost-row--moderate .ghost-row__impact dd {
+  color: var(--impact-moderate);
+}
+
+.ghost-row--minor .ghost-row__impact dd {
+  color: var(--impact-minor);
+}
+
+.ghost-row__selected {
+  align-self: start;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--highlight);
+  border-radius: var(--radius-sm);
+  color: var(--highlight);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* The snippet sits on the page surface, one step below the card. */
+.ledger .ghost-row .snippet {
+  background: var(--surface-page);
+}
+
+.ghost-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.ghost-row__unplaced {
+  padding: var(--space-1) var(--space-2);
+  border: 1px dashed var(--border-control);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+/* --- Results reveal ---
+   When an audit completes, the first 12 rows rise 8 px and fade in once, 30 ms apart
+   (--dur-fast / 4, so 330 ms at most before the last one starts). Later rows, and rows that a
+   filter brings back, appear at once. Under reduced motion every row appears at once. */
+@keyframes ledger-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='reduced']) .ledger__list--reveal > .ghost-row:nth-child(-n + 12) {
+    animation: ledger-row-in var(--dur-reveal) var(--ease-out) both;
+    animation-delay: calc(var(--reveal-step, 0) * var(--dur-fast) / 4);
+  }
+}
+
+.ledger__list--reveal > .ghost-row:nth-child(2) {
+  --reveal-step: 1;
+}
+
+.ledger__list--reveal > .ghost-row:nth-child(3) {
+  --reveal-step: 2;
+}
+
+.ledger__list--reveal > .ghost-row:nth-child(4) {
+  --reveal-step: 3;
+}
+
+.ledger__list--reveal > .ghost-row:nth-child(5) {
+  --reveal-step: 4;
+}
+
+.ledger__list--reveal > .ghost-row:nth-child(6) {
+  --reveal-step: 5;
+}
+
+.ledger__list--reveal > .ghost-row:nth-child(7) {
+  --reveal-step: 6;
+}
+
+.ledger__list--reveal > .ghost-row:nth-child(8) {
+  --reveal-step: 7;
+}
+
+.ledger__list--reveal > .ghost-row:nth-child(9) {
+  --reveal-step: 8;
+}
+
+.ledger__list--reveal > .ghost-row:nth-child(10) {
+  --reveal-step: 9;
+}
+
+.ledger__list--reveal > .ghost-row:nth-child(11) {
+  --reveal-step: 10;
+}
+
+.ledger__list--reveal > .ghost-row:nth-child(12) {
+  --reveal-step: 11;
+}

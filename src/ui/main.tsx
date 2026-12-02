@@ -6,6 +6,8 @@ import './styles/layout.css';
 import './styles/components.css';
 import './styles/motion.css';
 import './styles/art.css';
+import './styles/stage.css';
+import './styles/ledger.css';
 import { App } from './components/App';
 
 const container = document.getElementById('root');

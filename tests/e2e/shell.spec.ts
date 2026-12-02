@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import axe from 'axe-core';
 import { AXE_TAGS } from '../../src/core/constants';
+import { animationsSettled } from './app-helpers';
 import { recordRequests } from './harness-helpers';
 
 // Must match BASE in playwright.config.ts (the production base path).
@@ -17,6 +18,8 @@ async function open(page: Page, width: number, height = 900): Promise<void> {
 }
 
 async function axeViolations(page: Page): Promise<string[]> {
+  // The steady state: a Ledger row that is still fading in has a lower contrast for a moment.
+  await animationsSettled(page);
   await page.addScriptTag({ content: axe.source });
   const results = await page.evaluate(
     async (tags) => {

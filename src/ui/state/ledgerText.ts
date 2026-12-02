@@ -37,3 +37,8 @@ export function wcagText(wcag: readonly string[]): string {
 export function targetText(target: readonly string[]): string {
   return target.join(' >> ');
 }
+
+/** The id of the Ledger heading of the ghost at this index of the audit's ghost list. */
+export function ghostHeadingId(index: number): string {
+  return `ghost-${String(index)}-heading`;
+}
