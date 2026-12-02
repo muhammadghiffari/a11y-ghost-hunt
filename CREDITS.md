@@ -59,3 +59,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Agent skills (reference material for Kiro, not shipped in the app)
+
+Vendored unchanged under `.kiro/skills/`, Markdown and license files only. Each folder has a `SOURCE.md` with the commit and notes, and a copy of its repository's license file. None of this is bundled into the app or the landing page.
+
+- **modern-web-guidance** (`.kiro/skills/modern-web-guidance/`): from https://github.com/GoogleChrome/modern-web-guidance, `skills/modern-web-guidance/`, commit `9eb7c2884b645e85d6da1731fcaa96f5146f01a6`. Apache License 2.0; the full text is in `.kiro/skills/modern-web-guidance/LICENSE`.
+- **motion-design** (`.kiro/skills/motion-design/`): from https://github.com/LottieFiles/motion-design-skill, `skills/motion-design/`, commit `d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb`. MIT License, Copyright (c) 2025 LottieFiles.
+- **gsap-core**, **gsap-timeline**, **gsap-performance** (`.kiro/skills/gsap-*/`): from https://github.com/greensock/gsap-skills, `skills/gsap-core/`, `skills/gsap-timeline/`, `skills/gsap-performance/`, commit `aed9cfd3277740755f6bfc1155c7aa645403b760`. MIT License, Copyright (c) 2026 GreenSock. The license covers the skill text; the `gsap` library itself is not used by this project.
+- **cast** (`.kiro/skills/cast/`): from https://github.com/AThevon/genjutsu, `skills/cast/`, commit `a22540b623590505879d6489dd03d7f3072bce05`. MIT License, Copyright (c) 2026 Adrien Thevon.
+
+The MIT-licensed folders carry their license text in their own `LICENSE` file, as the MIT License requires.
