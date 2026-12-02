@@ -263,3 +263,23 @@
   align-items: center;
   min-height: 44px;
 }
+
+/* Haunted Page: the frame keeps its audited width and scrolls inside this region. */
+.stage {
+  overflow: auto;
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius-sm);
+}
+
+/* Ledger, plain for now (spec 04 styles it): long selectors and snippets wrap, never widen the page. */
+.ledger__list > li + li {
+  margin-top: var(--space-6);
+}
+
+.ledger code {
+  overflow-wrap: anywhere;
+}
+
+.snippet {
+  white-space: pre-wrap;
+}

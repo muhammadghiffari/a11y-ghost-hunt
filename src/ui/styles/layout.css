@@ -82,3 +82,8 @@
     grid-column: 2;
   }
 }
+
+/* Séance Table, Haunted Page and Ledger stack with one gap until spec 04 lays them out. */
+.site-main > * + * {
+  margin-top: var(--space-6);
+}

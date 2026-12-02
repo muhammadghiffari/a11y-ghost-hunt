@@ -19,6 +19,8 @@ export interface SeanceTableProps {
   onHaunt: (source: string, width: number) => string | null;
   /** Notice sentences from the last Haunt; null before the first one. */
   notices: readonly string[] | null;
+  /** Called when the viewport width radio changes, so the audit can follow it (spec 01 R2.6). */
+  onWidthChange?: ((width: number) => void) | undefined;
   /** Replaceable for tests. The default reads the bundled demo pages. */
   loadDemo?: (id: DemoId) => string | null;
 }
@@ -131,7 +133,13 @@ export function SeanceTable(props: SeanceTableProps) {
           }}
         />
         <FileInput onFile={onFile} error={errors.file} inputRef={fileRef} />
-        <WidthRadios value={width} onChange={setWidth} />
+        <WidthRadios
+          value={width}
+          onChange={(next) => {
+            setWidth(next);
+            props.onWidthChange?.(next);
+          }}
+        />
         <div className="button-row">
           <HauntButton />
         </div>
