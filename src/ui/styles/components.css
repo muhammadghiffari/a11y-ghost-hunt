@@ -657,18 +657,38 @@
   min-height: 44px;
 }
 
+/* Result panels (Haunted Page, Ledger): the same frame as the Your own HTML panel. */
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* the Stage scrolls; it never sets the panel width */
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+}
+
+@media (min-width: 768px) {
+  .panel {
+    padding: var(--space-6);
+  }
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
 /* Haunted Page: the frame keeps its audited width and scrolls inside this region. */
 .stage {
   overflow: auto;
+  margin-top: var(--space-3);
   border: 1px solid var(--border-decor);
   border-radius: var(--radius-sm);
 }
 
-/* Ledger, plain for now (spec 04 styles it): long selectors and snippets wrap, never widen the page. */
-.ledger__list > li + li {
-  margin-top: var(--space-6);
-}
-
+/* Ledger: long selectors and snippets wrap, never widen the page. */
 .ledger code {
   overflow-wrap: anywhere;
 }
