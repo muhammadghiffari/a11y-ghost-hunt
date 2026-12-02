@@ -83,6 +83,8 @@ function Harness() {
   const [width, setWidth] = useState<number>(DEFAULT_WIDTH);
   const [text, setText] = useState('');
   const [inputError, setInputError] = useState<string | null>(null);
+  // The Sanitizer's output for the last page, for the CLI parity test (spec 05, R6.5).
+  const [sanitized, setSanitized] = useState('');
   const options = useMemo(
     () => ({
       prepare: prepareFor(scenario),
@@ -99,6 +101,8 @@ function Harness() {
       return;
     }
     setInputError(null);
+    const clean = sanitizeHtml(input.value, new DOMParser());
+    setSanitized(clean.ok ? clean.value.html : '');
     audit.run(input.value);
   };
 
@@ -156,6 +160,7 @@ function Harness() {
       >
         {audit.payload === null ? '' : JSON.stringify(audit.payload)}
       </pre>
+      <pre id="sanitized">{sanitized}</pre>
       <pre id="sanitize-report">
         {audit.sanitizeReport === null ? '' : JSON.stringify(audit.sanitizeReport)}
       </pre>

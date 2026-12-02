@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parity oddities</title>
+<style>
+  .faint { color: #aaaaaa; }
+  td { padding: 4px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Odd markup that parsers disagree about</h1>
+
+<!-- Unclosed <p>, <li> and <td>: the parser closes them, a naive serializer would not. -->
+<p class="faint">First paragraph, never closed
+<p>Second paragraph, also open
+<ul>
+<li>One
+<li>Two <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+</ul>
+<table>
+<tr><td>Cell one<td>Cell two
+<tr><td>Cell three<td>Cell four
+</table>
+
+<!-- Template content is inert: it is in the sanitized HTML but not in the audited tree. -->
+<template id="tpl"><div class="faint"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><button type="button"></button></div></template>
+
+<!-- Inline SVG: foreign content, with xlink:href (one harmless, one script URL for the Sanitizer). -->
+<svg role="img" width="48" height="48" viewBox="0 0 48 48" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <a xlink:href="#top"><circle cx="16" cy="24" r="10"></circle></a>
+  <a xlink:href="javascript:alert(1)"><rect x="28" y="14" width="16" height="20"></rect></a>
+  <use xlink:href="#missing"></use>
+</svg>
+</main>
+</body>
+</html>

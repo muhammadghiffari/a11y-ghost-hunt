@@ -12,3 +12,5 @@ docs
 scripts
 baseline
 *.md
+# Raw markup is the point of these fixtures; a formatter would close the tags they leave open.
+tests/fixtures/parity-odd.html
