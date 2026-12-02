@@ -100,6 +100,8 @@ export const LOCAL_URL_PREFIXES = ['data:', '#'] as const;
 /** Upper bound on parse-clean-serialize rounds until the output is a fixed point of the parser. */
 export const MAX_SANITIZE_PASSES = 4;
 export const MAX_FRAME_HEIGHT = 20_000; // CSS px; the frame never grows past this
+/** Sources kept for Undo, the original included; the original is never dropped (03-R5.8). */
+export const HISTORY_MAX = 50;
 
 // --- Exorcism (spec 03) ---
 /** HSL lightness step of the contrast fix scan: 0, 0.5, ..., 100 (R2.1). */
