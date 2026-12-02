@@ -3,7 +3,11 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, parseColor } from '../../src/core/color';
 import type { ContrastData } from '../../src/core/types';
+import { BUILT_RECIPES } from '../../src/exorcism/plan';
 import { contrastFg } from '../../src/exorcism/recipes/contrastFg';
+import { imgAlt } from '../../src/exorcism/recipes/imgAlt';
+import { RECIPES } from '../../src/exorcism/recipes/index';
+import type { UserInput } from '../../src/exorcism/types';
 import {
   formatInlineStyle,
   parseInlineStyle,
@@ -311,5 +315,58 @@ describe('auto recipes: properties', () => {
         else expect(after).toBe('0');
       }),
     );
+  });
+});
+
+describe('imgAlt (R3.1 to R3.3)', () => {
+  function alt(markup: string, input?: UserInput) {
+    const { el, doc } = element(markup);
+    const ghost = scenarioGhost('image-alt', ['#x']);
+    const ctx = input === undefined ? { doc, ghost } : { doc, ghost, input };
+    const changes = imgAlt.apply(el, ctx);
+    return { el, changes, again: imgAlt.apply(el, ctx) };
+  }
+
+  it('writes exactly the trimmed text the user typed', () => {
+    const { el, changes, again } = alt('<img id="x" src="data:,">', {
+      text: '  A dark loaf, "sighing" & warm \n',
+    });
+    expect(el.getAttribute('alt')).toBe('A dark loaf, "sighing" & warm');
+    expect(changes).toEqual([
+      {
+        kind: 'attr',
+        ghostId: 'image-alt::#x',
+        selector: ':root > body:nth-child(2) > img:nth-child(1)',
+        name: 'alt',
+        before: null,
+        after: 'A dark loaf, "sighing" & warm',
+      },
+    ]);
+    expect(again).toEqual([]);
+  });
+
+  it('writes alt="" only for "Decorative image"', () => {
+    expect(alt('<img id="x" src="data:,">', { decorative: true }).el.getAttribute('alt')).toBe('');
+  });
+
+  it.each([
+    ['no input at all', undefined],
+    ['blank text', { text: '   ' }],
+    ['text over 200 characters', { text: 'x'.repeat(201) }],
+  ])('changes nothing for %s (the tool never invents alt text)', (_, input) => {
+    const { el, changes } = alt('<img id="x" src="data:,">', input);
+    expect(el.hasAttribute('alt')).toBe(false);
+    expect(changes).toEqual([]);
+  });
+
+  it('changes nothing on an element that is not an img', () => {
+    expect(alt('<div id="x">a</div>', { text: 'A loaf' }).changes).toEqual([]);
+  });
+});
+
+describe('recipe registry', () => {
+  it('ships exactly the built recipes', () => {
+    expect([...RECIPES.keys()].sort()).toEqual([...BUILT_RECIPES].sort());
+    for (const [id, recipe] of RECIPES) expect(recipe.id).toBe(id);
   });
 });
