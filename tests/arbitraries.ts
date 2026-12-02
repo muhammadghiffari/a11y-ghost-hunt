@@ -1,7 +1,10 @@
 import fc from 'fast-check';
 import { toHex, type Rgb } from '../src/core/color';
 import { IMPACTS, SNIPPET_MAX, SPECIES } from '../src/core/constants';
+import type { Baseline } from '../cli/baseline';
+import type { TargetResult } from '../cli/gate';
 import { ghostId } from '../src/core/ghosts';
+import { buildReport } from '../src/core/report';
 import { SPECIES_BY_RULE, speciesFor } from '../src/core/species';
 import type { UserInput, UserInputs } from '../src/exorcism/types';
 import type {
@@ -1037,3 +1040,73 @@ export const badTarget: fc.Arbitrary<string[]> = fc.constantFrom(
   ['head > meta:nth-child(9)'],
   ['p[[['],
 );
+
+// ---------------------------------------------------------------------------
+// Spec 05 (CI gate): baselines
+// ---------------------------------------------------------------------------
+
+/** Ghost ids as the mapper writes them, plus odd ones: unicode, pipes, `::`, empty. */
+export const baselineIdArb: fc.Arbitrary<string> = fc.oneof(
+  {
+    weight: 4,
+    arbitrary: fc.constantFrom(
+      'color-contrast::.hero > h2',
+      'image-alt::img:nth-child(2)',
+      'list::ul',
+      'label::#email',
+    ),
+  },
+  {
+    weight: 2,
+    arbitrary: fc.tuple(ruleIdArb, cssSelector).map(([rule, sel]) => ghostId(rule, [sel])),
+  },
+  { weight: 1, arbitrary: nastyText },
+);
+
+/** Target keys as the CLI writes them (relative, forward slashes), plus names that attack plain objects. */
+export const baselineTargetName: fc.Arbitrary<string> = fc.oneof(
+  {
+    weight: 4,
+    arbitrary: fc.constantFrom(
+      'src/demo/a.html',
+      'src/demo/b.html',
+      'index.htm',
+      'dir with space/é.html',
+    ),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.constantFrom('__proto__', 'constructor', 'toString', 'hasOwnProperty'),
+  },
+  { weight: 1, arbitrary: asciiText },
+);
+
+/** Valid baselines. Ids may repeat and be unsorted, as in a hand-edited file. */
+export const baselineArb: fc.Arbitrary<Baseline> = fc.record({
+  schemaVersion: fc.constant(1 as const),
+  axeVersion: fc.constantFrom('4.14.1', '4.10.0'),
+  targets: fc.dictionary(baselineTargetName, fc.array(baselineIdArb, { maxLength: 8 }), {
+    maxKeys: 5,
+  }),
+});
+
+// ---------------------------------------------------------------------------
+// Spec 05 (CI gate): audit results
+// ---------------------------------------------------------------------------
+
+/** A target as the CLI names it: relative, forward slashes. */
+const targetPath = fc.oneof(
+  {
+    weight: 4,
+    arbitrary: fc.constantFrom('src/demo/a.html', 'src/demo/b.html', 'index.htm', 'pages/é ü.html'),
+  },
+  { weight: 1, arbitrary: asciiText.map((name) => `${name}.html`) },
+);
+
+/** One audited target: the Report of up to 25 ghosts (a mix of impacts) under a path name. */
+export const targetResult: fc.Arbitrary<TargetResult> = fc
+  .record({ name: targetPath, ghosts: fc.array(ghostArb, { maxLength: 25 }) })
+  .map(({ name, ghosts }) => ({
+    name,
+    report: buildReport({ name, width: 1280, axeVersion: '4.14.1', ghosts, shadows: [] }),
+  }));

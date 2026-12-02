@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "axeVersion": "4.14.1",
+  "targets": {
+    "src/demo/cursed-bakery.html": [
+      "color-contrast::.note",
+      "color-contrast::.tagline",
+      "color-contrast::footer > p",
+      "color-contrast::li:nth-child(1) > .price",
+      "color-contrast::li:nth-child(2) > .price",
+      "color-contrast::li:nth-child(3) > .price",
+      "color-contrast::li:nth-child(4) > .price",
+      "image-alt::li:nth-child(1) > img",
+      "image-alt::li:nth-child(2) > img",
+      "image-alt::li:nth-child(3) > img",
+      "link-in-text-block::p > a[href$=\"#hours\"]",
+      "link-in-text-block::p > a[href$=\"#menu\"]",
+      "list::.hours"
+    ],
+    "src/demo/haunted-hotel.html": [
+      "aria-required-attr::.spookiness",
+      "button-name::.icon-button[type=\"button\"]:nth-child(1)",
+      "button-name::.icon-button[type=\"button\"]:nth-child(3)",
+      "label::input[type=\"date\"]",
+      "label::input[type=\"email\"]",
+      "select-name::select",
+      "tabindex::a"
+    ],
+    "src/demo/seance-blog.html": [
+      "document-title::html",
+      "heading-order::h4:nth-child(4)",
+      "html-has-lang::html",
+      "meta-viewport::meta[name=\"viewport\"]"
+    ]
+  }
+}

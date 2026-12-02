@@ -57,7 +57,15 @@ npm run cli -- audit "public/**/*.html" --baseline baseline/site.json --write-ba
 
 Exit code 0 means pass, 1 means the gate failed, 2 means a usage or runtime error. Formats: `text`, `json`, `md` (in GitHub Actions the markdown report is added to the job summary).
 
-TODO(you): paste a 3-line GitHub Actions snippet that runs the CLI, once it works.
+In a GitHub Actions job, after `actions/checkout` and `actions/setup-node` (Node 22):
+
+```yaml
+- run: npm ci
+- run: npx playwright install --with-deps chromium
+- run: npm run cli -- audit "src/demo/*.html" --baseline baseline/demos.json --exact --fail-on none --format md
+```
+
+The last line is the golden check of this repository's own demo pages (`npm run audit:demos`): it exits 1 when the demos stop producing exactly the ghosts recorded in `baseline/demos.json`, and with `--format md` the report also goes to the job summary. To gate your own pages, replace the glob and the baseline and drop `--exact` and `--fail-on none`. The CLI is not published to npm yet, so run it from a checkout of this repository.
 
 ## How it is built
 
