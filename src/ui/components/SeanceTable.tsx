@@ -11,12 +11,16 @@ import { Notices } from './Notices';
 import { PasteBox } from './PasteBox';
 import { WidthRadios } from './WidthRadios';
 
+/** The report's target name for pasted text (a demo is `<id>.html`, an upload its file name). */
+export const PASTED_NAME = 'pasted.html';
+
 export interface SeanceTableProps {
   /**
-   * Called only with input that passed `validateInput`. Returns the reason the page cannot be
-   * audited (shown beside the paste box), or null when the Haunt went ahead.
+   * Called only with input that passed `validateInput`, with the name the report gives the
+   * page. Returns the reason the page cannot be audited (shown beside the paste box), or null
+   * when the Haunt went ahead.
    */
-  onHaunt: (source: string, width: number) => string | null;
+  onHaunt: (source: string, width: number, name: string) => string | null;
   /** Notice sentences from the last Haunt; null before the first one. */
   notices: readonly string[] | null;
   /** Called when the viewport width radio changes, so the audit can follow it (spec 01 R2.6). */
@@ -48,7 +52,7 @@ export function SeanceTable(props: SeanceTableProps) {
     (field === 'file' ? fileRef : pasteRef).current?.focus();
   };
 
-  const haunt = (source: string, name: string | undefined): void => {
+  const haunt = (source: string, name: string | undefined, targetName: string): void => {
     const result = validateInput(
       name === undefined ? { text: source } : { text: source, fileName: name },
     );
@@ -57,7 +61,7 @@ export function SeanceTable(props: SeanceTableProps) {
       return;
     }
     setErrors(NO_ERRORS);
-    const refusal = props.onHaunt(result.value, width);
+    const refusal = props.onHaunt(result.value, width, targetName);
     if (typeof refusal === 'string') {
       setErrors({ ...NO_ERRORS, paste: refusal });
       pasteRef.current?.focus();
@@ -66,7 +70,7 @@ export function SeanceTable(props: SeanceTableProps) {
 
   const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    haunt(text, fileName);
+    haunt(text, fileName, fileName ?? PASTED_NAME);
   };
 
   const onDemo = (id: DemoId): void => {
@@ -79,7 +83,7 @@ export function SeanceTable(props: SeanceTableProps) {
       });
       return;
     }
-    haunt(source, undefined);
+    haunt(source, undefined, `${id}.html`);
   };
 
   const onFile = (file: File | null): void => {
