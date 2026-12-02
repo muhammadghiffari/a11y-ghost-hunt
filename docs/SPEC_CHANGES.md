@@ -67,7 +67,37 @@ Validation: `node scripts/check-specs.mjs` passes. Every JSON file under `.kiro/
 | Font and icon setup task | ACCEPT | `specs/04-haunted-ui/tasks.md` | New task 1.5. |
 | Do not create DESIGN.md | ACCEPT | none | No DESIGN.md exists. |
 
-## Other changes made while reconciling
+## First-screen art and intro (2026-12-02, branch `feat/first-screen-art`)
+
+Input: the brief for the first screen's final design with the four assets in `public/art` (`docs/ART_ASSETS.md`) and a one-time intro. The design-brief decisions of 2026-12-02 above stand. No token was added or changed, and nothing in `.kiro/steering` or `.kiro/specs` was edited: each row is a proposal for the author. "Built" means the code already does it.
+
+**Text over images, the worst case.** Hero text never sits on the painting without a scrim of `--surface-page` between them. The scrim is 92% below 960 px (`--hero-scrim-strong`, uniform over the whole band) and 88% from 960 px (`--hero-scrim`, full strength up to 60% of the page width, then fading out over the art column). The painting's brightest possible pixel is pure white, so the darkest the text can see is the scrim composited over white (sRGB source-over, 8-bit, WCAG 2.x formula):
+
+| Scrim alpha | Ground (scrim over white) | `--text-primary` | `--text-secondary` |
+|---|---|---|---|
+| 0.85 (the stated floor) | rgb(48 47 54) | 11.10 | 6.57 |
+| 0.88 (`--hero-scrim`, from 960 px) | rgb(40 39 46) | 12.40 | 7.33 |
+| 0.92 (`--hero-scrim-strong`, below 960 px) | rgb(31 30 37) | 13.85 | 8.19 |
+
+`--text-muted` would fail at the 85% floor (3.98), so the hero does not use it over the scrim. `tests/ui/art.test.ts` reads both scrims from `art.css`, checks they are at least 85% and that a scrim layer sits above the image in every backdrop rule, and asserts the table. `tests/e2e/first-screen.spec.ts` checks at 960, 1024, 1280, 1600 and 1920 px that every line of hero text ends left of the point where the scrim starts to fade, and at 320 to 1920 px that no art box (ghost, candle) overlaps a line of text.
+
+**Fog worst case** (all four banks at their peak stacked on one point, which cannot really happen): ground rgb(28 29 43); `--text-muted` 5.01, `--text-secondary` 8.26, `--border-control` 3.09, `--impact-critical` 6.09. The same numbers as the old fog's two-peak case, because the new banks have lower peaks (4%, 3%, 3%, 2%) than the old ones (7%, 4%, 5%). Where the backdrop fades into the fog, text sees at worst the channel-wise maximum of the two worst cases; the test checks that too.
+
+| Where | Proposal | Status | Reason |
+|---|---|---|---|
+| `steering/design-system.md`, Verified contrast | Add the two tables above (scrim and fog) as the rule for text over art: "Text over an image has a scrim of `--surface-page` of at least 85% between them; the worst case is that scrim over pure white. `--text-muted` is not used over a scrim." | Built | axe cannot measure text over a background image, so the proof is a calculation. |
+| `steering/design-system.md`, Motion | Add the intro: "The app's first screen has one intro per page load, under 1 s: the headline rises 8px and fades in over `--dur-reveal`, and the hero ghost fades and settles (12px, 700 ms, 150 ms delay). The ghost bob waits until it is over, so at most three layers move (fog, headline, ghost). Under reduced motion it does not run." | Built | The design system has one reveal, on the landing page. The intro is CSS only (`art.css`); `Hero.tsx` removes `.hero--intro` after `INTRO_MS` (1000 ms), so turning motion off and on again never replays it. |
+| `steering/design-system.md`, Motion, layer count | Name the candle and the cobweb as static. | Built | Only the fog, the ghost bob and (later) the meter fill are ambient layers. |
+| `steering/design-system.md`, Spacing, radius, elevation | Add "Plaque corners: four 14px strokes in `--border-control` (`--link` on the featured demo card), 6px inside the 1px frame of the demo cards and the Your own HTML panel. Decorative; the frame stays the edge." | Built | Gives the panels the crypt look without shadows (shadows stay reserved for popovers). |
+| `specs/04-haunted-ui/design.md`, Components | `Hero` holds the backdrop (`.hero__backdrop`, `aria-hidden`); `HeroIllustration` holds the page drawing and the spirit (ghost image plus shadow); `FirstRun` holds the candle. | Built | Keeps the component list true. |
+| `specs/04-haunted-ui/design.md`, Styles | Add `art.css` after `motion.css` in the style order. | Built | The brief's file split (first-screen art apart from the results styles). |
+| `steering/design-system.md`, Focus, targets, layout | Note: "`.app` is a named inline-size container (`app`), used only so the full-bleed hero backdrop can size itself with `cqw` without the scrollbar widening the page. Unnamed `@container` rules on elements that have no nearer container now see `.app`." | Built | `100vw` includes the scrollbar and would scroll the page sideways; `overflow-x: clip` on `.app` would hide real overflow bugs from the 320 px tests. No current `@container` rule is affected: each sits inside its own container. |
+| `app/index.html` | Preload `hero-night.webp` with `fetchpriority="high"`. | Built | The backdrop is the LCP element from now on, and as a CSS background the preload scanner cannot see it. Measured with 9 Mbit/s, 60 ms latency and a 4x slower CPU, three runs each: LCP about 1070 ms (375 px) and 1250 ms (1280 px) without the preload, about 810 ms and 930 ms with it. Indicative only. |
+| `docs/ART_ASSETS.md` | Add responsive sizes of `hero-night.webp` (for example 960 and 1600 px wide). | Open | The 2752 px, 125 KB file is served to phones too. Under the same throttling the old first screen's LCP (the headline text) was about 650 ms and 720 ms, so the art costs about 160 to 210 ms of LCP. Resizing the assets was out of scope (the art is placed by a human). |
+| `specs/04-haunted-ui/requirements.md` R6.1 | Clarify that the intro is a one-time transition, not an ambient layer, and that it counts toward the three-layer cap while it runs. | Built | Avoids reading the cap as "fog, bob, meter only, nothing else ever moves". |
+| HeroIllustration | The SVG ghost is replaced by `hero-ghost.webp`, blended with `screen`. From 960 px it stands left of the page drawing, mirrored so its raised arm waves at the page, over the dark trees and clear of the moon; the page drawing sits on the right under the moon. The four violet "spark" dots are gone (the painting has its own). | Built | With the ghost on the right, as in the old drawing, it covered the moon, and `screen` over a bright moon washed out its face. |
+| Featured demo card, `--text-secondary` and `--text-muted` on 6% `--link` | No change: the tint is the same as in the design-overhaul row above (8.11 and 4.92). | Built | The plaque corners and the icon seal do not touch the tint. |
+
 
 | Finding | Decision | Files changed | Reason |
 |---|---|---|---|

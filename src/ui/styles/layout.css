@@ -47,10 +47,11 @@
 }
 
 /* Hero: below 960 px the small ghost sits beside the headline; from 960 px the full drawing
-   takes the right column and the copy the left, so neither column leaves a gap. */
+   takes the right column and the copy the left, so neither column leaves a gap. The night
+   backdrop behind it is in art.css. */
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6rem;
+  grid-template-columns: minmax(0, 1fr) 6.5rem;
   grid-template-areas:
     'title art'
     'promise promise'
@@ -123,7 +124,7 @@
   }
 
   .hero {
-    grid-template-columns: minmax(0, 1fr) 9rem;
+    grid-template-columns: minmax(0, 1fr) 10rem;
     grid-template-areas:
       'title art'
       'promise art'
@@ -149,6 +150,7 @@
       'why art';
     align-items: start;
     gap: var(--space-6) var(--space-12);
+    padding-block: var(--space-8) var(--space-4);
   }
 
   /* After the first Haunt the explanation is gone: two rows, a smaller drawing, and the copy

@@ -253,12 +253,30 @@ test.describe('panel art (docs/ART_ASSETS.md)', () => {
       return [s.backgroundImage, s.mixBlendMode];
     });
     expect(candle).toEqual([expect.stringContaining(`${BASE}art/candle.webp`), 'screen']);
+    // The first screen above the panels loads P18's hero art (art.css, the preload in
+    // app/index.html), so the page loads exactly these four and nothing else.
     await expect
       .poll(() => art.map((a) => a.url).sort())
-      .toEqual([`${BASE}art/candle.webp`, `${BASE}art/cobweb-corner.webp`]);
+      .toEqual([
+        `${BASE}art/candle.webp`,
+        `${BASE}art/cobweb-corner.webp`,
+        `${BASE}art/hero-ghost.webp`,
+        `${BASE}art/hero-night.webp`,
+      ]);
     for (const a of art) expect(a).toMatchObject({ status: 200, type: 'image/webp' });
-    // P18's hero art is not used by the result panels.
-    expect(art.some((a) => a.url.includes('hero-'))).toBe(false);
+    // P18's hero art is not used by the result panels: no box in the Haunted Page, and none of
+    // their ::before or ::after, paints a hero image.
+    const panelImages = await page
+      .locator('#haunted-page')
+      .evaluate((root) =>
+        [root, ...Array.from(root.querySelectorAll('*'))].flatMap((el) =>
+          [null, '::before', '::after'].map(
+            (pseudo) => getComputedStyle(el, pseudo).backgroundImage,
+          ),
+        ),
+      );
+    expect(panelImages.some((image) => image.includes('cobweb-corner.webp'))).toBe(true);
+    expect(panelImages.some((image) => image.includes('hero-'))).toBe(false);
   });
 
   test('the cobweb is hidden below 480 px', async ({ page }) => {
