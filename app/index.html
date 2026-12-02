@@ -6,6 +6,15 @@
     <meta name="color-scheme" content="dark" />
     <title>A11y Ghost Hunt: find the accessibility problems in a page</title>
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <!-- The hero backdrop is a CSS background and the first screen's LCP element; the preload
+         scanner cannot see CSS, so it is announced here (measured in docs/SPEC_CHANGES.md). -->
+    <link
+      rel="preload"
+      as="image"
+      type="image/webp"
+      href="%BASE_URL%art/hero-night.webp"
+      fetchpriority="high"
+    />
   </head>
   <body>
     <div id="root"></div>
