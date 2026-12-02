@@ -27,14 +27,19 @@ export function AuditFrame(props: AuditFrameProps) {
         {props.errorMessage}
       </p>
       {props.srcDoc !== null && (
-        <iframe
-          key={props.runId}
-          ref={props.frameRef}
-          title="Audited page"
-          sandbox={SANDBOX_ATTRIBUTE}
-          srcDoc={props.srcDoc}
-          style={{ width: props.width, height: props.height, border: 0, background: 'white' }}
-        />
+        // The frame keeps the audited width, so it scrolls inside this region instead of
+        // widening the page; the region is focusable so the keyboard can scroll it (spec 04 R1.4).
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll region must be focusable
+        <div className="stage" role="region" tabIndex={0} aria-label="Haunted Page, scrollable">
+          <iframe
+            key={props.runId}
+            ref={props.frameRef}
+            title="Audited page"
+            sandbox={SANDBOX_ATTRIBUTE}
+            srcDoc={props.srcDoc}
+            style={{ width: props.width, height: props.height, border: 0, background: 'white' }}
+          />
+        </div>
       )}
     </div>
   );

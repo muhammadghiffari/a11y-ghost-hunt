@@ -1,8 +1,13 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { DEFAULT_WIDTH } from '../../core/constants';
+import { mapResults } from '../../core/ghosts';
 import { sanitizeHtml } from '../../core/sanitize';
 import { GlyphSprite } from '../glyphs/GlyphSprite';
 import { noticeLines } from '../state/noticeText';
+import { useAudit } from '../state/useAudit';
 import { useMotionPreference } from '../state/useMotionPreference';
+import { HauntedPage } from './HauntedPage';
+import { Ledger } from './Ledger';
 import { SeanceTable } from './SeanceTable';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
@@ -11,20 +16,34 @@ import { SkipLink } from './SkipLink';
 export function App() {
   const motion = useMotionPreference();
   const [notices, setNotices] = useState<string[] | null>(null);
+  const [width, setWidth] = useState<number>(DEFAULT_WIDTH);
+  const audit = useAudit(width);
+  const { run } = audit;
 
-  // Until the Stage exists (task 6) a Haunt runs the Sanitizer only and reports its notices.
   // Returns the refusal text when the page has no safe form to audit, else null.
-  const onHaunt = useCallback((source: string): string | null => {
-    const result = sanitizeHtml(source, new DOMParser());
-    if (!result.ok) {
-      // Notices from an earlier page must not stay next to the refusal. An empty list keeps
-      // the first-run state as it was: shown until one Haunt has really happened.
-      setNotices((previous) => (previous === null ? null : []));
-      return result.error.message;
-    }
-    setNotices(noticeLines(result.value.report));
-    return null;
-  }, []);
+  const onHaunt = useCallback(
+    (source: string): string | null => {
+      const result = sanitizeHtml(source, new DOMParser());
+      // Always start the run: a refused page ends it at once with no frame and no ghosts, so
+      // the previous page's result never stays next to the refusal (spec 01 R1.6).
+      run(source);
+      if (!result.ok) {
+        // Notices from an earlier page must not stay next to the refusal. An empty list keeps
+        // the first-run state as it was: shown until one Haunt has really happened.
+        setNotices((previous) => (previous === null ? null : []));
+        return result.error.message;
+      }
+      setNotices(noticeLines(result.value.report));
+      return null;
+    },
+    [run],
+  );
+
+  // Ghosts and Shadows only from a finished run; a running, failed or refused run shows none.
+  const found = useMemo(
+    () => (audit.status === 'done' && audit.payload !== null ? mapResults(audit.payload) : null),
+    [audit.status, audit.payload],
+  );
 
   return (
     <div className="app">
@@ -36,7 +55,9 @@ export function App() {
         onToggle={motion.toggle}
       />
       <main id="main" className="site-main" tabIndex={-1}>
-        <SeanceTable onHaunt={onHaunt} notices={notices} />
+        <SeanceTable onHaunt={onHaunt} onWidthChange={setWidth} notices={notices} />
+        <HauntedPage audit={audit} width={width} />
+        {found !== null && <Ledger ghosts={found.ghosts} shadows={found.shadows} />}
       </main>
       <SiteFooter />
     </div>
