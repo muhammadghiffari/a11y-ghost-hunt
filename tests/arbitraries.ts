@@ -1,4 +1,5 @@
 import fc from 'fast-check';
+import type { Rgb } from '../src/core/color';
 import { IMPACTS, SNIPPET_MAX, SPECIES } from '../src/core/constants';
 import { ghostId } from '../src/core/ghosts';
 import { SPECIES_BY_RULE } from '../src/core/species';
@@ -661,3 +662,65 @@ export const shadowArb: fc.Arbitrary<Shadow> = fc
   .map((rest) => ({ id: ghostId(rest.ruleId, rest.target), ...rest }));
 
 export const shadowList: fc.Arbitrary<Shadow[]> = fc.array(shadowArb, { maxLength: 20 });
+
+// ---------------------------------------------------------------------------
+// rgb and hexColor (spec 02 task 1.1)
+// ---------------------------------------------------------------------------
+
+const channelArb = fc.integer({ min: 0, max: 255 });
+
+/** Any 8-bit color, with the corners (black, white, pure primaries) weighted in. */
+export const rgb: fc.Arbitrary<Rgb> = fc.oneof(
+  { weight: 6, arbitrary: fc.record({ r: channelArb, g: channelArb, b: channelArb }) },
+  {
+    weight: 1,
+    arbitrary: fc.constantFrom<Rgb>(
+      { r: 0, g: 0, b: 0 },
+      { r: 255, g: 255, b: 255 },
+      { r: 255, g: 0, b: 0 },
+      { r: 0, g: 255, b: 0 },
+      { r: 0, g: 0, b: 255 },
+      { r: 118, g: 118, b: 118 },
+      { r: 119, g: 119, b: 119 },
+    ),
+  },
+);
+
+const hexDigit = fc.constantFrom(...'0123456789abcdefABCDEF');
+const hexDigits = (n: number): fc.Arbitrary<string> =>
+  fc.array(hexDigit, { minLength: n, maxLength: n }).map((d) => d.join(''));
+
+/**
+ * Color strings as axe and pages write them: valid `#rgb` and `#rrggbb` in any case, and on
+ * purpose also invalid ones (wrong length, non-hex digits, names, out-of-range rgb(), blanks).
+ */
+export const hexColor: fc.Arbitrary<string> = fc.oneof(
+  { weight: 3, arbitrary: hexDigits(6).map((d) => `#${d}`) },
+  { weight: 2, arbitrary: hexDigits(3).map((d) => `#${d}`) },
+  {
+    weight: 2,
+    arbitrary: fc.oneof(
+      fc.integer({ min: 0, max: 8 }).chain((n) => hexDigits(n).map((d) => `#${d}`)),
+      hexDigits(6),
+      fc.constantFrom(
+        '',
+        ' ',
+        '#',
+        '#ggg',
+        '#12345g',
+        '#1234',
+        '#12345678',
+        'red',
+        'transparent',
+        'rgb(256, 0, 0)',
+        'rgb(1, 2)',
+        'rgb(-1, 0, 0)',
+        'rgb(1.5, 2, 3)',
+        'rgba(0, 0, 0, 0.5)',
+        'hsl(0, 0%, 0%)',
+        '＃ffffff',
+      ),
+      fc.string({ maxLength: 12 }),
+    ),
+  },
+);
