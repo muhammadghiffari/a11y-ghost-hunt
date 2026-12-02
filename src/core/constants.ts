@@ -104,3 +104,7 @@ export const MAX_FRAME_HEIGHT = 20_000; // CSS px; the frame never grows past th
 // --- Exorcism (spec 03) ---
 /** HSL lightness step of the contrast fix scan: 0, 0.5, ..., 100 (R2.1). */
 export const CONTRAST_LIGHTNESS_STEP = 0.5;
+/** Longest assisted text, in characters (code points), after trimming (R3.4). */
+export const ASSISTED_TEXT_MAX = 200;
+/** A language code for `html-has-lang` (R3.4). */
+export const LANG_CODE_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
