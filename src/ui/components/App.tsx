@@ -13,9 +13,17 @@ export function App() {
   const [notices, setNotices] = useState<string[] | null>(null);
 
   // Until the Stage exists (task 6) a Haunt runs the Sanitizer only and reports its notices.
-  const onHaunt = useCallback((source: string) => {
-    const { report } = sanitizeHtml(source, new DOMParser());
-    setNotices(noticeLines(report));
+  // Returns the refusal text when the page has no safe form to audit, else null.
+  const onHaunt = useCallback((source: string): string | null => {
+    const result = sanitizeHtml(source, new DOMParser());
+    if (!result.ok) {
+      // Notices from an earlier page must not stay next to the refusal. An empty list keeps
+      // the first-run state as it was: shown until one Haunt has really happened.
+      setNotices((previous) => (previous === null ? null : []));
+      return result.error.message;
+    }
+    setNotices(noticeLines(result.value.report));
+    return null;
   }, []);
 
   return (
