@@ -81,11 +81,13 @@ export function SeanceTable(props: SeanceTableProps) {
 
   const onDemo = (id: DemoId): void => {
     const source = loadDemo(id);
+    // The demo pages are bundled; null means one could not be loaded, so say so plainly and
+    // offer a next step (spec 04 R9.3).
     if (source === null) {
       const name = DEMOS.find((demo) => demo.id === id)?.name ?? 'This';
       setErrors({
         ...NO_ERRORS,
-        demo: `The ${name} demo is not part of this build. Paste some HTML or upload a file instead.`,
+        demo: `The ${name} demo could not be loaded. Paste some HTML or upload a file instead.`,
       });
       return;
     }

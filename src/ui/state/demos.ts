@@ -4,8 +4,9 @@ export interface DemoInfo {
   id: DemoId;
   name: string;
   /**
-   * One line on what haunts the page, from spec 04 R8.1. No counts: the pages are written in
-   * task 9.1 and their ghosts are measured there (R8.4), so check this line against them then.
+   * One line on what haunts the page, from spec 04 R8.1, matching the rules each page in
+   * src/demo is written to break. No counts: the measured ranges live in
+   * tests/e2e/budgets.json (R8.4).
    */
   haunts: string;
 }
