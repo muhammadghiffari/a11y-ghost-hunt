@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { IMPACTS, SNIPPET_MAX, SPECIES } from '../src/core/constants';
+import type { Baseline } from '../cli/baseline';
 import { ghostId } from '../src/core/ghosts';
 import { SPECIES_BY_RULE } from '../src/core/species';
 import type {
@@ -661,3 +662,52 @@ export const shadowArb: fc.Arbitrary<Shadow> = fc
   .map((rest) => ({ id: ghostId(rest.ruleId, rest.target), ...rest }));
 
 export const shadowList: fc.Arbitrary<Shadow[]> = fc.array(shadowArb, { maxLength: 20 });
+
+// ---------------------------------------------------------------------------
+// Spec 05 (CI gate): baselines
+// ---------------------------------------------------------------------------
+
+/** Ghost ids as the mapper writes them, plus odd ones: unicode, pipes, `::`, empty. */
+export const baselineIdArb: fc.Arbitrary<string> = fc.oneof(
+  {
+    weight: 4,
+    arbitrary: fc.constantFrom(
+      'color-contrast::.hero > h2',
+      'image-alt::img:nth-child(2)',
+      'list::ul',
+      'label::#email',
+    ),
+  },
+  {
+    weight: 2,
+    arbitrary: fc.tuple(ruleIdArb, cssSelector).map(([rule, sel]) => ghostId(rule, [sel])),
+  },
+  { weight: 1, arbitrary: nastyText },
+);
+
+/** Target keys as the CLI writes them (relative, forward slashes), plus names that attack plain objects. */
+export const baselineTargetName: fc.Arbitrary<string> = fc.oneof(
+  {
+    weight: 4,
+    arbitrary: fc.constantFrom(
+      'src/demo/a.html',
+      'src/demo/b.html',
+      'index.htm',
+      'dir with space/é.html',
+    ),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.constantFrom('__proto__', 'constructor', 'toString', 'hasOwnProperty'),
+  },
+  { weight: 1, arbitrary: asciiText },
+);
+
+/** Valid baselines. Ids may repeat and be unsorted, as in a hand-edited file. */
+export const baselineArb: fc.Arbitrary<Baseline> = fc.record({
+  schemaVersion: fc.constant(1 as const),
+  axeVersion: fc.constantFrom('4.14.1', '4.10.0'),
+  targets: fc.dictionary(baselineTargetName, fc.array(baselineIdArb, { maxLength: 8 }), {
+    maxKeys: 5,
+  }),
+});
