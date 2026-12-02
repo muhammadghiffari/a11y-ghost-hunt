@@ -1,19 +1,19 @@
+import { GhostMark } from './GhostMark';
 import { MotionToggle, type MotionToggleProps } from './MotionToggle';
 import { PageNav } from './PageNav';
 
+/** Wordmark, in-page links, motion toggle. The nav comes first in focus order (spec 04 R1.2). */
 export function SiteHeader(props: MotionToggleProps) {
   return (
     <header className="site-header">
-      <div className="site-header__title">
-        <h1>A11y Ghost Hunt</h1>
-        <p className="site-header__tagline">
-          Haunt a web page. Every accessibility problem becomes a ghost.
-        </p>
-      </div>
+      <p className="wordmark">
+        <GhostMark />
+        <span>A11y Ghost Hunt</span>
+      </p>
+      <PageNav />
       <div className="site-header__tools">
         <MotionToggle {...props} />
       </div>
-      <PageNav />
     </header>
   );
 }

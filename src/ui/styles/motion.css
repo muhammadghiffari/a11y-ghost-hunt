@@ -1,7 +1,7 @@
 /* Motion rules. Convention for every component stylesheet:
    - transitions use only transform and opacity, with --dur-fast, --dur-base or --dur-meter and --ease-out;
-   - ambient animation (fog, bob; spec 04 task 8.1) is declared inside
-     @media (prefers-reduced-motion: no-preference) and html:not([data-motion="reduced"]).
+   - ambient animation is declared only inside @media (prefers-reduced-motion: no-preference)
+     and html:not([data-motion="reduced"]), so the default and the reduced state are static.
    Reduced motion (OS setting or the in-app toggle) sets every duration token to 0, so each
    transition ends at once and the state change still shows immediately. */
 @media (prefers-reduced-motion: reduce) {
@@ -18,4 +18,57 @@ html[data-motion='reduced'] {
   --dur-base: 0ms;
   --dur-reveal: 0ms;
   --dur-meter: 0ms;
+}
+
+/* Ambient layers (spec 04 R6.1): at most three animate at once; two exist so far, the fog
+   drift and the ghost bob (the ghost and its shadow move together as one layer). Both are
+   slow (40 s and 6 s per cycle), transform and opacity only, and carry no information. The
+   Reduce motion toggle is their pause control (R6.3). */
+@keyframes fog-drift {
+  from {
+    transform: translate3d(-3%, 1%, 0);
+  }
+
+  to {
+    transform: translate3d(3%, -2%, 0);
+  }
+}
+
+@keyframes ghost-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-4%);
+  }
+}
+
+@keyframes shadow-breathe {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scaleX(0.8);
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='reduced']) .atmosphere__fog {
+    animation: fog-drift var(--dur-fog) ease-in-out infinite alternate;
+    will-change: transform;
+  }
+
+  html:not([data-motion='reduced']) .hero-art__ghost {
+    animation: ghost-bob var(--dur-bob) ease-in-out infinite;
+  }
+
+  html:not([data-motion='reduced']) .hero-art__shadow {
+    animation: shadow-breathe var(--dur-bob) ease-in-out infinite;
+  }
 }

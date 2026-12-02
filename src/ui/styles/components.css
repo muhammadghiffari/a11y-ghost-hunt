@@ -7,29 +7,69 @@
   pointer-events: none;
 }
 
-/* Panels */
-.panel {
-  padding: var(--space-4);
-  border: 1px solid var(--border-decor);
-  border-radius: var(--radius);
-  background: var(--surface-panel);
+/* Fog: one fixed layer of gradients behind everything (Atmosphere.tsx). Peaks are 7% violet
+   and 4% green over the page color. Worst case, where both peaks overlap (computed with the
+   WCAG formula, 2026-12-02): --text-muted 5.01, --text-secondary 8.27, --border-control 3.09,
+   --impact-critical 6.09, so every pair of the design-system list still passes on the fog. */
+.atmosphere {
+  position: absolute; /* the whole page, so a full-page capture shows no seam */
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  pointer-events: none;
 }
 
-.panel > * + * {
-  margin-top: var(--space-6);
+.atmosphere__fog {
+  position: absolute;
+  inset: -4rem;
+  background:
+    radial-gradient(
+      60rem 36rem at 15% 0,
+      color-mix(in oklab, var(--highlight) 7%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      44rem 32rem at 90% 18rem,
+      color-mix(in oklab, var(--link) 4%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      70rem 30rem at 40% 100%,
+      color-mix(in oklab, var(--highlight) 5%, transparent),
+      transparent 70%
+    );
 }
 
-@media (min-width: 768px) {
-  .panel {
-    padding: var(--space-6);
+/* Header */
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-right: auto;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+@media (min-width: 1024px) {
+  .wordmark {
+    font-size: 1.5rem;
   }
 }
 
-/* Page navigation */
+.ghost-mark {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  fill: currentColor;
+  color: var(--link);
+}
+
 .page-nav__list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-1) var(--space-2);
 }
 
 .page-nav__link {
@@ -40,6 +80,179 @@
   color: var(--link);
 }
 
+/* Hero */
+.hero__title {
+  font-size: clamp(2.5rem, 1.5rem + 4vw, 4.5rem);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.hero__promise {
+  max-width: 40ch;
+  color: var(--text-secondary);
+  font-size: 1.125rem;
+  text-wrap: pretty;
+}
+
+.first-run {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 60ch;
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--highlight);
+}
+
+.first-run__why {
+  text-wrap: pretty;
+}
+
+.first-run__privacy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.first-run__privacy svg {
+  flex: none;
+  color: var(--link);
+}
+
+/* Hero drawing: three stacked layers in one box (HeroIllustration.tsx). Below 960 px only the
+   ghost and its shadow show, so the figure stays legible at 6 to 9rem. */
+.hero-art {
+  position: relative;
+  display: grid;
+  aspect-ratio: 172 / 230;
+}
+
+.hero-art__page {
+  display: none;
+}
+
+.hero-art__ghost {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 0 14px color-mix(in oklab, var(--link) 35%, transparent));
+}
+
+.hero-art__shadow {
+  position: absolute;
+  bottom: 0;
+  left: 25%;
+  width: 50%;
+  height: 8%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--link) 30%, transparent),
+    transparent
+  );
+}
+
+@media (min-width: 960px) {
+  .hero-art {
+    display: block;
+    width: 100%;
+    max-width: 26rem;
+    align-self: center;
+    justify-self: end;
+    aspect-ratio: 360 / 320;
+    background: radial-gradient(
+      closest-side at 72% 36%,
+      color-mix(in oklab, var(--link) 7%, transparent),
+      transparent
+    );
+  }
+
+  .hero-art__page {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Same box as the ghost's viewBox (150 36 172 210) inside the page's (0 0 360 320). */
+  .hero-art__ghost {
+    position: absolute;
+    top: 11.25%;
+    left: 41.667%;
+    width: 47.778%;
+  }
+
+  .hero-art__shadow {
+    top: 86%;
+    bottom: auto;
+    left: 59%;
+    width: 24%;
+    height: 6%;
+  }
+}
+
+.hero-art__frame {
+  fill: var(--surface-panel);
+  stroke: var(--border-control);
+  stroke-width: 2;
+}
+
+.hero-art__rule {
+  stroke: var(--border-decor);
+  stroke-width: 2;
+}
+
+.hero-art__dot {
+  fill: var(--border-control);
+}
+
+.hero-art__code {
+  fill: color-mix(in oklab, var(--text-muted) 40%, var(--surface-panel));
+}
+
+.hero-art__tag {
+  fill: color-mix(in oklab, var(--highlight) 65%, var(--surface-panel));
+}
+
+.hero-art__code--moderate {
+  fill: color-mix(in oklab, var(--impact-moderate) 70%, var(--surface-panel));
+}
+
+.hero-art__code--critical {
+  fill: color-mix(in oklab, var(--impact-critical) 75%, var(--surface-panel));
+}
+
+.hero-art__marker {
+  fill: none;
+  stroke-width: 2;
+}
+
+.hero-art__marker--moderate {
+  stroke: var(--impact-moderate);
+  stroke-dasharray: 5 4;
+}
+
+.hero-art__marker--critical {
+  stroke: var(--impact-critical);
+  stroke-width: 3;
+}
+
+.hero-art__spark {
+  fill: var(--highlight);
+}
+
+.hero-art__body {
+  fill: color-mix(in oklab, var(--text-primary) 94%, var(--link));
+  stroke: var(--link);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.hero-art__face {
+  fill: var(--surface-page);
+}
+
 /* Buttons */
 .button {
   display: inline-flex;
@@ -48,13 +261,14 @@
   gap: var(--space-2);
   min-width: 44px;
   min-height: 44px;
-  padding: 0 var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
   background: var(--surface-raised);
   color: var(--text-primary);
   font-weight: 600;
   line-height: 1.2;
+  text-align: center;
   cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-out);
 }
@@ -88,12 +302,6 @@
   transform: none;
 }
 
-.button-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
 /* Motion toggle: an empty box, or a box with a check, so the state is never color alone. */
 .motion-toggle__box {
   display: inline-flex;
@@ -109,10 +317,124 @@
   border-color: var(--highlight);
 }
 
+/* Séance Table */
+.seance__lead {
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+}
+
+.demos > ul {
+  margin-top: var(--space-3);
+}
+
+.demos > .field-message {
+  margin-top: var(--space-3);
+}
+
+.demos__legend {
+  padding: 0;
+}
+
+/* Demo cards (one button each). Each list item is a size container, so a card lays out by its
+   own width: stacked when narrow, icon | text | button in one row when wide. */
+.demo-cards__item {
+  display: grid;
+  container-type: inline-size;
+}
+
+.demo-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    'icon name'
+    'haunts haunts'
+    'footer footer';
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+}
+
+.demo-card--featured {
+  border-color: var(--link);
+  background: color-mix(in oklab, var(--link) 6%, var(--surface-panel));
+}
+
+.demo-card__icon {
+  grid-area: icon;
+  color: var(--highlight);
+}
+
+.demo-card__name {
+  grid-area: name;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.demo-card__haunts {
+  grid-area: haunts;
+  align-self: start;
+  color: var(--text-secondary);
+}
+
+.demo-card__footer {
+  grid-area: footer;
+}
+
+.demo-card__footer .button {
+  width: 100%;
+}
+
+@container (min-width: 34rem) {
+  .demo-card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      'icon name footer'
+      '. haunts footer';
+    column-gap: var(--space-4);
+    row-gap: var(--space-1);
+  }
+
+  .demo-card__footer .button {
+    width: auto;
+  }
+}
+
+.seance__own-link a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.own-html {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+}
+
+@media (min-width: 768px) {
+  .own-html {
+    padding: var(--space-6);
+  }
+}
+
 /* Fields */
 .field {
   display: grid;
   gap: var(--space-2);
+}
+
+.field--grow {
+  grid-template-rows: auto auto 1fr;
 }
 
 .field__label {
@@ -148,25 +470,6 @@
   color: var(--text-muted);
 }
 
-.control--file {
-  padding: var(--space-2);
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-}
-
-.control--file::file-selector-button {
-  min-height: 36px;
-  margin-right: var(--space-3);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-sm);
-  background: var(--surface-page);
-  color: var(--text-primary);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .control[aria-invalid='true'] {
   border-width: 3px;
   border-style: solid;
@@ -178,6 +481,7 @@
   align-items: flex-start;
   gap: var(--space-2);
   color: var(--text-primary);
+  text-align: start;
 }
 
 .field-message svg {
@@ -186,57 +490,146 @@
   color: var(--impact-critical);
 }
 
-/* Radios: a ring when off, a ring with a filled center and a thicker border when on. */
-.radio {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 44px;
-  padding: 0 var(--space-4) 0 var(--space-3);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  cursor: pointer;
-}
-
-.radio:has(.radio__input:checked) {
-  border-width: 2px;
-  border-color: var(--highlight);
-}
-
-.radio__input {
-  appearance: none;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border: 2px solid var(--border-control);
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
-}
-
-.radio__input:checked {
-  border-color: var(--highlight);
-  background: radial-gradient(circle, var(--highlight) 0 45%, transparent 50%);
-}
-
-/* First run and notices */
-.first-run {
+/* Drop zone around a visually hidden file input (FileInput.tsx). The dashed edge uses
+   --border-control (3.11:1 on --surface-raised, the lowest of the three surfaces). */
+.dropzone {
+  position: relative;
   display: grid;
-  gap: var(--space-4);
-  justify-items: start;
-  max-width: 60ch;
-  padding: var(--space-4);
-  border: 1px solid var(--border-decor);
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  min-height: 12rem;
+  padding: var(--space-6) var(--space-4);
+  border: 2px dashed var(--border-control);
   border-radius: var(--radius);
   background: var(--surface-raised);
+  text-align: center;
 }
 
+.dropzone--over {
+  border-style: solid;
+  border-color: var(--highlight);
+}
+
+.dropzone--invalid {
+  border-style: solid;
+  border-color: var(--impact-critical);
+}
+
+.dropzone__icon {
+  color: var(--highlight);
+}
+
+.dropzone__title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.dropzone__help {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.dropzone__choose {
+  margin-top: var(--space-2);
+}
+
+/* The input is hidden, so its label shows the same ring the input would. */
+.dropzone__input:focus-visible + .dropzone__choose {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.dropzone__status {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* Viewport width: one segmented control, three equal columns on one row from 320 px. Each
+   radio covers its segment, so the ring and the target are the input's own. Checked: a
+   --highlight ring, the raised surface and a bar under the label (never color alone). */
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-page);
+}
+
+.segmented__option {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 52px;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  border-radius: var(--radius-sm);
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+}
+
+.segmented__input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  border: 2px solid transparent;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.segmented__option:hover .segmented__input:not(:checked) {
+  border-color: var(--border-control);
+}
+
+.segmented__option:has(.segmented__input:checked) {
+  background: var(--surface-raised);
+}
+
+.segmented__input:checked {
+  border-color: var(--highlight);
+}
+
+.segmented__option::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  width: 24px;
+  height: 3px;
+  margin-left: -12px;
+  border-radius: 2px;
+  background: var(--highlight);
+  opacity: 0;
+}
+
+.segmented__option:has(.segmented__input:checked)::after {
+  opacity: 1;
+}
+
+.segmented__name {
+  font-weight: 600;
+}
+
+.segmented__px {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+}
+
+/* Notices */
 .notices {
   padding: var(--space-4);
   border: 1px solid var(--border-decor);
   border-radius: var(--radius);
-  background: var(--surface-raised);
+  background: var(--surface-panel);
 }
 
 .notices__list {

@@ -1,29 +1,34 @@
-/* Shell layout. Media queries use literal widths: 480, 768, 1024, 1280 (design-system.md). */
+/* Shell layout. Media queries use literal widths (custom properties do not work in them):
+   480, 768, 1024, 1280 from design-system.md, plus 960 for the first screen's two columns
+   (design brief of 2026-12-02; proposed for design-system.md in docs/SPEC_CHANGES.md). The
+   three regions (Séance Table, Haunted Page, Ledger) still go side by side at 1024 (R1.3). */
 .app {
+  position: relative;
+  isolation: isolate; /* the fog (z-index -1) paints above the page color and below content */
   display: flex;
   flex-direction: column;
   min-height: 100vh;
 }
 
+/* Header: wordmark, in-page links, motion toggle. Rows wrap in DOM order on narrow screens. */
 .site-header {
-  display: grid;
-  gap: var(--space-3) var(--space-6);
-  padding: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border-decor);
-  background: var(--surface-panel);
-}
-
-.site-header__tagline {
-  margin-top: var(--space-1);
-  color: var(--text-secondary);
 }
 
 .site-main {
   flex: 1;
+  display: grid;
+  align-content: start;
+  gap: var(--space-8);
   width: 100%;
   max-width: 1600px;
   margin-inline: auto;
-  padding: var(--space-6) var(--space-4) var(--space-12);
+  padding: var(--space-6) var(--space-4) var(--space-16);
 }
 
 .site-footer {
@@ -41,44 +46,133 @@
   gap: var(--space-2) var(--space-6);
 }
 
-@media (min-width: 768px) {
-  .site-header {
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    padding: var(--space-6) var(--space-8);
-  }
-
-  .site-header .page-nav {
-    grid-column: 1 / -1;
-  }
-
-  .site-main {
-    padding: var(--space-8) var(--space-8) var(--space-16);
-  }
-
-  .site-footer {
-    padding-inline: var(--space-8);
-  }
+/* Hero: below 960 px the small ghost sits beside the headline; from 960 px the full drawing
+   takes the right column and the copy the left, so neither column leaves a gap. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6rem;
+  grid-template-areas:
+    'title art'
+    'promise promise'
+    'why why';
+  align-items: center;
+  gap: var(--space-4);
 }
 
-/* Séance Table: one column below 1024 px, paste box beside the other controls from 1024 px. */
+.hero__title {
+  grid-area: title;
+}
+
+.hero__promise {
+  grid-area: promise;
+}
+
+.hero .first-run {
+  grid-area: why;
+}
+
+.hero .hero-art {
+  grid-area: art;
+}
+
+/* Séance Table */
+.seance,
 .seance__form {
   display: grid;
   gap: var(--space-6);
 }
 
-@media (min-width: 1024px) {
-  .seance__form {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+.seance__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-8);
+}
+
+.seance__head > .field {
+  flex: 0 1 24rem;
+}
+
+.demo-cards {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.own-html__grid {
+  display: grid;
+  gap: var(--space-6);
+}
+
+@media (min-width: 768px) {
+  .site-header {
+    padding: var(--space-4) var(--space-8);
+  }
+
+  .site-main {
+    gap: var(--space-12);
+    padding: var(--space-12) var(--space-8) var(--space-16);
+  }
+
+  .site-footer {
+    padding-inline: var(--space-8);
+  }
+
+  .site-header {
+    column-gap: var(--space-4);
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1fr) 9rem;
+    grid-template-areas:
+      'title art'
+      'promise art'
+      'why why';
+  }
+
+  .hero__title {
+    align-self: end;
+  }
+
+  .hero__promise {
+    align-self: start;
+  }
+}
+
+@media (min-width: 960px) {
+  .hero {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      'title art'
+      'promise art'
+      'why art';
     align-items: start;
+    gap: var(--space-6) var(--space-12);
   }
 
-  .seance__form > :nth-child(2) {
-    grid-column: 1;
-    grid-row: 1 / span 4;
+  /* After the first Haunt the explanation is gone: two rows, a smaller drawing, and the copy
+     centered against it, so the left column has no hole. */
+  .hero:not(:has(.first-run)) {
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      'title art'
+      'promise art';
   }
 
-  .seance__form > :not(:nth-child(2)) {
-    grid-column: 2;
+  .hero:not(:has(.first-run)) .hero-art {
+    max-width: 20rem;
+  }
+
+  .demo-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .own-html__grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .own-html__actions {
+    grid-column: 1 / -1;
   }
 }

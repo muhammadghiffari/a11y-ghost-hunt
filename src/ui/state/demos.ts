@@ -3,12 +3,30 @@ export type DemoId = 'cursed-bakery' | 'haunted-hotel' | 'seance-blog';
 export interface DemoInfo {
   id: DemoId;
   name: string;
+  /**
+   * One line on what haunts the page, from spec 04 R8.1. No counts: the pages are written in
+   * task 9.1 and their ghosts are measured there (R8.4), so check this line against them then.
+   */
+  haunts: string;
 }
 
 export const DEMOS: readonly DemoInfo[] = [
-  { id: 'cursed-bakery', name: 'Cursed Bakery' },
-  { id: 'haunted-hotel', name: 'Haunted Hotel' },
-  { id: 'seance-blog', name: 'Séance Blog' },
+  {
+    id: 'cursed-bakery',
+    name: 'Cursed Bakery',
+    haunts:
+      'A small shop site with faint text, images without alt text and links lost in a paragraph.',
+  },
+  {
+    id: 'haunted-hotel',
+    name: 'Haunted Hotel',
+    haunts: 'A booking form with unlabelled fields, nameless buttons and a tab order that jumps.',
+  },
+  {
+    id: 'seance-blog',
+    name: 'Séance Blog',
+    haunts: 'An article with no language, no title, a skipped heading and zoom switched off.',
+  },
 ];
 
 // The demo pages are written in spec 04 task 9.1. Until then this map is empty and

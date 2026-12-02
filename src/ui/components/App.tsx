@@ -3,6 +3,8 @@ import { sanitizeHtml } from '../../core/sanitize';
 import { GlyphSprite } from '../glyphs/GlyphSprite';
 import { noticeLines } from '../state/noticeText';
 import { useMotionPreference } from '../state/useMotionPreference';
+import { Atmosphere } from './Atmosphere';
+import { Hero } from './Hero';
 import { SeanceTable } from './SeanceTable';
 import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
@@ -30,12 +32,14 @@ export function App() {
     <div className="app">
       <SkipLink />
       <GlyphSprite />
+      <Atmosphere />
       <SiteHeader
         reduced={motion.reduced}
         lockedBySystem={motion.lockedBySystem}
         onToggle={motion.toggle}
       />
       <main id="main" className="site-main" tabIndex={-1}>
+        <Hero firstRun={notices === null} />
         <SeanceTable onHaunt={onHaunt} notices={notices} />
       </main>
       <SiteFooter />

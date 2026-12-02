@@ -73,11 +73,23 @@ async function chooseFile(input: HTMLInputElement, file: File): Promise<void> {
   });
 }
 
+function demoButton(name: string): HTMLButtonElement {
+  const button = [...container.querySelectorAll<HTMLButtonElement>('#demos button')].find(
+    (b) => b.textContent === `Haunt the ${name}`,
+  );
+  if (button === undefined) throw new Error(`no demo button for ${name}`);
+  return button;
+}
+
 describe('Séance Table: structure (R1.5)', () => {
   it('has three demo buttons, a labelled paste box, a labelled .html/.htm file input, width radios and Haunt', () => {
     render();
     const demos = [...container.querySelectorAll('fieldset button')].map((b) => b.textContent);
-    expect(demos).toEqual(['Cursed Bakery', 'Haunted Hotel', 'Séance Blog']);
+    expect(demos).toEqual([
+      'Haunt the Cursed Bakery',
+      'Haunt the Haunted Hotel',
+      'Haunt the Séance Blog',
+    ]);
     expect(container.querySelector('label[for="paste-input"]')?.textContent).toBe(
       'Paste your HTML',
     );
@@ -91,9 +103,12 @@ describe('Séance Table: structure (R1.5)', () => {
 
   it('shows the first-run state with one primary demo button until a Haunt happened (R9.1)', () => {
     render();
-    expect(container.querySelector('.first-run')?.textContent).toContain('Haunt the Cursed Bakery');
+    const primary = [...container.querySelectorAll('#demos .button--primary')];
+    expect(primary.map((b) => b.textContent)).toEqual(['Haunt the Cursed Bakery']);
     render({ notices: ['Nothing was removed and no external resources were found.'] });
-    expect(container.querySelector('.first-run')).toBeNull();
+    expect(container.querySelectorAll('#demos .button--primary')).toHaveLength(0);
+    // Still one button per demo: the first-run action is the Cursed Bakery card's own button.
+    expect(container.querySelectorAll('#demos button')).toHaveLength(3);
   });
 });
 
@@ -192,11 +207,8 @@ describe('Séance Table: demos', () => {
     act(() => {
       container.querySelector<HTMLInputElement>('input[value="375"]')?.click();
     });
-    const button = [...container.querySelectorAll('button')].find(
-      (b) => b.textContent === 'Cursed Bakery',
-    );
     act(() => {
-      button?.click();
+      demoButton('Cursed Bakery').click();
     });
     expect(loadDemo).toHaveBeenCalledWith('cursed-bakery');
     expect(onHaunt).toHaveBeenCalledExactlyOnceWith('<h1>bakery</h1>', 375);
@@ -204,22 +216,19 @@ describe('Séance Table: demos', () => {
 
   it('the first-run button audits the Cursed Bakery', () => {
     const { onHaunt } = render({ loadDemo: () => '<h1>bakery</h1>' });
-    const start = [...container.querySelectorAll('.first-run button')][0];
+    const start = container.querySelector<HTMLButtonElement>('#demos .button--primary');
     act(() => {
-      (start as HTMLButtonElement).click();
+      start?.click();
     });
     expect(onHaunt).toHaveBeenCalledExactlyOnceWith('<h1>bakery</h1>', 1280);
   });
 
   it('a demo missing from the build is reported beside the demo buttons', () => {
     const { onHaunt } = render({ loadDemo: () => null });
-    const button = [...container.querySelectorAll('button')].find(
-      (b) => b.textContent === 'Haunted Hotel',
-    );
     act(() => {
-      button?.click();
+      demoButton('Haunted Hotel').click();
     });
-    const group = container.querySelector('fieldset');
+    const group = container.querySelector('fieldset#demos');
     expect(group?.getAttribute('aria-describedby')).toBe('demo-error');
     expect(byId('demo-error').textContent).toContain('Haunted Hotel');
     expect(byId('demo-error').textContent).toContain('Paste some HTML');
