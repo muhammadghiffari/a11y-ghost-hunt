@@ -11,16 +11,22 @@ async function open(page: Page, width: number, height = 900): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** Every console error and warning, and every uncaught page error, from now on. */
-function captureConsole(page: Page): string[] {
-  const messages: string[] = [];
+/**
+ * Every console error and warning, and every uncaught page error, from now on. Messages from
+ * the audited page (the sandboxed `about:srcdoc` frame) are kept apart: that page is the
+ * user's document, not the app, and its CSP blocks every network request on purpose.
+ */
+function captureConsole(page: Page): { app: string[]; auditedPage: string[] } {
+  const app: string[] = [];
+  const auditedPage: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error' || message.type() === 'warning') {
-      messages.push(`${message.type()}: ${message.text()}`);
+      const fromAuditedPage = message.location().url === 'about:srcdoc';
+      (fromAuditedPage ? auditedPage : app).push(`${message.type()}: ${message.text()}`);
     }
   });
-  page.on('pageerror', (error) => messages.push(`pageerror: ${error.message}`));
-  return messages;
+  page.on('pageerror', (error) => app.push(`pageerror: ${error.message}`));
+  return { app, auditedPage };
 }
 
 /** Drags a file over the drop zone and drops it, as a pointer user would. */
@@ -143,8 +149,18 @@ test.describe('console', () => {
       await dropFile(page, 'page.html', '<h1>Hi</h1><img src="https://a.test/x.png">', 'text/html');
       await page.getByRole('button', { name: 'Haunt', exact: true }).click();
       await expect(page.getByRole('complementary', { name: 'Notices' })).toBeVisible();
+      // A Haunt now audits the page in the sandbox; wait until its ghosts are listed.
+      await expect(page.locator('#audit-status')).toContainText('Audit finished');
+      await expect(page.getByRole('list', { name: 'Ghosts' })).toBeVisible();
     }
-    console.log(`console errors and warnings: ${String(messages.length)}`);
-    expect(messages).toEqual([]);
+    console.log(`console errors and warnings: ${String(messages.app.length)}`);
+    expect(messages.app).toEqual([]);
+    // The only messages from the audited page: its CSP blocking the external image, once per run.
+    expect(messages.auditedPage).toHaveLength(3);
+    for (const message of messages.auditedPage) {
+      expect(message).toMatch(
+        /^error: Loading the image 'https:\/\/a\.test\/x\.png' violates the following Content Security Policy directive: "img-src data:"/,
+      );
+    }
   });
 });

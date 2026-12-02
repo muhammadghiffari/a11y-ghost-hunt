@@ -32,7 +32,9 @@ async function axeViolations(page: Page): Promise<string[]> {
           };
         }
       ).axe.run;
-      return run(document, { runOnly: { type: 'tag', values: tags } });
+      // The audited frame holds the user's page, not the app, so its content is left out
+      // (spec 04 R7.1); the frame element itself is still checked.
+      return run(document, { runOnly: { type: 'tag', values: tags }, iframes: false });
     },
     [...AXE_TAGS],
   );
@@ -59,6 +61,12 @@ for (const width of WIDTHS) {
         .fill('<p onclick="x()">hi</p><img src="https://a.test/x.png">');
       await page.getByRole('button', { name: 'Haunt', exact: true }).click();
       await expect(page.getByRole('complementary', { name: 'Notices' })).toBeVisible();
+      // A Haunt now audits the page: scan once the Haunted Page and the Ledger list ghosts.
+      await expect(page.locator('#audit-status')).toContainText('Audit finished');
+      await expect(
+        page.getByRole('list', { name: 'Ghosts' }).getByRole('listitem'),
+      ).not.toHaveCount(0);
+      await expect(page.locator('iframe[title="Audited page"]')).toBeVisible();
       expect(await axeViolations(page)).toEqual([]);
     });
 
