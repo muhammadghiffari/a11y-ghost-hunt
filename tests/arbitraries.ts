@@ -1,7 +1,9 @@
 import fc from 'fast-check';
 import { IMPACTS, SNIPPET_MAX, SPECIES } from '../src/core/constants';
 import type { Baseline } from '../cli/baseline';
+import type { TargetResult } from '../cli/gate';
 import { ghostId } from '../src/core/ghosts';
+import { buildReport } from '../src/core/report';
 import { SPECIES_BY_RULE } from '../src/core/species';
 import type {
   ContrastData,
@@ -711,3 +713,24 @@ export const baselineArb: fc.Arbitrary<Baseline> = fc.record({
     maxKeys: 5,
   }),
 });
+
+// ---------------------------------------------------------------------------
+// Spec 05 (CI gate): audit results
+// ---------------------------------------------------------------------------
+
+/** A target as the CLI names it: relative, forward slashes. */
+const targetPath = fc.oneof(
+  {
+    weight: 4,
+    arbitrary: fc.constantFrom('src/demo/a.html', 'src/demo/b.html', 'index.htm', 'pages/é ü.html'),
+  },
+  { weight: 1, arbitrary: asciiText.map((name) => `${name}.html`) },
+);
+
+/** One audited target: the Report of up to 25 ghosts (a mix of impacts) under a path name. */
+export const targetResult: fc.Arbitrary<TargetResult> = fc
+  .record({ name: targetPath, ghosts: fc.array(ghostArb, { maxLength: 25 }) })
+  .map(({ name, ghosts }) => ({
+    name,
+    report: buildReport({ name, width: 1280, axeVersion: '4.14.1', ghosts, shadows: [] }),
+  }));
