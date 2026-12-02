@@ -1,5 +1,6 @@
-import type { RefObject } from 'react';
+import type { ReactNode, Ref, RefObject } from 'react';
 import { SANDBOX_ATTRIBUTE } from '../../core/constants';
+import { Stage } from './Stage';
 
 export interface AuditFrameProps {
   srcDoc: string | null;
@@ -16,6 +17,11 @@ export interface AuditFrameProps {
    * announces the same text through its one StatusRegion instead (spec 04 task 5.3).
    */
   live?: boolean | undefined;
+  /** The Stage canvas height; defaults to the frame height. The app keeps it >= STAGE_MIN_SIZE. */
+  stageHeight?: number | undefined;
+  stageRef?: Ref<HTMLDivElement> | undefined;
+  /** Layers drawn above the frame inside the Stage, such as the ghost markers. */
+  children?: ReactNode;
 }
 
 /**
@@ -25,7 +31,7 @@ export interface AuditFrameProps {
 export function AuditFrame(props: AuditFrameProps) {
   const live = props.live ?? true;
   return (
-    <div>
+    <div className="audit-frame">
       {live ? (
         <p role="status" aria-live="polite" id="audit-status">
           {props.statusMessage}
@@ -37,10 +43,11 @@ export function AuditFrame(props: AuditFrameProps) {
         {props.errorMessage}
       </p>
       {props.srcDoc !== null && (
-        // The frame keeps the audited width, so it scrolls inside this region instead of
-        // widening the page; the region is focusable so the keyboard can scroll it (spec 04 R1.4).
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll region must be focusable
-        <div className="stage" role="region" tabIndex={0} aria-label="Haunted Page, scrollable">
+        <Stage
+          width={props.width}
+          height={props.stageHeight ?? props.height}
+          stageRef={props.stageRef}
+        >
           <iframe
             key={props.runId}
             ref={props.frameRef}
@@ -49,7 +56,8 @@ export function AuditFrame(props: AuditFrameProps) {
             srcDoc={props.srcDoc}
             style={{ width: props.width, height: props.height, border: 0, background: 'white' }}
           />
-        </div>
+          {props.children}
+        </Stage>
       )}
     </div>
   );

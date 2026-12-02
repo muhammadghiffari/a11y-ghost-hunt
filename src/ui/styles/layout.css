@@ -198,12 +198,34 @@
     grid-column: 1 / -1;
   }
 
+  /* The Haunted Page stays in view while the Ledger and Exorcism scroll beside it; the Stage
+     scrolls inside it (stage.css). No ancestor of it sets overflow, so nothing breaks the
+     sticky position or clips a focus ring. */
   .site-main > .haunted-page {
     grid-column: 1;
+    position: sticky;
+    top: var(--space-4);
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - var(--space-8));
+    max-height: calc(100dvh - var(--space-8));
+  }
+
+  /* Before there is any result (first run, a refused page), it takes the whole row. */
+  .site-main:not(:has(> .results-column)) > .haunted-page {
+    grid-column: 1 / -1;
   }
 
   .site-main > .results-column {
     grid-column: 2;
+  }
+}
+
+/* Below 1024 px nothing sticks; the panel is still the box its corner art is placed in. */
+@media (max-width: 1023px) {
+  .site-main > .haunted-page {
+    position: relative;
   }
 }
 

@@ -120,3 +120,7 @@ export const MARKER_GOLDEN_ANGLE = 2.399963;
 export const MARKER_SPIRAL_STEPS = 500;
 /** The marker layer is never smaller than this many CSS px on either side (spec 04 design). */
 export const STAGE_MIN_SIZE = 200;
+/** A marker label opens below its marker when the marker's top is closer than this to the Stage top. */
+export const MARKER_LABEL_ROOM = 64;
+/** Half the widest marker label (16rem in stage.css) plus 8 px; nearer a side, it aligns to that side. */
+export const MARKER_LABEL_HALF_WIDTH = 136;

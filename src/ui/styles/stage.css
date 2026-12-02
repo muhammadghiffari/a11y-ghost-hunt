@@ -1,0 +1,240 @@
+/* Haunted Page: the Stage, the marker layer and the ghost markers (spec 04 task 6), and the art
+   the two result panels share. Semantic tokens and --impact-* only; no raw hex, no !important.
+   Placement (sticky from 1024 px) lives with the other regions in layout.css. */
+
+/* --- Art, decorative only (docs/ART_ASSETS.md) ---
+   The cobweb and the candle are drawn on pure black, so mix-blend-mode: screen drops the black
+   and keeps the light threads and flame. CSS backgrounds, so they are never in the
+   accessibility tree; Vite rewrites the public paths with the configured base. */
+.haunted-page,
+.ledger {
+  isolation: isolate; /* the blend and the z-index -1 art stay inside the panel */
+}
+
+@media (min-width: 480px) {
+  .haunted-page::before,
+  .ledger::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    width: 120px;
+    height: 120px;
+    border-top-left-radius: var(--radius);
+    background: url('/art/cobweb-corner.webp') top left / 120px 120px no-repeat;
+    mix-blend-mode: screen;
+    opacity: 0.3;
+    pointer-events: none;
+  }
+}
+
+/* An empty state: a small, still candle beside the sentence. */
+.empty-state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.empty-state::before {
+  content: '';
+  flex: none;
+  width: 64px;
+  height: 104px;
+  /* The candle sits near the middle of a 2752 by 1536 frame; this window shows just the candle. */
+  background: url('/art/candle.webp') -90px -18px / 264px auto no-repeat;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+/* --- Haunted Page content --- */
+
+/* The status and alert lines take no room until they have text. They stay rendered (an alert
+   region must exist before its text arrives). */
+.audit-frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.audit-frame > p:not(:empty) {
+  margin-bottom: var(--space-3);
+}
+
+.marker-notice {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-control);
+  border-left-width: 4px;
+  border-left-color: var(--highlight);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+/* The Stage scrolls both ways inside its panel. Below 1024 px it stops at 75% of the viewport
+   height, so the Ledger is one scroll away; from 1024 px the sticky panel sets its height. */
+.haunted-page .stage {
+  max-height: 75vh;
+  max-height: 75dvh;
+  margin-top: 0;
+  background: var(--surface-page);
+  scrollbar-color: var(--border-control) var(--surface-page);
+}
+
+.stage__canvas {
+  position: relative;
+  margin-inline: auto; /* a 375 px page sits in the middle of a wider Stage */
+}
+
+.stage__canvas > iframe {
+  display: block;
+}
+
+/* The marker layer covers the canvas and lets the pointer through, except on the markers. */
+.ghost-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* --- Ghost markers (design-system.md, "Impact encoding on ghost markers") ---
+   Size, border width and border style come from MARKER_STYLE in src/ui/state/markers.ts:
+   critical 40 px 3 px solid, serious 36 px 2 px solid, moderate 32 px 2 px dashed, minor 28 px
+   1 px dotted. The dark fill and a dark outer ring keep the colored edge visible on any page. */
+.ghost-marker {
+  position: absolute;
+  translate: -50% -50%;
+  pointer-events: auto;
+}
+
+.ghost-marker--critical {
+  width: 40px;
+  height: 40px;
+}
+
+.ghost-marker--serious {
+  width: 36px;
+  height: 36px;
+}
+
+.ghost-marker--moderate {
+  width: 32px;
+  height: 32px;
+}
+
+.ghost-marker--minor {
+  width: 28px;
+  height: 28px;
+}
+
+.ghost-marker:hover,
+.ghost-marker--selected {
+  z-index: 1; /* its label sits above the markers around it */
+}
+
+.ghost-marker__button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0; /* base.css gives buttons 44 px; a marker keeps its impact size (>= 28 px) */
+  padding: 0;
+  border-radius: 50%;
+  background: var(--surface-page);
+  color: var(--text-primary);
+  box-shadow: 0 0 0 2px var(--surface-page);
+  cursor: pointer;
+  transition: scale var(--dur-fast) var(--ease-out);
+}
+
+.ghost-marker--critical .ghost-marker__button {
+  border: 3px solid var(--impact-critical);
+}
+
+.ghost-marker--serious .ghost-marker__button {
+  border: 2px solid var(--impact-serious);
+}
+
+.ghost-marker--moderate .ghost-marker__button {
+  border: 2px dashed var(--impact-moderate);
+}
+
+.ghost-marker--minor .ghost-marker__button {
+  border: 1px dotted var(--impact-minor);
+}
+
+.ghost-marker__button .glyph {
+  width: 62%;
+  height: 62%;
+}
+
+.ghost-marker:hover .ghost-marker__button {
+  scale: 1.1;
+}
+
+/* Selected: larger, a violet halo, and the label stays open (never color alone). */
+.ghost-marker--selected .ghost-marker__button {
+  scale: 1.2;
+  box-shadow:
+    0 0 0 2px var(--surface-page),
+    0 0 0 5px var(--highlight);
+}
+
+/* The label box. Its padding bridges the gap to the marker, so the pointer can move onto it. */
+.ghost-marker__tip {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  z-index: 2;
+  width: max-content;
+  max-width: 16rem;
+  padding-bottom: var(--space-2);
+  translate: -50% 0;
+}
+
+.ghost-marker__tip--below {
+  top: 100%;
+  bottom: auto;
+  padding-top: var(--space-2);
+  padding-bottom: 0;
+}
+
+.ghost-marker__tip--start {
+  left: 0;
+  translate: 0 0;
+}
+
+.ghost-marker__tip--end {
+  right: 0;
+  left: auto;
+  translate: 0 0;
+}
+
+.ghost-marker__label {
+  display: block;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* From 1024 px the panel is sticky with a height limit (layout.css): the Stage takes the room
+   left under the heading and the status line, and scrolls inside it. */
+@media (min-width: 1024px) {
+  .haunted-page > .audit-frame {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .haunted-page .stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+}

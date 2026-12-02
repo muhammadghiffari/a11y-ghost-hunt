@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
+import axe from 'axe-core';
+import { AXE_TAGS } from '../../src/core/constants';
 import { parseReport } from '../../src/core/report';
 import type { Report } from '../../src/core/types';
 
@@ -29,6 +31,33 @@ export async function download(
     page.getByRole('button', { name: button }).click(),
   ]);
   return { name: file.suggestedFilename(), text: readFileSync(await file.path(), 'utf8') };
+}
+
+/** axe on the app with the product's own tags; the audited frame's content is left out (R7.1). */
+export async function appAxeViolations(page: Page): Promise<string[]> {
+  await page.addScriptTag({ content: axe.source });
+  return page.evaluate(
+    async (tags) => {
+      const run = (window as unknown as { axe: typeof axe }).axe.run;
+      const result = await run(document, {
+        runOnly: { type: 'tag', values: tags },
+        iframes: false,
+      });
+      return result.violations.map(
+        (v) => `${v.id} (${String(v.impact)}): ${JSON.stringify(v.nodes.map((n) => n.target))}`,
+      );
+    },
+    [...AXE_TAGS],
+  );
+}
+
+/** Opens the app at this viewport and haunts the Cursed Bakery. */
+export async function hauntBakery(page: Page, width: number, height = 900): Promise<void> {
+  await page.setViewportSize({ width, height });
+  await page.goto(APP_PATH);
+  await page.evaluate(() => document.fonts.ready);
+  await page.getByRole('button', { name: 'Haunt the Cursed Bakery', exact: true }).click();
+  await waitForLedger(page);
 }
 
 /** Downloads the JSON report and reads it back with the app's own parser. */

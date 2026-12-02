@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { DEFAULT_WIDTH } from '../../core/constants';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DEFAULT_WIDTH, STAGE_MIN_SIZE } from '../../core/constants';
 import { mapResults } from '../../core/ghosts';
 import { buildReport } from '../../core/report';
 import { sanitizeHtml } from '../../core/sanitize';
 import { GlyphSprite } from '../glyphs/GlyphSprite';
+import { layoutMarkers } from '../state/markers';
 import { noticeLines } from '../state/noticeText';
 import { useAnnouncer } from '../state/useAnnouncer';
 import { useAudit } from '../state/useAudit';
@@ -26,6 +27,8 @@ export function App() {
   const [notices, setNotices] = useState<string[] | null>(null);
   const [width, setWidth] = useState<number>(DEFAULT_WIDTH);
   const [targetName, setTargetName] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const audit = useAudit(width);
   const { run } = audit;
 
@@ -49,6 +52,26 @@ export function App() {
     return { ghosts, shadows, report };
   }, [audit.status, audit.payload, targetName, width]);
 
+  // The marker layer has the canvas size: the audited width and the frame height, never smaller
+  // than STAGE_MIN_SIZE, so the spiral always finds room (spec 04 design).
+  const stageHeight = Math.max(audit.frameHeight, STAGE_MIN_SIZE);
+  const layout = useMemo(
+    () =>
+      found === null
+        ? null
+        : layoutMarkers(found.ghosts, {
+            scale: 1,
+            stageWidth: Math.max(width, STAGE_MIN_SIZE),
+            stageHeight,
+          }),
+    [found, width, stageHeight],
+  );
+  // A selection only counts while its ghost is in the current result.
+  const selected =
+    found !== null && selectedId !== null && found.ghosts.some((g) => g.id === selectedId)
+      ? selectedId
+      : null;
+
   // Exorcism edits the Sanitized HTML and re-audits each new source through the same run
   // (spec 03 task 8.1), so its plan always belongs to the ghosts on screen.
   const exorcism = useExorcism({
@@ -64,6 +87,7 @@ export function App() {
   const onHaunt = useCallback(
     (source: string, _width: number, name: string): string | null => {
       setTargetName(name);
+      setSelectedId(null);
       const result = sanitizeHtml(source, new DOMParser());
       // Always start the run: a refused page ends it at once with no frame and no ghosts, so
       // the previous page's result never stays next to the refusal (spec 01 R1.6).
@@ -97,7 +121,16 @@ export function App() {
         <Hero firstRun={notices === null} />
         {/* DOM order is the visual order (spec 04 R1.3): Séance Table, Haunted Page, Ledger. */}
         <SeanceTable onHaunt={onHaunt} onWidthChange={setWidth} notices={notices} />
-        <HauntedPage audit={audit} width={width} />
+        <HauntedPage
+          audit={audit}
+          width={width}
+          stageHeight={stageHeight}
+          layout={layout}
+          total={found?.ghosts.length ?? 0}
+          selectedId={selected}
+          onSelectMarker={setSelectedId}
+          stageRef={stageRef}
+        />
         {(found !== null || exorcism.active) && (
           // One column beside the Haunted Page from 1024 px: the Ledger, then Exorcism (R1.3).
           <div className="results-column">

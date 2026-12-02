@@ -25,6 +25,8 @@ export function GhostRow(props: { ghost: Ghost }) {
           <code className="snippet">{ghost.html}</code>
         </dd>
       </dl>
+      {/* No rect, so no marker on the Stage; the row is the only place this ghost is (R2.7). */}
+      {ghost.rect === null && <p className="ghost-row__unplaced">No position on the page</p>}
     </li>
   );
 }
