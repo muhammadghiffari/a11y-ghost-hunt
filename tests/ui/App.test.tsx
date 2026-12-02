@@ -52,6 +52,23 @@ function haunt(): void {
   });
 }
 
+describe('App: first run (R9.1)', () => {
+  it('explains the app in two sentences beside the one h1 until the first Haunt', () => {
+    expect(container.querySelectorAll('h1')).toHaveLength(1);
+    const why = container.querySelector('.first-run__why')?.textContent ?? '';
+    expect(why.match(/[.!?](\s|$)/g)).toHaveLength(2);
+    expect(container.querySelector('.first-run')?.textContent).toContain(
+      'Nothing leaves your browser.',
+    );
+
+    typeIntoPasteBox('<p>hi</p>');
+    haunt();
+
+    expect(container.querySelector('.first-run')).toBeNull();
+    expect(container.querySelectorAll('h1')).toHaveLength(1);
+  });
+});
+
 describe('App: Haunt', () => {
   it('refuses <plaintext>hi: the message shows beside the paste box and no notices appear', () => {
     typeIntoPasteBox('<plaintext>hi');

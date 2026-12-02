@@ -48,7 +48,7 @@ for (const demo of DEMOS) {
     await page.goto(APP_PATH);
     for (const width of WIDTHS) {
       await page.locator(`input[name="viewport-width"][value="${String(width)}"]`).check();
-      await page.getByRole('button', { name: demo.label, exact: true }).click();
+      await page.getByRole('button', { name: `Haunt the ${demo.label}`, exact: true }).click();
       await waitForLedger(page);
       // R8.2: the Sanitizer removed nothing and found nothing external, in the real browser.
       await expect(page.getByRole('complementary', { name: 'Notices' })).toContainText(

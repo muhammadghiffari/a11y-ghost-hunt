@@ -6,7 +6,7 @@ import { recordRequests } from './harness-helpers';
 
 // Must match BASE in playwright.config.ts (the production base path).
 const APP = '/a11y-ghost-hunt/app/';
-const WIDTHS = [375, 1280] as const;
+const WIDTHS = [375, 768, 1280] as const;
 const SCREENSHOT_DIR = new URL('../../docs/media/', import.meta.url).pathname;
 
 async function open(page: Page, width: number, height = 900): Promise<void> {
@@ -32,7 +32,9 @@ async function axeViolations(page: Page): Promise<string[]> {
           };
         }
       ).axe.run;
-      return run(document, { runOnly: { type: 'tag', values: tags } });
+      // The audited frame holds the user's page, not the app, so its content is left out
+      // (spec 04 R7.1); the frame element itself is still checked.
+      return run(document, { runOnly: { type: 'tag', values: tags }, iframes: false });
     },
     [...AXE_TAGS],
   );
@@ -59,6 +61,12 @@ for (const width of WIDTHS) {
         .fill('<p onclick="x()">hi</p><img src="https://a.test/x.png">');
       await page.getByRole('button', { name: 'Haunt', exact: true }).click();
       await expect(page.getByRole('complementary', { name: 'Notices' })).toBeVisible();
+      // A Haunt now audits the page: scan once the Haunted Page and the Ledger list ghosts.
+      await expect(page.locator('#audit-status')).toContainText('Audit finished');
+      await expect(
+        page.getByRole('list', { name: 'Ghosts' }).getByRole('listitem'),
+      ).not.toHaveCount(0);
+      await expect(page.locator('iframe[title="Audited page"]')).toBeVisible();
       expect(await axeViolations(page)).toEqual([]);
     });
 
@@ -75,9 +83,14 @@ for (const width of WIDTHS) {
         [
           ...document.querySelectorAll<HTMLElement>('a, button, select, textarea, input, summary'),
         ].map((el) => {
-          const box = el.getBoundingClientRect();
           const isRadio = el instanceof HTMLInputElement && el.type === 'radio';
-          const target = isRadio ? (el.closest('label') ?? el) : el;
+          // A visually hidden input (the file input) is operated through its label, so the
+          // label is both its box and its target.
+          const hiddenInput =
+            el instanceof HTMLInputElement && el.classList.contains('visually-hidden');
+          const label = hiddenInput ? (el.labels?.[0] ?? null) : null;
+          const box = (label ?? el).getBoundingClientRect();
+          const target = isRadio ? (el.closest('label') ?? el) : (label ?? el);
           const t = target.getBoundingClientRect();
           return {
             name: `${el.tagName.toLowerCase()}#${el.id || el.textContent?.trim().slice(0, 20) || ''}`,
@@ -85,7 +98,7 @@ for (const width of WIDTHS) {
             h: Math.round(box.height),
             tw: Math.round(t.width),
             th: Math.round(t.height),
-            primary: el.classList.contains('button') || isRadio,
+            primary: el.classList.contains('button') || isRadio || hiddenInput,
           };
         }),
       );

@@ -97,7 +97,7 @@ test.describe('checkpoint (spec 01 task 11)', () => {
     await hauntTheBakery(page);
     const first = (await downloadReport(page)).text;
 
-    await page.getByRole('button', { name: 'Cursed Bakery', exact: true }).click();
+    await page.getByRole('button', { name: 'Haunt the Cursed Bakery', exact: true }).click();
     await waitForLedger(page);
     const second = (await downloadReport(page)).text;
 
@@ -114,7 +114,7 @@ test.describe('checkpoint (spec 01 task 11)', () => {
     await page.goto(APP_PATH);
     for (const demo of DEMOS) {
       const started = Date.now();
-      await page.getByRole('button', { name: demo.label, exact: true }).click();
+      await page.getByRole('button', { name: `Haunt the ${demo.label}`, exact: true }).click();
       await waitForLedger(page, AUDIT_TIMEOUT_MS);
       const elapsed = Date.now() - started;
       test.info().annotations.push({ type: `${demo.id} ms`, description: String(elapsed) });

@@ -1,11 +1,12 @@
+import { ArrowDown } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { DEFAULT_WIDTH } from '../../core/constants';
 import { validateInput, type InputError } from '../../core/sanitize';
+import { ICON_PROPS } from '../iconProps';
 import { DEMOS, loadDemo as defaultLoadDemo, type DemoId } from '../state/demos';
 import { inputErrorText } from '../state/inputErrorText';
 import { DemoButtons } from './DemoButtons';
 import { FileInput } from './FileInput';
-import { FirstRun } from './FirstRun';
 import { HauntButton } from './HauntButton';
 import { Notices } from './Notices';
 import { PasteBox } from './PasteBox';
@@ -36,6 +37,8 @@ interface Errors {
 }
 const NO_ERRORS: Errors = { paste: null, file: null, demo: null };
 
+export const OWN_HTML_ID = 'own-html';
+
 export function SeanceTable(props: SeanceTableProps) {
   const loadDemo = props.loadDemo ?? defaultLoadDemo;
   const [text, setText] = useState('');
@@ -44,6 +47,9 @@ export function SeanceTable(props: SeanceTableProps) {
   const [errors, setErrors] = useState<Errors>(NO_ERRORS);
   const pasteRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // First run lasts until one Haunt has happened (spec 04 R9.1); the featured demo button is
+  // the page's one primary action during it.
+  const firstRun = props.notices === null;
 
   /** Shows the error beside the control it belongs to and moves focus there. */
   const fail = (error: InputError, origin: 'paste' | 'file'): void => {
@@ -75,17 +81,20 @@ export function SeanceTable(props: SeanceTableProps) {
 
   const onDemo = (id: DemoId): void => {
     const source = loadDemo(id);
+    // The demo pages are bundled; null means one could not be loaded, so say so plainly and
+    // offer a next step (spec 04 R9.3).
     if (source === null) {
       const name = DEMOS.find((demo) => demo.id === id)?.name ?? 'This';
       setErrors({
         ...NO_ERRORS,
-        demo: `The ${name} demo is not part of this build. Paste some HTML or upload a file instead.`,
+        demo: `The ${name} demo could not be loaded. Paste some HTML or upload a file instead.`,
       });
       return;
     }
     haunt(source, undefined, `${id}.html`);
   };
 
+  /** One path for a chosen and a dropped file, so both are validated the same way. */
   const onFile = (file: File | null): void => {
     if (file === null) {
       setFileName(undefined);
@@ -116,37 +125,55 @@ export function SeanceTable(props: SeanceTableProps) {
   };
 
   return (
-    <section id="seance-table" className="panel seance" aria-labelledby="seance-heading">
-      <h2 id="seance-heading">Séance Table</h2>
-      {props.notices === null && (
-        <FirstRun
-          onStart={() => {
-            onDemo('cursed-bakery');
-          }}
-        />
-      )}
+    <section id="seance-table" className="seance" aria-labelledby="seance-heading">
       <form className="seance__form" onSubmit={onSubmit} noValidate>
-        <DemoButtons onDemo={onDemo} error={errors.demo} />
-        <PasteBox
-          value={text}
-          error={errors.paste}
-          textareaRef={pasteRef}
-          onChange={(value) => {
-            setText(value);
-            setFileName(undefined); // edited text no longer comes from the chosen file
-          }}
-        />
-        <FileInput onFile={onFile} error={errors.file} inputRef={fileRef} />
-        <WidthRadios
-          value={width}
-          onChange={(next) => {
-            setWidth(next);
-            props.onWidthChange?.(next);
-          }}
-        />
-        <div className="button-row">
-          <HauntButton />
+        <div className="seance__head">
+          <div className="seance__intro">
+            <h2 id="seance-heading">Séance Table</h2>
+            <p className="seance__lead">Pick a haunted demo page, or bring your own HTML.</p>
+          </div>
+          <WidthRadios
+            value={width}
+            onChange={(next) => {
+              setWidth(next);
+              props.onWidthChange?.(next);
+            }}
+          />
         </div>
+        <DemoButtons
+          onDemo={onDemo}
+          error={errors.demo}
+          featured={firstRun ? 'cursed-bakery' : null}
+        />
+        <p className="seance__own-link">
+          <a href={`#${OWN_HTML_ID}`}>
+            <ArrowDown {...ICON_PROPS} />
+            <span>Or paste your own HTML</span>
+          </a>
+        </p>
+        <section id={OWN_HTML_ID} className="own-html" aria-labelledby="own-html-heading">
+          <h3 id="own-html-heading">Your own HTML</h3>
+          <div className="own-html__grid">
+            <PasteBox
+              value={text}
+              error={errors.paste}
+              textareaRef={pasteRef}
+              onChange={(value) => {
+                setText(value);
+                setFileName(undefined); // edited text no longer comes from the chosen file
+              }}
+            />
+            <FileInput
+              onFile={onFile}
+              error={errors.file}
+              inputRef={fileRef}
+              loadedName={fileName}
+            />
+            <div className="own-html__actions">
+              <HauntButton />
+            </div>
+          </div>
+        </section>
       </form>
       {props.notices !== null && <Notices lines={props.notices} />}
     </section>

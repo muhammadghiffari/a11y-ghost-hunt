@@ -12,7 +12,11 @@ export function HauntedPage(props: HauntedPageProps) {
   // A page the Sanitizer refused is reported beside the paste box, so it is not repeated here.
   const errorMessage = audit.error?.code === 'NO_FIXED_POINT' ? null : audit.errorMessage;
   return (
-    <section id="haunted-page" className="panel" aria-labelledby="haunted-page-heading">
+    <section
+      id="haunted-page"
+      className="panel haunted-page"
+      aria-labelledby="haunted-page-heading"
+    >
       <h2 id="haunted-page-heading">Haunted Page</h2>
       {audit.status === 'idle' && (
         <p className="caption">Nothing haunted yet. Choose a demo or paste a page above.</p>

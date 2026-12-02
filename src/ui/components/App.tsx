@@ -7,7 +7,9 @@ import { GlyphSprite } from '../glyphs/GlyphSprite';
 import { noticeLines } from '../state/noticeText';
 import { useAudit } from '../state/useAudit';
 import { useMotionPreference } from '../state/useMotionPreference';
+import { Atmosphere } from './Atmosphere';
 import { HauntedPage } from './HauntedPage';
+import { Hero } from './Hero';
 import { Ledger } from './Ledger';
 import { SeanceTable } from './SeanceTable';
 import { SiteFooter } from './SiteFooter';
@@ -60,12 +62,15 @@ export function App() {
     <div className="app">
       <SkipLink />
       <GlyphSprite />
+      <Atmosphere />
       <SiteHeader
         reduced={motion.reduced}
         lockedBySystem={motion.lockedBySystem}
         onToggle={motion.toggle}
       />
       <main id="main" className="site-main" tabIndex={-1}>
+        <Hero firstRun={notices === null} />
+        {/* DOM order is the visual order (spec 04 R1.3): Séance Table, Haunted Page, Ledger. */}
         <SeanceTable onHaunt={onHaunt} onWidthChange={setWidth} notices={notices} />
         <HauntedPage audit={audit} width={width} />
         {found !== null && (

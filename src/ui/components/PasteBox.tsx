@@ -15,7 +15,7 @@ export const PASTE_ERROR_ID = 'paste-error';
 export function PasteBox(props: PasteBoxProps) {
   const invalid = props.error !== null;
   return (
-    <div className="field">
+    <div className="field field--grow">
       <label className="field__label" htmlFor={PASTE_ID}>
         Paste your HTML
       </label>
