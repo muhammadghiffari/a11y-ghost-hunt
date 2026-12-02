@@ -12,8 +12,11 @@ import { PasteBox } from './PasteBox';
 import { WidthRadios } from './WidthRadios';
 
 export interface SeanceTableProps {
-  /** Called only with input that passed `validateInput`. */
-  onHaunt: (source: string, width: number) => void;
+  /**
+   * Called only with input that passed `validateInput`. Returns the reason the page cannot be
+   * audited (shown beside the paste box), or null when the Haunt went ahead.
+   */
+  onHaunt: (source: string, width: number) => string | null;
   /** Notice sentences from the last Haunt; null before the first one. */
   notices: readonly string[] | null;
   /** Replaceable for tests. The default reads the bundled demo pages. */
@@ -52,7 +55,11 @@ export function SeanceTable(props: SeanceTableProps) {
       return;
     }
     setErrors(NO_ERRORS);
-    props.onHaunt(result.value, width);
+    const refusal = props.onHaunt(result.value, width);
+    if (typeof refusal === 'string') {
+      setErrors({ ...NO_ERRORS, paste: refusal });
+      pasteRef.current?.focus();
+    }
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
