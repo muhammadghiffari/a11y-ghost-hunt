@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { contrastRatio, parseColor } from '../../src/core/color';
 import { serializeDocument } from '../../src/core/sanitize';
 import { buildAuditDocument } from '../../src/core/srcdoc';
 import type { Ghost } from '../../src/core/types';
@@ -51,6 +52,25 @@ function contentOf(html: string): { elements: string[]; text: string[] } {
   }
   return { elements, text };
 }
+
+/** Black on black, as axe would report it, asking for `expectedContrastRatio`. */
+const blackOnBlack = (expectedContrastRatio: number) => ({
+  fgColor: '#000000',
+  bgColor: '#000000',
+  contrastRatio: 1,
+  expectedContrastRatio,
+});
+
+// The counterexample CI found for Property 11: `head > meta:nth-child(3)` and `#vp` are the same
+// element in the audit document (the CSP meta is child 1), with targets 3 and 4.5.
+const twoContrastGhostsOnOneElement: ExorcismScenario = {
+  html: '<html><head><meta charset="utf-8"><meta id="vp" name="viewport" content=""></head><body><img id="e0" src="data:,"><span class="dup">a</span><span class="dup">b</span></body></html>',
+  ghosts: [
+    scenarioGhost('color-contrast', ['head > meta:nth-child(3)'], blackOnBlack(3)),
+    scenarioGhost('color-contrast', ['#vp'], blackOnBlack(4.5)),
+  ],
+  inputs: {},
+};
 
 // The review's selector-drift case end to end (task 2.5): several metas in <head>.
 const DRIFT_PAGE =
@@ -127,6 +147,83 @@ describe('applyPlan: examples', () => {
     expect(out.html).toContain('<a id="m" href="#x" class="c">Menu</a>');
     expect(out.changes[0]).toMatchObject({ after: null, position: 0 });
     expect(revertChanges(out.html, out.changes, parser)).toBe(html);
+  });
+
+  it('makes one edit for two contrast ghosts on one element, at the stricter ratio, in either order', () => {
+    const html = sanitizedOrThrow(twoContrastGhostsOnOneElement.html, parser).html;
+    const [atThree, atFourAndAHalf] = twoContrastGhostsOnOneElement.ghosts;
+    if (atThree === undefined || atFourAndAHalf === undefined) throw new Error('no ghosts');
+    for (const ghosts of [
+      [atThree, atFourAndAHalf],
+      [atFourAndAHalf, atThree],
+    ]) {
+      const plan = planExorcism(ghosts, buildAuditDocument(html, parser));
+      expect(plan.map((item) => item.mode)).toEqual(['auto', 'auto']);
+      const out = applyPlan(html, plan, {}, ghosts, parser);
+      expect(out.changes).toEqual([
+        {
+          kind: 'attr',
+          ghostId: atFourAndAHalf.id,
+          selector: ':root > head:nth-child(1) > meta:nth-child(3)',
+          name: 'style',
+          before: null,
+          after: 'color: #757575 !important',
+        },
+      ]);
+      expect(out.skipped).toEqual([]);
+      const written = parseColor('#757575');
+      const black = parseColor('#000000');
+      if (!written.ok || !black.ok) throw new Error('unparsable test color');
+      expect(contrastRatio(written.value, black.value)).toBeGreaterThanOrEqual(4.5);
+      expect(applyPlan(out.html, plan, {}, ghosts, parser).changes).toEqual([]);
+    }
+  });
+
+  it('edits nothing when ghosts on one element disagree: other colors, or other answers', () => {
+    const html = sanitizedOrThrow(twoContrastGhostsOnOneElement.html, parser).html;
+    const colors = [
+      scenarioGhost('color-contrast', ['#vp'], blackOnBlack(4.5)),
+      scenarioGhost('color-contrast', ['head > meta:nth-child(3)'], {
+        ...blackOnBlack(3),
+        bgColor: '#ffffff',
+      }),
+    ];
+    const colorPlan = planExorcism(colors, buildAuditDocument(html, parser));
+    const split = applyPlan(html, colorPlan, {}, colors, parser);
+    expect(split.changes).toEqual([]);
+    expect(split.html).toBe(html);
+    expect(split.skipped.map((s) => s.ghostId)).toEqual(colors.map((g) => g.id));
+    expect(new Set(split.skipped.map((s) => s.reason))).toEqual(
+      new Set([
+        'Other contrast ghosts name this element with different colors, so no automatic edit.',
+      ]),
+    );
+
+    const page = sanitizedOrThrow('<img id="a" src="data:,">', parser).html;
+    const alts = [scenarioGhost('image-alt', ['#a']), scenarioGhost('image-alt', ['img'])];
+    const altPlan = planExorcism(alts, buildAuditDocument(page, parser));
+    const same = applyPlan(
+      page,
+      altPlan,
+      { 'image-alt::#a': { text: ' A loaf ' }, 'image-alt::img': { text: 'A loaf' } },
+      alts,
+      parser,
+    );
+    expect(same.changes.map((c) => [c.ghostId, c.after])).toEqual([['image-alt::#a', 'A loaf']]);
+    const differ = applyPlan(
+      page,
+      altPlan,
+      { 'image-alt::#a': { text: 'A loaf' }, 'image-alt::img': { text: 'A cake' } },
+      alts,
+      parser,
+    );
+    expect(differ.changes).toEqual([]);
+    expect(differ.skipped).toEqual(
+      alts.map((g) => ({
+        ghostId: g.id,
+        reason: 'Another ghost on this element has a different answer, so no automatic edit.',
+      })),
+    );
   });
 
   it('previews exactly the Changes of the apply, and stores nothing', () => {
@@ -206,6 +303,9 @@ describe('applyPlan: properties', () => {
   it('Property 11: Applying twice changes nothing more', () => {
     // Feature: 03-exorcism, Property 11
     // Validates: Requirements 6.2
+    // Regression (CI, "failed after 7 tests"): two color-contrast ghosts name one element, by
+    // id and by position. Each wrote its own color, the last write won, and the second apply
+    // wrote both again: two Changes on `style` that cancel out.
     fc.assert(
       fc.property(exorcismScenario, (s) => {
         const p = prepare(s);
@@ -214,7 +314,7 @@ describe('applyPlan: properties', () => {
         expect(twice.changes).toEqual([]);
         expect(twice.html).toBe(once.html);
       }),
-      { numRuns: RUNS },
+      { numRuns: RUNS, examples: [[twoContrastGhostsOnOneElement]] },
     );
   });
 

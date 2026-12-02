@@ -1,10 +1,12 @@
+import { toHex } from '../core/color';
 import { serializeDocument } from '../core/sanitize';
 import { buildAuditDocument, stripInjected } from '../core/srcdoc';
 import type { Ghost } from '../core/types';
-import { itemProblem } from './checks';
+import { contrastInputs, itemProblem } from './checks';
 import { RECIPES } from './recipes/index';
+import type { Recipe } from './recipes/recipe';
 import { resolveTarget } from './select';
-import type { ApplyResult, Change, PlanItem, UserInput, UserInputs } from './types';
+import type { ApplyResult, Change, PlanItem, RecipeId, UserInput, UserInputs } from './types';
 import { validateInput } from './validate';
 
 function firstById(ghosts: readonly Ghost[]): Map<string, Ghost> {
@@ -13,13 +15,74 @@ function firstById(ghosts: readonly Ghost[]): Map<string, Ghost> {
   return byId;
 }
 
+/** A plan item that passed every check, with the element it edits. */
+interface Ready {
+  /** Position in the plan, so results keep plan order. */
+  index: number;
+  item: PlanItem;
+  recipe: Recipe;
+  ghost: Ghost;
+  el: Element;
+  input: UserInput | undefined;
+  /** For an assisted item: the validated text it writes. */
+  answer: string | undefined;
+}
+
+/**
+ * Whether the recipe writes a value taken from the ghost (axe's colors, the user's answer)
+ * instead of one it reads from the element. Two such items on one element would each write
+ * their own value: the last one would win, and applying again would write both once more.
+ */
+function writesGhostValue(ready: Ready): boolean {
+  return ready.item.mode === 'assisted' || ready.item.recipeId === 'contrast-fg';
+}
+
+const COLORS_DISAGREE =
+  'Other contrast ghosts name this element with different colors, so no automatic edit.';
+const ANSWERS_DISAGREE =
+  'Another ghost on this element has a different answer, so no automatic edit.';
+
+/**
+ * The one item that edits for a group of items with the same recipe on the same element, or
+ * the reason none may. Contrast: the colors must agree, and the highest expected ratio wins
+ * (the first such item on a tie); a color that reaches it against the shared background
+ * reaches every lower ratio too. Assisted: the answers must be equal, since the tool never
+ * picks one person's text over another.
+ */
+function oneEdit(first: Ready, rest: readonly Ready[]): { run: Ready } | { reason: string } {
+  if (first.item.recipeId !== 'contrast-fg') {
+    return rest.every((r) => r.answer === first.answer)
+      ? { run: first }
+      : { reason: ANSWERS_DISAGREE };
+  }
+  let strictest = first;
+  let strictestTarget = -Infinity;
+  let shared: string | null = null;
+  for (const ready of [first, ...rest]) {
+    const colors = contrastInputs(ready.ghost);
+    if (!colors.ok) return { reason: colors.error };
+    const { fg, bg, target } = colors.value;
+    const pair = `${toHex(fg)} on ${toHex(bg)}`;
+    if (shared !== null && pair !== shared) return { reason: COLORS_DISAGREE };
+    shared = pair;
+    if (target > strictestTarget) {
+      strictest = ready;
+      strictestTarget = target;
+    }
+  }
+  return { run: strictest };
+}
+
 /**
  * Applies the plan to the Sanitized HTML (R5.1, R6). Auto items always run; an assisted item
  * runs only when the user gave input for it, and is skipped with the validation message when
- * that input is invalid. Every element is resolved again in a fresh audit document (the same
- * structure axe saw), so a selector that no longer names exactly one element is skipped, never
- * guessed (R6.4). The injected nodes are stripped before serializing, and the serializer is
- * spec 01's, so the same input always gives the same bytes (R6.5).
+ * that input is invalid. Every element is resolved in a fresh audit document (the same
+ * structure axe saw) before anything is edited, so a selector that does not name exactly one
+ * element is skipped, never guessed (R6.4). Items whose recipe writes a value from the ghost
+ * and that land on the same element become one edit (`oneEdit`), so the result does not
+ * depend on plan order and a second apply changes nothing (R6.2). The injected nodes are
+ * stripped before serializing, and the serializer is spec 01's, so the same input always
+ * gives the same bytes (R6.5).
  */
 export function applyPlan(
   html: string,
@@ -30,53 +93,92 @@ export function applyPlan(
 ): ApplyResult {
   const doc = buildAuditDocument(html, parser);
   const byId = firstById(ghosts);
-  const changes: Change[] = [];
-  const skipped: ApplyResult['skipped'] = [];
-  const skip = (ghostId: string, reason: string): void => {
-    skipped.push({ ghostId, reason });
-  };
+  const skips: Array<{ index: number; ghostId: string; reason: string }> = [];
+  const ready: Ready[] = [];
 
-  for (const item of plan) {
-    if (item.mode === 'manual' || item.recipeId === null) continue;
+  plan.forEach((item, index) => {
+    const skip = (reason: string): void => {
+      skips.push({ index, ghostId: item.ghostId, reason });
+    };
+    if (item.mode === 'manual' || item.recipeId === null) return;
     const recipe = RECIPES.get(item.recipeId);
     if (recipe === undefined) {
-      skip(item.ghostId, 'This fix is not built yet, so no automatic edit.');
-      continue;
+      skip('This fix is not built yet, so no automatic edit.');
+      return;
     }
     const ghost = byId.get(item.ghostId);
     if (ghost === undefined) {
-      skip(item.ghostId, 'This ghost is not in the current audit, so no automatic edit.');
-      continue;
+      skip('This ghost is not in the current audit, so no automatic edit.');
+      return;
     }
     let input: UserInput | undefined;
+    let answer: string | undefined;
     if (item.mode === 'assisted') {
       input = Object.hasOwn(inputs, item.ghostId) ? inputs[item.ghostId] : undefined;
-      if (input === undefined) continue; // not answered yet, so not ready
+      if (input === undefined) return; // not answered yet, so not ready
       if (item.input === undefined) {
-        skip(item.ghostId, 'This fix asks for no input, so no automatic edit.');
-        continue;
+        skip('This fix asks for no input, so no automatic edit.');
+        return;
       }
       const valid = validateInput(item.input, input);
       if (!valid.ok) {
-        skip(item.ghostId, valid.error);
-        continue;
+        skip(valid.error);
+        return;
       }
+      answer = valid.value;
     }
     const el = resolveTarget(doc, ghost.target);
     if (!el.ok) {
-      skip(item.ghostId, el.error);
-      continue;
+      skip(el.error);
+      return;
     }
     const problem = itemProblem(item.recipeId, el.value, ghost);
     if (problem !== null) {
-      skip(item.ghostId, problem);
+      skip(problem);
+      return;
+    }
+    ready.push({ index, item, recipe, ghost, el: el.value, input, answer });
+  });
+
+  // Same element and same recipe, for the recipes that write a value from the ghost.
+  const groups = new Map<Element, Map<RecipeId, Ready[]>>();
+  for (const r of ready) {
+    if (!writesGhostValue(r)) continue;
+    const byRecipe = groups.get(r.el) ?? new Map<RecipeId, Ready[]>();
+    groups.set(r.el, byRecipe);
+    byRecipe.set(r.recipe.id, [...(byRecipe.get(r.recipe.id) ?? []), r]);
+  }
+  const notRun = new Map<Ready, string | null>(); // null: another item makes the edit
+  for (const byRecipe of groups.values()) {
+    for (const group of byRecipe.values()) {
+      const [first, ...rest] = group;
+      if (first === undefined || rest.length === 0) continue;
+      const decision = oneEdit(first, rest);
+      for (const r of group) {
+        if ('reason' in decision) notRun.set(r, decision.reason);
+        else if (r !== decision.run) notRun.set(r, null);
+      }
+    }
+  }
+
+  const changes: Change[] = [];
+  for (const r of ready) {
+    if (notRun.has(r)) {
+      const reason = notRun.get(r);
+      if (typeof reason === 'string') {
+        skips.push({ index: r.index, ghostId: r.item.ghostId, reason });
+      }
       continue;
     }
-    const ctx = input === undefined ? { doc, ghost } : { doc, ghost, input };
-    changes.push(...recipe.apply(el.value, ctx));
+    const ctx =
+      r.input === undefined ? { doc, ghost: r.ghost } : { doc, ghost: r.ghost, input: r.input };
+    changes.push(...r.recipe.apply(r.el, ctx));
   }
 
   stripInjected(doc);
+  const skipped = skips
+    .sort((a, b) => a.index - b.index)
+    .map(({ ghostId, reason }) => ({ ghostId, reason }));
   return { html: serializeDocument(doc), changes, skipped };
 }
 
