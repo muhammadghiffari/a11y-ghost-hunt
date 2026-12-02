@@ -28,7 +28,12 @@ export function setAttribute(
   const before = el.getAttribute(name);
   if (before === value) return [];
   const selector = structuralSelector(el);
-  if (value === null) el.removeAttribute(name);
-  else el.setAttribute(name, value);
+  if (value === null) {
+    // `before` is not null here, so the attribute exists and has a position to restore.
+    const position = Array.from(el.attributes).indexOf(el.getAttributeNode(name) as Attr);
+    el.removeAttribute(name);
+    return [{ kind: 'attr', ghostId, selector, name, before, after: null, position }];
+  }
+  el.setAttribute(name, value);
   return [{ kind: 'attr', ghostId, selector, name, before, after: value }];
 }
