@@ -24,7 +24,13 @@
     border-top-left-radius: var(--radius);
     background: url('/art/cobweb-corner.webp') top left / 120px 120px no-repeat;
     mix-blend-mode: screen;
-    opacity: 0.3;
+    opacity: 0.4;
+    /* Full strength behind the heading only, gone by 60 px, so muted text and control edges
+       below it keep their contrast. Measured 2026-12-02 on the brightest pixel left under the
+       content (x >= 16, y >= 56 px): --text-muted 5.18, --border-control 3.19; the heading
+       (--text-primary) has 9.2 on the brightest pixel of the whole corner. */
+    -webkit-mask-image: linear-gradient(to bottom, black 30%, transparent 50%);
+    mask-image: linear-gradient(to bottom, black 30%, transparent 50%);
     pointer-events: none;
   }
 }
