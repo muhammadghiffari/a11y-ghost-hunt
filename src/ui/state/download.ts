@@ -3,11 +3,20 @@
  * become `-`; an empty result falls back to `page`.
  */
 export function reportFileName(targetName: string, extension: 'json' | 'md'): string {
+  return `${fileBase(targetName)}-report.${extension}`;
+}
+
+/** `cursed-bakery.html` becomes `cursed-bakery-exorcised.html` (spec 03 R7.3). */
+export function exorcisedFileName(targetName: string): string {
+  return `${fileBase(targetName)}-exorcised.html`;
+}
+
+function fileBase(targetName: string): string {
   const base = targetName
     .replace(/\.html?$/i, '')
     .replace(/[^A-Za-z0-9._-]+/g, '-')
     .replace(/^[-.]+|-+$/g, '');
-  return `${base === '' ? 'page' : base}-report.${extension}`;
+  return base === '' ? 'page' : base;
 }
 
 /** Saves text as a file, created in the browser from a Blob; nothing is uploaded (spec 04 R10.3). */
