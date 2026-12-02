@@ -1,0 +1,11 @@
+{
+  "cursed-bakery": {
+    "before": { "critical": [3, 3], "serious": [10, 10], "moderate": [0, 0], "minor": [0, 0] }
+  },
+  "haunted-hotel": {
+    "before": { "critical": [6, 6], "serious": [1, 1], "moderate": [0, 0], "minor": [0, 0] }
+  },
+  "seance-blog": {
+    "before": { "critical": [0, 0], "serious": [2, 2], "moderate": [2, 2], "minor": [0, 0] }
+  }
+}

@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <!--
+      A11y Ghost Hunt demo page (spec 04, Requirement 8). Fictional blog. Haunted on purpose:
+      - zoom blocked by the viewport meta (meta-viewport, auto fix)
+      - no lang on <html> and no <title> (html-has-lang, document-title, assisted fix)
+      - a heading level skipped, h1 straight to h4 (heading-order, manual guidance)
+      No scripts, no external requests.
+    -->
+    <style>
+      body {
+        margin: 0;
+        background: #faf7f2;
+        color: #2a2433;
+        font-family: Georgia, 'Times New Roman', serif;
+        font-size: 1.125rem;
+        line-height: 1.7;
+      }
+      header,
+      main,
+      footer {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 16px 24px;
+      }
+      header p {
+        margin: 0;
+        font-variant: small-caps;
+        letter-spacing: 0.05em;
+      }
+      a {
+        color: #5b3aa8;
+      }
+      h1 {
+        margin-bottom: 0;
+        font-size: 2.25rem;
+        line-height: 1.2;
+      }
+      .byline {
+        margin-top: 4px;
+        color: #5c5468;
+        font-style: italic;
+      }
+      blockquote {
+        margin: 24px 0;
+        padding: 8px 20px;
+        border-left: 4px solid #5b3aa8;
+        background: #f1ebf9;
+      }
+      footer {
+        border-top: 1px solid #ddd4e6;
+        color: #5c5468;
+        font-size: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p><a href="#post">The Séance Circle</a>, a blog about very old houses</p>
+    </header>
+    <main>
+      <article id="post">
+        <h1>Seven signs your house wants to talk</h1>
+        <p class="byline">Posted on a stormy Tuesday by the Circle</p>
+        <p>
+          Old houses have opinions. They creak on the third stair, they hum in the pipes and they
+          keep the coldest corner for whoever arrives last. Here is how to listen.
+        </p>
+        <h4>1. The kettle boils before you switch it on</h4>
+        <p>
+          Some kitchens are simply hospitable. Say thank you, pour two cups and leave one on the
+          windowsill.
+        </p>
+        <h4>2. Doors close softly behind you</h4>
+        <p>
+          A polite house hates a draught. If a door shuts itself, check the windows first and the
+          spirits second.
+        </p>
+        <blockquote>
+          <p>"Every house has a story. Most of them are about the plumbing."</p>
+        </blockquote>
+        <h4>3. The portraits change their minds</h4>
+        <p>
+          A smile on Monday, a frown on Friday. Paintings are moody, and so is the light in
+          November.
+        </p>
+      </article>
+    </main>
+    <footer>
+      <p>The Séance Circle is a made-up blog for a demo. No houses were offended.</p>
+    </footer>
+  </body>
+</html>
