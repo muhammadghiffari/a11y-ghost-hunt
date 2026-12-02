@@ -29,8 +29,8 @@ export const DEMOS: readonly DemoInfo[] = [
   },
 ];
 
-// The demo pages are written in spec 04 task 9.1. Until then this map is empty and
-// `loadDemo` returns null, which the Séance Table reports to the user.
+// The demo pages in src/demo (spec 04 task 9), bundled as text. A build without one makes
+// `loadDemo` return null, which the Séance Table reports to the user.
 const DEMO_SOURCES = import.meta.glob<string>('../../demo/*.html', {
   query: '?raw',
   import: 'default',

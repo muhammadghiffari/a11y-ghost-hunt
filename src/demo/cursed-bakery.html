@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Cursed Bakery: bread that rises at midnight</title>
+    <!--
+      A11y Ghost Hunt demo page (spec 04, Requirement 8). Fictional shop. Haunted on purpose:
+      - weak contrast: tagline, prices, opening note and footer (color-contrast, auto fix)
+      - links in text that look like text (link-in-text-block, auto fix)
+      - menu photos without alt text (image-alt, assisted fix)
+      - a list that holds a div (list, manual guidance)
+      - hero text on a gradient that axe cannot measure (a Shadow, needs a human look)
+      No scripts, no external requests: every image is a data: URL.
+    -->
+    <style>
+      body {
+        margin: 0;
+        background: #fbf6ee;
+        color: #3b2a20;
+        font-family: Georgia, 'Times New Roman', serif;
+        line-height: 1.5;
+      }
+      header,
+      main,
+      footer {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 16px 24px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px 24px;
+      }
+      .brand {
+        margin: 0;
+        font-size: 1.75rem;
+      }
+      .tagline {
+        margin: 0;
+        color: #c4b2a0;
+      }
+      nav ul {
+        display: flex;
+        gap: 16px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      nav a {
+        color: #3b2a20;
+      }
+      .hero {
+        padding: 48px 32px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #2b1d14, #6b4a33);
+        color: #f6e7d2;
+      }
+      .hero h2 {
+        margin-top: 0;
+        font-size: 2rem;
+      }
+      .story a {
+        color: #6b4a33;
+        text-decoration: none;
+      }
+      .menu {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+        padding: 0;
+        list-style: none;
+      }
+      .menu li {
+        padding: 12px;
+        border: 1px solid #e3d6c6;
+        border-radius: 8px;
+        background: #ffffff;
+      }
+      .menu img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 6px;
+      }
+      .menu h3 {
+        margin: 12px 0 4px;
+      }
+      .price {
+        margin: 0;
+        color: #d2a08b;
+        font-weight: bold;
+      }
+      .hours {
+        padding-left: 20px;
+      }
+      .note {
+        color: #b7a593;
+      }
+      footer {
+        border-top: 1px solid #e3d6c6;
+        color: #cbbcae;
+        font-size: 0.875rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1 class="brand">The Cursed Bakery</h1>
+        <p class="tagline">Bread that rises at midnight, on Hollow Lane</p>
+      </div>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="#menu">Menu</a></li>
+          <li><a href="#hours">Opening hours</a></li>
+          <li><a href="#story">Our story</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="hero-heading">
+        <h2 id="hero-heading">Fresh from the cauldron oven</h2>
+        <p>Every loaf is proofed under a full moon and sold before the clock strikes one.</p>
+      </section>
+
+      <section id="story" class="story" aria-labelledby="story-heading">
+        <h2 id="story-heading">Our story</h2>
+        <p>
+          The oven came with the house, and so did the sourdough starter, which hums softly when it
+          is hungry. Read about <a href="#menu">tonight's bakes</a> or ask us about the
+          <a href="#hours">late-night window</a>, where the croissants are still warm.
+        </p>
+      </section>
+
+      <section id="menu" aria-labelledby="menu-heading">
+        <h2 id="menu-heading">Tonight's menu</h2>
+        <ul class="menu">
+          <li>
+            <img
+              src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'%3E%3Crect width='200' height='120' fill='%232b1d14'/%3E%3Cellipse cx='100' cy='72' rx='70' ry='34' fill='%23c98a4b'/%3E%3Cpath d='M58 62q14-12 28 0M92 58q14-12 28 0M126 62q14-12 28 0' stroke='%238a5a2b' stroke-width='5' fill='none'/%3E%3C/svg%3E"
+              width="200"
+              height="120"
+            />
+            <h3>Sighing Sourdough</h3>
+            <p>A dark crust that sighs when you slice it.</p>
+            <p class="price">6.50</p>
+          </li>
+          <li>
+            <img
+              src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'%3E%3Crect width='200' height='120' fill='%231f1a2e'/%3E%3Cpath d='M40 86q60-70 120 0q-60 22-120 0z' fill='%23e0a64f'/%3E%3Cpath d='M70 70l10 18M100 60v28M130 70l-10 18' stroke='%23a8692c' stroke-width='4'/%3E%3C/svg%3E"
+              width="200"
+              height="120"
+            />
+            <h3>Midnight Croissant</h3>
+            <p>Seventy-three layers, one for every ghost in the cellar.</p>
+            <p class="price">3.20</p>
+          </li>
+          <li>
+            <img
+              src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'%3E%3Crect width='200' height='120' fill='%23231b14'/%3E%3Ccircle cx='100' cy='66' r='38' fill='%23e07b2b'/%3E%3Cpath d='M100 28v-12' stroke='%234f7a2b' stroke-width='6'/%3E%3Cpath d='M86 62l6-8 6 8M106 62l6-8 6 8M86 80q14 10 28 0' stroke='%23231b14' stroke-width='4' fill='none'/%3E%3C/svg%3E"
+              width="200"
+              height="120"
+            />
+            <h3>Pumpkin Spell Loaf</h3>
+            <p>Spiced, glazed and a little bit enchanted.</p>
+            <p class="price">5.80</p>
+          </li>
+          <li>
+            <img
+              src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'%3E%3Crect width='200' height='120' fill='%232b1d14'/%3E%3Crect x='40' y='44' width='120' height='50' rx='10' fill='%23d9b26f'/%3E%3Ccircle cx='70' cy='62' r='6' fill='%23b8322b'/%3E%3Ccircle cx='110' cy='72' r='6' fill='%23b8322b'/%3E%3Ccircle cx='140' cy='58' r='6' fill='%23b8322b'/%3E%3C/svg%3E"
+              alt="A slab of focaccia dotted with red peppers"
+              width="200"
+              height="120"
+            />
+            <h3>Ghost Pepper Focaccia</h3>
+            <p>Hot enough to make the candles flicker.</p>
+            <p class="price">4.90</p>
+          </li>
+        </ul>
+      </section>
+
+      <section id="hours" aria-labelledby="hours-heading">
+        <h2 id="hours-heading">Opening hours</h2>
+        <ul class="hours">
+          <li>Thursday to Saturday: 10 pm to 1 am</li>
+          <li>Sunday: closed, the oven rests</li>
+          <div class="note">Fog days may change our hours.</div>
+        </ul>
+      </section>
+    </main>
+    <footer>
+      <p>The Cursed Bakery is a made-up shop for a demo. No real bread was haunted.</p>
+    </footer>
+  </body>
+</html>

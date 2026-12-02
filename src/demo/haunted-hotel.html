@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hotel Wraithmoor: book a room with a view of the fog</title>
+    <!--
+      A11y Ghost Hunt demo page (spec 04, Requirement 8). Fictional hotel. Haunted on purpose:
+      - a "Book now" link that jumps the tab order (tabindex, auto fix)
+      - form fields whose visible text is not their label (label, select-name, assisted fix);
+        the name field has only a placeholder, which axe accepts as a name, so it is no ghost
+
+      - icon-only buttons with no name (button-name, assisted fix)
+      - a slider role without its current value (aria-required-attr, manual guidance)
+      No scripts, no external requests.
+    -->
+    <style>
+      body {
+        margin: 0;
+        background: #14121f;
+        color: #ede9f7;
+        font-family: 'Trebuchet MS', Verdana, sans-serif;
+        line-height: 1.5;
+      }
+      header,
+      main,
+      footer {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 16px 24px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.75rem;
+      }
+      a {
+        color: #b79cff;
+      }
+      .cta {
+        padding: 10px 16px;
+        border-radius: 8px;
+        background: #b79cff;
+        color: #14121f;
+        font-weight: bold;
+        text-decoration: none;
+      }
+      .rooms {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+        padding: 0;
+        list-style: none;
+      }
+      .rooms li,
+      form {
+        padding: 16px;
+        border: 1px solid #6b6590;
+        border-radius: 10px;
+        background: #1e1b2e;
+      }
+      form {
+        display: grid;
+        gap: 12px;
+      }
+      input,
+      select,
+      button {
+        min-height: 44px;
+        padding: 8px 12px;
+        border: 1px solid #6b6590;
+        border-radius: 6px;
+        background: #0b0a12;
+        color: #ede9f7;
+        font: inherit;
+      }
+      .guests {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .icon-button {
+        width: 44px;
+        padding: 0;
+      }
+      .icon-button svg {
+        display: block;
+        width: 20px;
+        height: 20px;
+        margin: auto;
+      }
+      .spookiness {
+        height: 12px;
+        border-radius: 6px;
+        background: linear-gradient(90deg, #7cffb2 60%, #2e2a44 60%);
+      }
+      .submit {
+        background: #7cffb2;
+        color: #0b0a12;
+        font-weight: bold;
+      }
+      footer {
+        border-top: 1px solid #2e2a44;
+        color: #b9b3cf;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Hotel Wraithmoor</h1>
+      <a class="cta" href="#booking" tabindex="1">Book now</a>
+    </header>
+    <main>
+      <section aria-labelledby="rooms-heading">
+        <h2 id="rooms-heading">Our rooms</h2>
+        <ul class="rooms">
+          <li>
+            <h3>The Foggy Attic</h3>
+            <p>A round window, a creaky floor and a view of the moor at dawn.</p>
+          </li>
+          <li>
+            <h3>The Portrait Suite</h3>
+            <p>The paintings follow you with their eyes, but only to say good night.</p>
+          </li>
+          <li>
+            <h3>The Quiet Crypt</h3>
+            <p>Cool, calm and very, very quiet. Breakfast is served at noon.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section id="booking" aria-labelledby="booking-heading">
+        <h2 id="booking-heading">Book a room</h2>
+        <form action="#booking">
+          <input type="text" name="guest-name" placeholder="Your name" />
+          <p>Email</p>
+          <input type="email" name="email" />
+          <p>Arrival date</p>
+          <input type="date" name="arrival" />
+          <select name="room">
+            <option>The Foggy Attic</option>
+            <option>The Portrait Suite</option>
+            <option>The Quiet Crypt</option>
+          </select>
+          <div class="guests">
+            <button type="button" class="icon-button">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M4 10h12" stroke="currentColor" stroke-width="2" />
+              </svg>
+            </button>
+            <span>2 guests</span>
+            <button type="button" class="icon-button">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M4 10h12M10 4v12" stroke="currentColor" stroke-width="2" />
+              </svg>
+            </button>
+          </div>
+          <p id="spookiness-label">How spooky should your stay be?</p>
+          <div class="spookiness" role="slider" aria-labelledby="spookiness-label"></div>
+          <button type="submit" class="submit">Reserve</button>
+        </form>
+      </section>
+    </main>
+    <footer>
+      <p>Hotel Wraithmoor is a made-up hotel for a demo. The fog is free.</p>
+    </footer>
+  </body>
+</html>

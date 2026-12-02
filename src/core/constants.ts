@@ -24,6 +24,7 @@ export const LEVEL_BANDS = [
 export const SNIPPET_MAX = 300;
 export const MAX_MARKERS = 60; // used by spec 04
 export const REPORT_SCHEMA_VERSION = 1;
+export const REPORT_TOOL_NAME = 'a11y-ghost-hunt';
 export const URL_ATTRIBUTES = [
   'href',
   'src',

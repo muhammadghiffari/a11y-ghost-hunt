@@ -145,7 +145,7 @@ describe('Séance Table: validation (R1.5, R9.3)', () => {
     expect(textarea.hasAttribute('aria-invalid')).toBe(false);
     expect(container.querySelector('#paste-error')).toBeNull();
     expect(describedByIds(textarea)).toEqual(['paste-help']);
-    expect(onHaunt).toHaveBeenCalledExactlyOnceWith('<p>boo</p>', 768);
+    expect(onHaunt).toHaveBeenCalledExactlyOnceWith('<p>boo</p>', 768, 'pasted.html');
   });
 
   it('whitespace only counts as empty', () => {
@@ -211,7 +211,7 @@ describe('Séance Table: demos', () => {
       demoButton('Cursed Bakery').click();
     });
     expect(loadDemo).toHaveBeenCalledWith('cursed-bakery');
-    expect(onHaunt).toHaveBeenCalledExactlyOnceWith('<h1>bakery</h1>', 375);
+    expect(onHaunt).toHaveBeenCalledExactlyOnceWith('<h1>bakery</h1>', 375, 'cursed-bakery.html');
   });
 
   it('the first-run button audits the Cursed Bakery', () => {
@@ -220,7 +220,7 @@ describe('Séance Table: demos', () => {
     act(() => {
       start?.click();
     });
-    expect(onHaunt).toHaveBeenCalledExactlyOnceWith('<h1>bakery</h1>', 1280);
+    expect(onHaunt).toHaveBeenCalledExactlyOnceWith('<h1>bakery</h1>', 1280, 'cursed-bakery.html');
   });
 
   it('a demo missing from the build is reported beside the demo buttons', () => {
