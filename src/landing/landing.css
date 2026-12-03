@@ -681,6 +681,47 @@
   gap: var(--space-4);
 }
 
+/* The 3D view (SceneView.tsx, graveyard/world.ts) lies over the illustration and fades in over
+   800 ms once its first frame is drawn: a slow swell, not a flash. Vertical touch drags keep
+   scrolling the page (pan-y); only horizontal ones turn the view. */
+.lp-scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: grab;
+  touch-action: pan-y;
+  transition: opacity 800ms var(--ease-out);
+}
+
+.lp-graveyard__stage[data-scene='running'] .lp-scene {
+  opacity: 1;
+}
+
+.lp-scene:active {
+  cursor: grabbing;
+}
+
+/* The stage clips its corners, so the view's focus ring is drawn inside it. */
+.lp-scene:focus-visible {
+  outline-offset: -6px;
+}
+
+.lp-scene__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lp-graveyard__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.lp-graveyard__note:empty {
+  display: none;
+}
+
 .lp-spirit-card {
   grid-area: card;
 }

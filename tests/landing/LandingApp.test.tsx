@@ -8,6 +8,7 @@ import { SPECIES } from '../../src/core/constants';
 import { LandingApp } from '../../src/landing/components/LandingApp';
 import { DEMO_ACTION, HERO_HEADLINE } from '../../src/landing/copy';
 import { EXTENSION_COPY, extensionStatus, type ExtensionStatus } from '../../src/landing/extension';
+import { FALLBACK_NOTES } from '../../src/landing/graveyard/gate';
 import { RELEASES_URL } from '../../src/landing/links';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -130,9 +131,9 @@ describe('the graveyard: ten spirit buttons and the selected spirit card', () =>
     expect(card()?.querySelector('.lp-snippet--banished')?.textContent).toContain(
       'content="width=device-width"',
     );
-    expect(container.querySelector('.lp-graveyard [role="status"]')?.textContent).toBe(
-      'Shackle: WCAG 1.4.4 Resize Text.',
-    );
+    expect(
+      container.querySelector('.lp-graveyard__pick .visually-hidden[role="status"]')?.textContent,
+    ).toBe('Shackle: WCAG 1.4.4 Resize Text.');
     const imp = spiritButtons().find((b) => b.textContent === 'Imp');
     act(() => {
       imp?.click();
@@ -155,6 +156,18 @@ describe('the graveyard: ten spirit buttons and the selected spirit card', () =>
       spiritButtons()[7]?.click();
     });
     expect(lit()).toEqual([SPECIES[7]]);
+  });
+
+  it('without the 3D view the stage shows the illustration, says why, and has no Pause', () => {
+    // jsdom has no matchMedia, so the page counts as narrower than 768 px: the fallback.
+    render();
+    const stage = container.querySelector('.lp-graveyard__stage');
+    expect(stage?.getAttribute('data-scene')).toBe('fallback');
+    expect(stage?.getAttribute('data-reason')).toBe('narrow');
+    expect(container.querySelector('.lp-graveyard__note')?.textContent).toBe(FALLBACK_NOTES.narrow);
+    expect(container.querySelector('.lp-scene, canvas')).toBeNull();
+    const labels = [...container.querySelectorAll('button')].map((b) => b.textContent);
+    expect(labels.some((l) => /^(Pause|Play|Turn left|Turn right)$/.test(l))).toBe(false);
   });
 
   it('"Show in the graveyard" in the cast selects that spirit and moves focus to its button', () => {

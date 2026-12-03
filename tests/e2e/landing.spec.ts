@@ -53,6 +53,22 @@ async function revealAll(page: Page): Promise<void> {
   await animationsSettled(page);
 }
 
+/** The graveyard's stage has decided: the 3D view is running or the illustration says why. */
+async function sceneSettled(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const stage = document.querySelector('.lp-graveyard__stage');
+      const scene = stage?.getAttribute('data-scene');
+      return (
+        scene === 'running' ||
+        (scene === 'fallback' && stage?.getAttribute('data-reason') !== 'waiting')
+      );
+    },
+    null,
+    { timeout: 20_000 },
+  );
+}
+
 const noSideScroll = (page: Page): Promise<number> =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -204,6 +220,8 @@ test.describe('landing: keyboard (06-R9.2)', () => {
     page,
   }) => {
     await open(page, 1280);
+    // The 3D graveyard adds its view and buttons once it runs; count them once it has.
+    await sceneSettled(page);
     // Every element that should be a Tab stop, in DOM order (one per radio group).
     const expected = await page.evaluate(() => {
       const all = [
@@ -412,6 +430,8 @@ test.describe('landing: motion (06-R9.4, design-system Motion)', () => {
     page,
   }) => {
     await open(page, 1280);
+    await sceneSettled(page);
+    await animationsSettled(page);
     const layers = await running(page);
     expect(layers.some((c) => c.includes('atmosphere__fog'))).toBe(true);
     expect(layers.some((c) => c.includes('lp-hero__moonglow'))).toBe(true);
@@ -579,10 +599,11 @@ test.describe('landing screenshots', () => {
     test(`landing at ${String(width)} px`, async ({ page }) => {
       mkdirSync(DIR, { recursive: true });
       await open(page, width, width === 375 ? 812 : width === 768 ? 1024 : 900);
-      await page.screenshot({ path: `${DIR}landing-hero-${String(width)}.png` });
+      await page.screenshot({ path: `${DIR}landing2-hero-${String(width)}.png` });
       await revealAll(page);
+      await sceneSettled(page);
       await page.screenshot({
-        path: `${DIR}landing-${String(width)}.png`,
+        path: `${DIR}landing2-${String(width)}.png`,
         fullPage: true,
         animations: 'disabled',
       });
@@ -592,7 +613,8 @@ test.describe('landing screenshots', () => {
   test('landing with reduced motion at 1280 px', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await open(page, 1280);
-    await page.screenshot({ path: `${DIR}landing-reduced-motion-1280.png`, fullPage: true });
+    await revealAll(page);
+    await page.screenshot({ path: `${DIR}landing2-reduced-motion-1280.png`, fullPage: true });
   });
 
   test('landing at 200% zoom of a 1280 px window', async ({ browser }) => {
@@ -605,7 +627,7 @@ test.describe('landing screenshots', () => {
     await page.evaluate(() => document.fonts.ready);
     await revealAll(page);
     await page.screenshot({
-      path: `${DIR}landing-zoom-200-1280.png`,
+      path: `${DIR}landing2-zoom-200-1280.png`,
       fullPage: true,
       clip: { x: 0, y: 0, width: 640, height: 1600 },
       animations: 'disabled',

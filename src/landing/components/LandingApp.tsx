@@ -52,7 +52,12 @@ export function LandingApp(props: LandingAppProps) {
       <LandingHeader motion={motion} />
       <main id="main" className="lp-main" tabIndex={-1}>
         <LandingHero copy={copy} />
-        <GraveyardSection examples={examples} selected={selected} onSelect={setSelected} />
+        <GraveyardSection
+          examples={examples}
+          selected={selected}
+          onSelect={setSelected}
+          reducedMotion={motion.reduced}
+        />
         <GhostsSection examples={examples} onShow={show} />
         <TrialsSection />
         <HauntSection />

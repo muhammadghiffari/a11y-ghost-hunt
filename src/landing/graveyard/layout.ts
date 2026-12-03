@@ -17,15 +17,15 @@ export const KEY_STEP_DEG = 12;
 
 export const RING_RADIUS = 6.2;
 /** Where a spirit floats above its grave (the middle of its sprite), and the stone's height. */
-export const SPIRIT_HEIGHT = 2.75;
+export const SPIRIT_HEIGHT = 2.6;
 export const STONE_HEIGHT = 2.1;
 
 /** The camera at the two ends of the scroll drift: far as the section enters, near as it leaves. */
-export const CAMERA_FAR = { distance: 15.5, height: 4.6 } as const;
-export const CAMERA_NEAR = { distance: 12, height: 3.1 } as const;
+export const CAMERA_FAR = { distance: 15, height: 3.9 } as const;
+export const CAMERA_NEAR = { distance: 11.5, height: 2.7 } as const;
 /** The scroll drift also swings the camera by up to this much either way (owner exception). */
 export const DRIFT_YAW_DEG = 7;
-export const LOOK_HEIGHT = 1.6;
+export const LOOK_HEIGHT = 1.8;
 
 export type Vec3 = readonly [number, number, number];
 
