@@ -1029,19 +1029,34 @@
   overflow: clip;
 }
 
-/* The busts and the walker rise out of the dark behind the title (decorative). */
+/* The busts and the walker rise out of the dark beside the title (decorative): above it on a
+   phone, to its right from 1024 px; never under text, so no text over art here. */
+.lp-ghosts__top {
+  display: grid;
+  gap: var(--space-6);
+}
+
 .lp-ghosts__figures {
-  position: absolute;
-  z-index: -1;
-  top: var(--space-8);
-  right: var(--lp-start);
+  order: -1;
   display: flex;
   align-items: flex-end;
   gap: var(--space-2);
-  height: clamp(9rem, 24vw, 19rem);
-  opacity: 0.55;
-  mask-image: linear-gradient(to bottom, black 45%, transparent);
+  height: clamp(8rem, 30vw, 14rem);
+  opacity: 0.7;
+  mask-image: linear-gradient(to bottom, black 55%, transparent);
   pointer-events: none;
+}
+
+@media (min-width: 1024px) {
+  .lp-ghosts__top {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .lp-ghosts__figures {
+    order: 0;
+    height: 17rem;
+  }
 }
 
 .lp-ghosts__figure {
