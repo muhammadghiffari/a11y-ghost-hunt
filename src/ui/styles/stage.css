@@ -254,7 +254,7 @@
   scale: 1.1;
 }
 
-/* Selected: larger, a violet halo, and the label stays open (never color alone). */
+/* Selected: larger, a teal halo, and the label stays open (never color alone). */
 .ghost-marker--selected .ghost-marker__button {
   scale: 1.2;
   box-shadow:

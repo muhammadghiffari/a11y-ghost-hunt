@@ -3,16 +3,189 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>A11y Ghost Hunt</title>
-    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <meta name="color-scheme" content="dark" />
+    <!-- --surface-page (brand v2), so the browser's own bars match the night. -->
+    <meta name="theme-color" content="#05070b" />
+    <title>A11y Ghost Hunt: see each accessibility problem as a ghost on the page</title>
+    <meta
+      name="description"
+      content="A browser extension (planned), a browser-only demo and a CLI on one engine: every problem axe-core finds becomes a ghost on the element it haunts, with safe fixes you can undo."
+    />
+    <link rel="icon" type="image/svg+xml" href="/src/ui/assets/favicon.svg" />
+    <!-- The display face is above the fold (design-system.md: preload only the display font on
+         the landing page). Vite rewrites these to the same hashed files fonts.css uses. -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2"
+    />
+    <!-- Round 2: the hero's support line is in Geist, on the first screen too; preloading it
+         keeps the text from reflowing when it arrives (measured in docs/SPEC_CHANGES.md). -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2"
+    />
   </head>
   <body>
-    <main>
-      <h1>A11y Ghost Hunt</h1>
-      <p>Landing page placeholder (spec 06).</p>
-      <a href="%BASE_URL%app/">Open the tool</a>
-      <div id="root"></div>
-    </main>
+    <!-- Static version of the header, the hero and the footer (spec 06 task 5.1): it explains the
+         product and links to the demo without JavaScript, and the script replaces it with the
+         same markup plus the rest of the page. tests/landing/copy.test.ts keeps the words equal
+         to src/landing/copy.ts. The hero image is an <img> here, so the preload scanner finds
+         it at once with its priority and its three widths (src/landing/art.ts). -->
+    <div id="root">
+      <div class="lp">
+        <a class="skip-link" href="#main">Skip to main content</a>
+        <header class="lp-header">
+          <p class="wordmark lp-header__wordmark">
+            <svg class="ghost-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+              <path
+                fill-rule="evenodd"
+                d="M6 28V14a10 10 0 0 1 20 0v14l-4-3-3 3-3-3-3 3-3-3z M12.5 12a2 2 0 1 0 0 4a2 2 0 1 0 0-4z M19.5 12a2 2 0 1 0 0 4a2 2 0 1 0 0-4z"
+              />
+            </svg>
+            <span>A11y Ghost Hunt</span>
+          </p>
+          <nav class="lp-nav" aria-label="On this page">
+            <ul class="lp-nav__list">
+              <li><a class="lp-nav__link" href="#graveyard">The graveyard</a></li>
+              <li><a class="lp-nav__link" href="#ghosts">Ghosts</a></li>
+              <li><a class="lp-nav__link" href="#trials">Trials</a></li>
+              <li><a class="lp-nav__link" href="#haunt">Haunt a page</a></li>
+              <li><a class="lp-nav__link" href="#install">Extension</a></li>
+              <li><a class="lp-nav__link" href="#source">Source</a></li>
+            </ul>
+          </nav>
+          <div class="lp-header__tools"></div>
+        </header>
+        <main id="main" class="lp-main" tabindex="-1">
+          <section class="lp-hero" aria-labelledby="lp-hero-title">
+            <div class="lp-hero__scene" aria-hidden="true">
+              <img
+                class="lp-hero__image"
+                src="/art/moonlit-graveyard-medium.webp"
+                srcset="
+                  /art/moonlit-graveyard-small.webp   640w,
+                  /art/moonlit-graveyard-medium.webp  960w,
+                  /art/moonlit-graveyard-large.webp  1376w
+                "
+                sizes="100vw"
+                width="1376"
+                height="768"
+                alt=""
+                fetchpriority="high"
+              />
+              <span class="lp-hero__veil"></span>
+              <span class="lp-hero__moonglow"></span>
+            </div>
+            <div class="lp-hero__copy">
+              <p class="lp-eyebrow">An accessibility audit you can see</p>
+              <h1 id="lp-hero-title" class="lp-hero__title">Find the ghosts in any page</h1>
+              <p class="lp-hero__support">
+                Every problem axe-core detects becomes a ghost on the element it haunts. Apply the
+                safe fixes, undo any of them, and check the rest by hand. Your HTML stays in your
+                browser.
+              </p>
+              <div class="lp-actions">
+                <a class="button button--primary" href="%BASE_URL%app/"
+                  >Try the demo in your browser</a
+                >
+                <a class="button" href="https://github.com/muhammadghiffari/a11y-ghost-hunt"
+                  >Source on GitHub</a
+                >
+              </div>
+            </div>
+            <ul class="lp-hero__trials" aria-label="The three trials">
+              <li class="lp-hero__trial">
+                <a class="lp-trial-card" href="#trial-alt">
+                  <svg
+                    class="glyph lp-trial-card__glyph"
+                    viewBox="0 0 32 32"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <use href="#glyph-nameless"></use>
+                  </svg>
+                  <span class="lp-trial-card__number">Trial 1</span>
+                  <span class="lp-trial-card__title">Name the image</span>
+                </a>
+              </li>
+              <li class="lp-hero__trial">
+                <a class="lp-trial-card" href="#trial-tab">
+                  <svg
+                    class="glyph lp-trial-card__glyph"
+                    viewBox="0 0 32 32"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <use href="#glyph-poltergeist"></use>
+                  </svg>
+                  <span class="lp-trial-card__number">Trial 2</span>
+                  <span class="lp-trial-card__title">Follow the keys</span>
+                </a>
+              </li>
+              <li class="lp-hero__trial">
+                <a class="lp-trial-card" href="#trial-contrast">
+                  <svg
+                    class="glyph lp-trial-card__glyph"
+                    viewBox="0 0 32 32"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <use href="#glyph-faded"></use>
+                  </svg>
+                  <span class="lp-trial-card__number">Trial 3</span>
+                  <span class="lp-trial-card__title">Find the line</span>
+                </a>
+              </li>
+            </ul>
+            <a class="lp-hero__cue" href="#graveyard">Walk into the graveyard</a>
+          </section>
+        </main>
+        <footer class="lp-footer">
+          <p class="lp-footer__privacy">
+            The demo processes pages only in your browser: nothing is uploaded, and this site sets
+            no cookies.
+          </p>
+          <nav class="lp-footer__nav" aria-label="Project">
+            <ul class="lp-footer__links">
+              <li><a href="https://github.com/muhammadghiffari/a11y-ghost-hunt">Source code</a></li>
+              <li>
+                <a href="https://github.com/muhammadghiffari/a11y-ghost-hunt#readme"
+                  >About the project</a
+                >
+              </li>
+              <li>
+                <a href="https://github.com/muhammadghiffari/a11y-ghost-hunt/tree/main/docs"
+                  >Documentation</a
+                >
+              </li>
+              <li>
+                <a href="https://github.com/muhammadghiffari/a11y-ghost-hunt/blob/main/CREDITS.md"
+                  >Credits and licenses: fonts (SIL OFL), icons (ISC), axe-core (MPL 2.0)</a
+                >
+              </li>
+              <li>
+                <a href="https://github.com/muhammadghiffari/a11y-ghost-hunt/blob/main/LICENSE"
+                  >Code license (MIT)</a
+                >
+              </li>
+            </ul>
+          </nav>
+        </footer>
+      </div>
+    </div>
     <script type="module" src="/src/landing/main.tsx"></script>
   </body>
 </html>

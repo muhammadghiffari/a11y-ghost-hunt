@@ -1,14 +1,28 @@
-/* Self-hosted variable fonts, Latin subset, wght axis only, no italics (design-system.md).
-   One @font-face per family. Do not import the packages' index.css: it also declares latin-ext,
-   Vietnamese and Cyrillic faces. The system stacks in --font-display, --font-ui and --font-mono
-   are the fallbacks while a file loads or if it fails. Licenses: SIL OFL 1.1, see CREDITS.md. */
+/* Self-hosted fonts, Latin subset only, no italics (design-system.md). Do not import the packages'
+   index.css: it also declares latin-ext, Vietnamese and Cyrillic faces. The system stacks in
+   --font-display, --font-ui and --font-mono are the fallbacks while a file loads or if it fails.
+   Brand v2: the display face is Barlow Condensed, which ships static weights, so it has one face
+   per weight in use (700 and 800) instead of a variable wght file. Newsreader is retired.
+   Licenses: SIL OFL 1.1, see CREDITS.md. */
 @font-face {
-  font-family: 'Newsreader Variable';
+  font-family: 'Barlow Condensed';
   font-style: normal;
   font-display: swap;
-  font-weight: 200 800;
-  src: url('@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2')
-    format('woff2-variations');
+  font-weight: 700;
+  src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2')
+    format('woff2');
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;

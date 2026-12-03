@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="A11y Ghost Hunt">
   <!-- The app's mark: the header ghost (GhostMark.tsx) in --link on --surface-page, so it reads on
        light and dark tab bars. Static file, so the token values are written out. -->
-  <rect width="32" height="32" rx="7" fill="#0b0a12" />
+  <rect width="32" height="32" rx="7" fill="#05070b" />
   <path
-    fill="#7cffb2"
+    fill="#ff4d00"
     fill-rule="evenodd"
     d="M7 27V14.5a9 9 0 0 1 18 0V27l-3.6-2.7-2.7 2.7-2.7-2.7-2.7 2.7-2.7-2.7z M12.85 12.7a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6z M19.15 12.7a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6z"
   />

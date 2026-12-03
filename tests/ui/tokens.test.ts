@@ -7,7 +7,22 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const TOKENS_CSS = readFileSync(join(ROOT, 'src/ui/styles/tokens.css'), 'utf8');
-const DESIGN_SYSTEM = readFileSync(join(ROOT, '.kiro/steering/design-system.md'), 'utf8');
+/**
+ * The verified contrast table. Brand v2 (2026-12-03) changed the primitive values, and specs and
+ * steering are not edited from a build branch, so the table that matches tokens.css is the
+ * proposed replacement in docs/SPEC_CHANGES.md, under VERIFIED_HEADING. When the author moves it
+ * into .kiro/steering/design-system.md, point VERIFIED_SOURCE back there; the check is the same.
+ */
+const VERIFIED_SOURCE = 'docs/SPEC_CHANGES.md';
+const VERIFIED_HEADING = '### Verified contrast, brand v2 (proposed for design-system.md)';
+const VERIFIED_DOC = readFileSync(join(ROOT, VERIFIED_SOURCE), 'utf8');
+const VERIFIED_TABLE = ((): string => {
+  const start = VERIFIED_DOC.indexOf(VERIFIED_HEADING);
+  if (start < 0) return '';
+  const rest = VERIFIED_DOC.slice(start + VERIFIED_HEADING.length);
+  const next = rest.search(/^#/m);
+  return next < 0 ? rest : rest.slice(0, next);
+})();
 
 // --- Reading tokens.css (so a changed hex value is caught) ---
 
@@ -60,6 +75,27 @@ function contrast(foreground: string, background: string): number {
   const a = luminance(foreground);
   const b = luminance(background);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+/** Euclidean distance in OKLab (Björn Ottosson's matrices), from sRGB hex. */
+function oklabDistance(a: string, b: string): number {
+  const lab = (hex: string): [number, number, number] => {
+    const [r, g, bl] = [1, 3, 5].map((i) => channel(parseInt(hex.slice(i, i + 2), 16))) as [
+      number,
+      number,
+      number,
+    ];
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * bl);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl);
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ];
+  };
+  const [p, q] = [lab(a), lab(b)];
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }
 
 // --- The pair list: "Contrast pairs" in .kiro/steering/design-system.md, by semantic name ---
@@ -164,10 +200,11 @@ describe('design tokens', () => {
     expect(EXEMPT).toContain('--border-decor');
   });
 
-  it('matches the verified table in design-system.md within rounding', () => {
+  it('matches the verified table (brand v2, docs/SPEC_CHANGES.md) within rounding', () => {
+    expect(VERIFIED_TABLE, `${VERIFIED_HEADING} in ${VERIFIED_SOURCE}`).not.toBe('');
     const columns = ['--bg-0', '--bg-1', '--bg-2'] as const;
     const rows = [
-      ...DESIGN_SYSTEM.matchAll(
+      ...VERIFIED_TABLE.matchAll(
         /^\| ([a-z0-9-]+)(?: \*)?(?: \([^)]*\))? \| ([\d.]+) \| ([\d.]+) \| ([\d.]+) \|$/gm,
       ),
     ];
@@ -184,6 +221,21 @@ describe('design tokens', () => {
         );
       });
     }
+  });
+
+  it('keeps the action and link orange apart from every impact color (brand v2)', () => {
+    // Impact is never color alone (size, border style and a text label carry it), but the
+    // orange must not read as one of the impact colors either. Distance in OKLab, where about
+    // 0.02 is a just-noticeable difference; 0.08 asks for four times that. Measured on
+    // 2026-12-03: the closest pair is --action-bg-hover on --impact-critical, 0.098.
+    const failures: string[] = [];
+    for (const accent of ['--action-bg', '--action-bg-hover', '--link']) {
+      for (const impact of IMPACTS) {
+        const distance = oklabDistance(resolveHex(accent), resolveHex(impact));
+        if (distance < 0.08) failures.push(`${accent} vs ${impact}: ${distance.toFixed(3)}`);
+      }
+    }
+    expect(failures).toEqual([]);
   });
 
   it('declares the font tokens with system fallbacks (R5.5)', () => {

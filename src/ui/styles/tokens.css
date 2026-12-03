@@ -1,13 +1,15 @@
-/* Midnight Crypt tokens. Source of truth: .kiro/steering/design-system.md.
-   Components use the semantic roles at the bottom and --impact-* only. A re-skin edits primitives. */
+/* Design tokens. Structure: .kiro/steering/design-system.md. Brand v2 ("Lantern Night",
+   2026-12-03, proposed in docs/SPEC_CHANGES.md) re-skins the primitive values only: a near-black
+   night, hot orange lantern light, teal mist, bold condensed display type. The semantic roles at
+   the bottom are unchanged. Components use them and --impact-* only. */
 :root {
-  --bg-0: #0b0a12; /* page */
-  --bg-1: #14121f; /* panels */
-  --bg-2: #1e1b2e; /* raised surfaces, inputs */
-  --fg-0: #ede9f7; /* body text */
-  --fg-1: #b9b3cf; /* secondary text */
-  --accent: #7cffb2; /* ectoplasm green: links, primary buttons (dark text on it) */
-  --accent-2: #b79cff; /* violet: secondary highlights */
+  --bg-0: #05070b; /* night: the page ground */
+  --bg-1: #0c1118; /* panels, one step up from the night */
+  --bg-2: #151c26; /* raised surfaces, inputs */
+  --fg-0: #eef0f3; /* body text, moonlit white */
+  --fg-1: #b3bcc8; /* secondary text */
+  --accent: #ff4d00; /* lantern orange: primary buttons and links (dark text on it; white fails) */
+  --accent-2: #7de2f0; /* teal mist: highlights, the ghost's glow */
   --impact-critical: #ff6b81;
   --impact-serious: #ffa24d;
   --impact-moderate: #f4d35e;
@@ -27,10 +29,10 @@
 
 /* Added primitives (nothing above changes) */
 :root {
-  --fg-2: #8f89a8; /* muted text: captions, placeholders, helper text */
-  --line: #2e2a44; /* decorative hairline only, never the only boundary of a control */
-  --line-strong: #6b6590; /* control borders, marker outlines, unselected radios */
-  --accent-hover: #a5ffcb; /* hover fill for accent controls (dark text on it) */
+  --fg-2: #8c96a4; /* muted text: captions, placeholders, helper text */
+  --line: #1c2430; /* decorative hairline only, never the only boundary of a control */
+  --line-strong: #5f6b7b; /* control borders, marker outlines, unselected radios */
+  --accent-hover: #ff6a1a; /* hover fill for accent controls, a brighter flame (dark text on it) */
   --radius-sm: 6px; /* buttons, inputs, chips; --radius (12px) stays for panels */
   --space-12: 48px;
   --space-16: 64px;
@@ -40,18 +42,19 @@
   --dur-reveal: 500ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.45); /* popovers and marker labels only */
-  --font-display: 'Newsreader Variable', ui-serif, Georgia, 'Times New Roman', serif;
+  --font-display:
+    'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', ui-sans-serif, system-ui, sans-serif;
   --font-ui: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* Design-pass primitives (2026-12-03, proposed in docs/SPEC_CHANGES.md). Nothing above changes.
-   The two lights are the painted ghost's teal and the candle's amber (docs/ART_ASSETS.md). They
+   The two lights are the ghost's teal mist and the candle's orange flame (brand v2). They
    are decorative light only: never text, never an edge, never a signal. Components paint them
    through --light-* at no more than --light-max (tests/ui/light.test.ts proves the worst case). */
 :root {
-  --ghost-light: #5fd4c4;
-  --candle-light: #e8a25c;
+  --ghost-light: #7de2f0;
+  --candle-light: #ff6a1a;
   /* Type scale, after The Elements of Typographic Style: 14, 16, 18, 21, 24, 36, 48, 72 px. */
   --step--1: 0.875rem;
   --step-0: 1rem;
@@ -61,8 +64,8 @@
   --step-4: 2.25rem;
   --step-5: 3rem;
   --step-6: 4.5rem;
-  --tracking-display: -0.025em;
-  --tracking-tight: -0.015em;
+  --tracking-display: 0.005em; /* condensed capitals need air, not the serif's tightening */
+  --tracking-tight: 0.01em;
   --measure: 65ch;
   --space-10: 40px;
   --space-20: 80px;
