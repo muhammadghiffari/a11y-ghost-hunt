@@ -352,9 +352,16 @@ test.describe('spec 07 spike', () => {
         document.body.append(probe);
         const inlineStyleColor = getComputedStyle(probe).color;
         probe.remove();
+        const firstFamily = (el: Element | null): string =>
+          el === null
+            ? ''
+            : (getComputedStyle(el).fontFamily.split(',')[0] ?? '').replace(/"/g, '');
         return {
           inlineStyleColor,
           fontFaces: [...document.fonts].map((f) => `${f.family}: ${f.status}`),
+          // The display face (the h1) and the interface face (the body) the panel asks for.
+          displayFace: firstFamily(document.querySelector('h1')),
+          interfaceFace: firstFamily(document.body),
           motionChoice: localStorage.getItem('ghost-hunt-motion'),
           dataMotion: document.documentElement.dataset['motion'] ?? null,
         };
@@ -410,8 +417,12 @@ test.describe('spec 07 spike', () => {
       expect(pageSide).toBe('undefined');
       expect(panelSide.inlineStyleColor).toBe('rgb(1, 2, 3)');
       expect(panelSide.fontFaces).toEqual(
-        expect.arrayContaining(['Newsreader Variable: loaded', 'Geist Variable: loaded']),
+        expect.arrayContaining([
+          `${panelSide.displayFace}: loaded`,
+          `${panelSide.interfaceFace}: loaded`,
+        ]),
       );
+      expect(panelSide.fontFaces.filter((f) => f.endsWith(': error'))).toEqual([]);
       expect(panelSide.motionChoice).toBe('reduced');
       expect(panelSide.dataMotion).toBe('reduced');
       expect(violationsInPanel).toEqual([]);

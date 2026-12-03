@@ -140,7 +140,7 @@ const NOTICES = [
     source: `https://github.com/dequelabs/axe-core/tree/v${axePkg.version}`,
     files: ['LICENSE', 'LICENSE-3RD-PARTY.txt'],
   },
-  { pkg: '@fontsource-variable/newsreader', license: 'OFL-1.1', use: 'a font file in assets/', files: ['LICENSE'] },
+  { pkg: '@fontsource/barlow-condensed', license: 'OFL-1.1', use: 'font files in assets/', files: ['LICENSE'] },
   { pkg: '@fontsource-variable/geist', license: 'OFL-1.1', use: 'a font file in assets/', files: ['LICENSE'] },
   { pkg: '@fontsource-variable/geist-mono', license: 'OFL-1.1', use: 'a font file in assets/', files: ['LICENSE'] },
   { pkg: 'lucide-react', license: 'ISC', use: 'icons in the side panel bundle', files: ['LICENSE'] },
