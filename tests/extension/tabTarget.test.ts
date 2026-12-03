@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { RESTRICTED_SCHEMES } from '../../src/extension/constants';
+import { classifyTab, reportTarget } from '../../src/extension/tabTarget';
+
+describe('reportTarget (07-R5.2)', () => {
+  it('drops user info, query and fragment: the design example', () => {
+    expect(reportTarget('http://user:pw@localhost:3000/a/b?x=1#y', 1366)).toEqual({
+      ok: true,
+      value: { name: 'http://localhost:3000/a/b', width: 1366 },
+    });
+  });
+
+  it.each([
+    ['https://example.com/shop/cart', 'https://example.com/shop/cart'],
+    ['https://example.com', 'https://example.com/'],
+    ['https://EXAMPLE.com:443/A?b', 'https://example.com/A'],
+    ['http://[::1]:8080/p#x', 'http://[::1]:8080/p'],
+    ['https://caf\u00e9.test/men\u00fc', 'https://xn--caf-dma.test/men%C3%BC'],
+    ['https://example.com/a%3Fb', 'https://example.com/a%3Fb'],
+  ])('names %s as %s', (href, name) => {
+    expect(reportTarget(href, 800)).toEqual({ ok: true, value: { name, width: 800 } });
+  });
+
+  it('names a file page file:// plus its path', () => {
+    expect(reportTarget('file:///home/ada/page.html?draft#top', 1280)).toEqual({
+      ok: true,
+      value: { name: 'file:///home/ada/page.html', width: 1280 },
+    });
+    expect(reportTarget('file://server/share/x.html', 1280)).toEqual({
+      ok: true,
+      value: { name: 'file:///share/x.html', width: 1280 },
+    });
+  });
+
+  it.each([
+    [1366, 1366],
+    [1366.4, 1366],
+    [1366.5, 1367],
+    [0.4, 1],
+    [0, 1],
+    [-0, 1],
+    [-200, 1],
+    [Number.NaN, 1],
+    [Number.POSITIVE_INFINITY, 1],
+    [Number.NEGATIVE_INFINITY, 1],
+    [1e20, Number.MAX_SAFE_INTEGER],
+  ])('gives width %s as %s', (innerWidth, width) => {
+    const target = reportTarget('https://example.com/', innerWidth);
+    expect(target).toEqual({ ok: true, value: { name: 'https://example.com/', width } });
+  });
+
+  it.each(['', 'not a url', '/relative', 'http://exa mple.com', 'https://[::1'])(
+    'refuses %j without throwing',
+    (href) => {
+      expect(reportTarget(href, 1280)).toEqual({ ok: false, error: 'INVALID_URL' });
+    },
+  );
+});
+
+describe('classifyTab (07-R7.1)', () => {
+  it('has a restricted case for every scheme in RESTRICTED_SCHEMES', () => {
+    for (const scheme of RESTRICTED_SCHEMES) {
+      expect(classifyTab(`${scheme}//x/y`), scheme).toBe('restricted');
+      expect(classifyTab(`${scheme.toUpperCase()}//x/y`), scheme).toBe('restricted');
+    }
+  });
+
+  it.each([
+    // Each restricted scheme, as the browser shows it.
+    ['chrome://settings/', 'restricted'],
+    ['chrome-extension://abcdefghijklmnopabcdefghijklmnop/panel.html?tab=3', 'restricted'],
+    ['chrome-search://local-ntp/local-ntp.html', 'restricted'],
+    ['chrome-untrusted://print/', 'restricted'],
+    ['devtools://devtools/bundled/inspector.html', 'restricted'],
+    ['edge://extensions/', 'restricted'],
+    ['view-source:https://example.com/', 'restricted'],
+    ['about:blank', 'restricted'],
+    ['about:srcdoc', 'restricted'],
+    // The stores.
+    ['https://chromewebstore.google.com/', 'restricted'],
+    ['https://chromewebstore.google.com/detail/abc?hl=en', 'restricted'],
+    ['https://ChromeWebStore.Google.com./detail/abc', 'restricted'],
+    ['https://chrome.google.com/webstore/detail/abc', 'restricted'],
+    ['https://chrome.google.com/WebStore', 'restricted'],
+    ['http://chrome.google.com:8080/webstore', 'restricted'],
+    ['https://microsoftedge.microsoft.com/addons/detail/abc', 'restricted'],
+    ['https://u:p@microsoftedge.microsoft.com/addons', 'restricted'],
+    // Near misses of the stores are ordinary pages.
+    ['https://chrome.google.com/', 'auditable'],
+    ['https://chrome.google.com/intl/en/chrome/', 'auditable'],
+    ['https://microsoftedge.microsoft.com/', 'auditable'],
+    ['https://chromewebstore.google.com.evil.test/', 'auditable'],
+    ['https://evilchromewebstore.google.com/', 'auditable'],
+    ['https://google.com/webstore', 'auditable'],
+    // Ordinary pages, localhost and IP hosts included.
+    ['https://example.com/shop?x=1#y', 'auditable'],
+    ['http://localhost:3000/', 'auditable'],
+    ['http://127.0.0.1:5173/app/', 'auditable'],
+    ['http://[::1]:8080/', 'auditable'],
+    ['https://[2001:db8::1]/a', 'auditable'],
+    ['HTTPS://EXAMPLE.COM/', 'auditable'],
+    // Files.
+    ['file:///home/ada/page.html', 'file'],
+    ['file://server/share/x.html', 'file'],
+    // Every other scheme fails closed.
+    ['data:text/html,<h1>hi</h1>', 'restricted'],
+    ['blob:https://example.com/0b0c7d1e', 'restricted'],
+    ['javascript:alert(1)', 'restricted'],
+    ['ftp://example.com/a', 'restricted'],
+    ['ws://example.com/', 'restricted'],
+    ['mailto:ada@example.com', 'restricted'],
+    ['filesystem:https://example.com/temporary/a', 'restricted'],
+    ['moz-extension://x/panel.html', 'restricted'],
+    // Not visible or not a URL.
+    ['', 'unknown'],
+    ['not a url', 'unknown'],
+    ['example.com', 'unknown'],
+    ['http://exa mple.com', 'unknown'],
+  ] as const)('classifies %s as %s', (url, expected) => {
+    expect(classifyTab(url)).toBe(expected);
+  });
+
+  it('treats a URL it cannot see as unknown', () => {
+    expect(classifyTab(undefined)).toBe('unknown');
+  });
+});
