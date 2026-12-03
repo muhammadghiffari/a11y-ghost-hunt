@@ -412,6 +412,37 @@ describe('toRunnerPayload: properties', () => {
       { numRuns: numRuns(1000) },
     );
   }, 30_000);
+
+  it('Property 4: Ghost ids agree between the page and the panel', () => {
+    // Feature: 07-browser-extension, Property 4
+    // Validates: Requirements 2.5, 3.6
+    fc.assert(
+      fc.property(axeLikeResults, (results) => {
+        const { payload, elements } = toRunnerPayload(results, measurePlaceholder);
+        // What the panel lists, from the payload as it arrives over the port.
+        const listed = new Set(mapResults(json(payload)).ghosts.map((g) => g.id));
+        for (const id of elements.keys()) expect(listed.has(id)).toBe(true);
+
+        // Exactly the violation nodes with an element: for each, the id the panel gives that
+        // node on its own, with that node's element (the first one for a repeated id).
+        const expected = new Map<string, Element>();
+        for (const rule of results.violations) {
+          for (const node of rule.nodes) {
+            if (node.element === undefined || node.element === null) continue;
+            const alone = { ...results, violations: [{ ...rule, nodes: [node] }], incomplete: [] };
+            const ghosts = mapResults(
+              json(toRunnerPayload(alone, measurePlaceholder).payload),
+            ).ghosts;
+            expect(ghosts).toHaveLength(1);
+            const id = ghosts[0]?.id ?? '';
+            if (!expected.has(id)) expected.set(id, node.element);
+          }
+        }
+        expect(new Set(elements.keys())).toEqual(new Set(expected.keys()));
+        for (const [id, element] of expected) expect(elements.get(id)).toBe(element);
+      }),
+    );
+  });
 });
 
 describe('createBusyFlag (07-R2.6)', () => {
