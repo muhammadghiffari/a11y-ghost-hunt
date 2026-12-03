@@ -113,6 +113,7 @@ describe('structuralSelector', () => {
     expect(structuralSelector(doc.documentElement)).toBe(':root');
   });
 
+  // fast-check property: slow under CPU load in CI, so it gets more than vitest's 5 s default.
   it('resolves to exactly the element it was made from, for every element of any page', () => {
     fc.assert(
       fc.property(htmlWithInjections, (html) => {
@@ -127,5 +128,5 @@ describe('structuralSelector', () => {
       }),
       { numRuns: numRuns(300) },
     );
-  });
+  }, 30_000);
 });

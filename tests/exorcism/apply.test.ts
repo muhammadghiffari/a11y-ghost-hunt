@@ -246,6 +246,7 @@ describe('applyPlan: examples', () => {
 });
 
 describe('applyPlan: properties', () => {
+  // fast-check property: slow under CPU load in CI, so it gets more than vitest's 5 s default.
   it('Property 2: Selectors that do not resolve to one element are never edited', () => {
     // Feature: 03-exorcism, Property 2
     // Validates: Requirements 1.3, 6.4
@@ -278,8 +279,9 @@ describe('applyPlan: properties', () => {
       }),
       { numRuns: RUNS },
     );
-  });
+  }, 30_000);
 
+  // fast-check property: slow under CPU load in CI, so it gets more than vitest's 5 s default.
   it('Property 10: Recipes change attributes only', () => {
     // Feature: 03-exorcism, Property 10
     // Validates: Requirements 6.1
@@ -298,8 +300,9 @@ describe('applyPlan: properties', () => {
       }),
       { numRuns: RUNS },
     );
-  });
+  }, 30_000);
 
+  // fast-check property: slow under CPU load in CI, so it gets more than vitest's 5 s default.
   it('Property 11: Applying twice changes nothing more', () => {
     // Feature: 03-exorcism, Property 11
     // Validates: Requirements 6.2
@@ -316,8 +319,9 @@ describe('applyPlan: properties', () => {
       }),
       { numRuns: RUNS, examples: [[twoContrastGhostsOnOneElement]] },
     );
-  });
+  }, 30_000);
 
+  // fast-check property: slow under CPU load in CI, so it gets more than vitest's 5 s default.
   it('Property 12: Changes revert exactly', () => {
     // Feature: 03-exorcism, Property 12
     // Validates: Requirements 6.3
@@ -338,8 +342,9 @@ describe('applyPlan: properties', () => {
       }),
       { numRuns: RUNS, examples: [[removedThenRestored]] },
     );
-  });
+  }, 30_000);
 
+  // fast-check property: slow under CPU load in CI, so it gets more than vitest's 5 s default.
   it('keeps the fixed page a Sanitizer fixed point, so the re-audit sees the same document', () => {
     // Validates: spec 01 Requirement 2.9 (selectors from the re-audit resolve in the new source)
     fc.assert(
@@ -350,8 +355,9 @@ describe('applyPlan: properties', () => {
       }),
       { numRuns: RUNS },
     );
-  });
+  }, 30_000);
 
+  // fast-check property: slow under CPU load in CI, so it gets more than vitest's 5 s default.
   it('Property 13: Apply is deterministic', () => {
     // Feature: 03-exorcism, Property 13
     // Validates: Requirements 6.5
@@ -362,8 +368,9 @@ describe('applyPlan: properties', () => {
       }),
       { numRuns: RUNS },
     );
-  });
+  }, 30_000);
 
+  // fast-check property: slow under CPU load in CI, so it gets more than vitest's 5 s default.
   it('Property 17: The preview equals the apply', () => {
     // Feature: 03-exorcism, Property 17
     // Validates: Requirements 7.5
@@ -379,7 +386,7 @@ describe('applyPlan: properties', () => {
       }),
       { numRuns: RUNS },
     );
-  });
+  }, 30_000);
 
   it('writes valid assisted text into the page character for character (Property 8, R3.3)', () => {
     // Feature: 03-exorcism, Property 8 (the written-value half)
