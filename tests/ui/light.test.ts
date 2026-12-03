@@ -6,7 +6,7 @@ import { contrastRatio, parseColor, type Rgb } from '../../src/core/color';
 // Validates: Requirements 5.1 (spec 04): text and controls stay readable on the decorative light.
 //
 // The design pass paints two lights from the art: the ghost's teal (--light-ghost) and the
-// candle's amber (--light-candle). axe measures a gradient at one point at best, so the worst
+// candle's flame (--light-candle; orange since brand v2). axe measures a gradient at one point at best, so the worst
 // case is proven here from the CSS itself, like the fog in art.test.ts:
 // - every light is a `color-mix(in oklab, var(--light-*) <amount>, transparent)` layer, with an
 //   amount of at most --light-max;
@@ -182,9 +182,10 @@ describe('decorative light (design pass)', () => {
   it('records the worst numbers documented in docs/SPEC_CHANGES.md', () => {
     const at = (name: string, light: string, surface: string): number =>
       Number(contrastRatio(token(name), over(token(light), MAX, token(surface))).toFixed(2));
-    expect(at('--text-muted', '--light-ghost', '--surface-panel')).toBe(5.02);
-    expect(at('--border-control', '--light-ghost', '--surface-panel')).toBe(3.1);
-    expect(at('--text-muted', '--light-candle', '--surface-panel')).toBe(5.07);
-    expect(at('--border-control', '--light-candle', '--surface-panel')).toBe(3.12);
+    // Brand v2 numbers (docs/SPEC_CHANGES.md, "Brand v2"): teal mist and the orange flame.
+    expect(at('--text-muted', '--light-ghost', '--surface-panel')).toBe(5.66);
+    expect(at('--border-control', '--light-ghost', '--surface-panel')).toBe(3.13);
+    expect(at('--text-muted', '--light-candle', '--surface-panel')).toBe(5.97);
+    expect(at('--border-control', '--light-candle', '--surface-panel')).toBe(3.3);
   });
 });

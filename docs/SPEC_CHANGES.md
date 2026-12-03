@@ -276,3 +276,86 @@ Concept: a s√©ance chamber. The first screen stays the moonlit graveyard. The S√
 ### References used
 
 No reference images were attached to the brief, so no principle here comes from an image. The principles come from the written brief, the four assets in `public/art` (the ghost's teal glow and the candle's amber light became the two decorative lights) and the vendored skills: `frontend-design` (one plan reviewed against generic defaults; spend the boldness in one place; structure is information), `modern-web-guidance` (`typography`, `fluid-scaling`, `size-aware-styling`, `visual-effects`, `motion`, `browser-ui-theming`, `same-document-transitions`, `accessibility`) and `motion-design` (durations, the press and hover feedback, one orchestrated moment).
+
+# Proposed changes from brand v2 and the landing page (2026-12-03, branch `feat/brand-landing`)
+
+Input: the brief for brand v2 (re-skin the shared tokens, primitives only, toward the author's reference direction: near-black night, hot orange light, teal mist, bold condensed display type) and for the landing page (spec 06), extension-first. No reference file was attached, so the direction in the brief was used; nothing was taken from a reference page. Nothing in `.kiro/specs` or `.kiro/steering` was edited. Each row is a proposal for the author. "Built" means the code already does it.
+
+## Brand v2: "Lantern Night"
+
+### Design plan
+
+- **Subject and job.** A tool that turns each automated accessibility finding into a ghost on the element it haunts. The landing page explains the planned browser extension, lets people try the demo, and shows that the claims are checked.
+- **Palette (primitives).** Night `#05070B` (page), crypt `#0C1118` (panels), slab `#151C26` (raised), moonlit white `#EEF0F3`, ash `#B3BCC8`, smoke `#8C96A4`; lantern orange `#FF4D00` and flame `#FF6A1A` (action, hover); teal mist `#7DE2F0` (highlight, the ghost's light); hairline `#1C2430`, control edge `#5F6B7B`; focus white. Impact colors unchanged.
+- **Type roles.** Display: Barlow Condensed 800 (page title, landing headline) and 700 (section headings, wordmark, names, numbers), set in capitals for the page title, section headings and the wordmark. Text: Geist. Evidence: Geist Mono. Three families; Newsreader is retired.
+- **Principles.** (1) One night: a single dark ground, the painted graveyard at the top, fog and candle light lower down, no boxed sections. (2) Light means action: orange marks what you can press or follow; teal is the ghost's glow; impact keeps its own palette and never relies on color alone. (3) The boldness is spent in one place, the condensed headline over the moonlit scene; everything else is quiet and left-aligned.
+- **Review of the plan against the brief.** A near-black ground with one bright vermilion accent is a known default of generated pages (frontend-design skill, trait 2). The brief pins this direction, so it stays; what keeps it specific is the painted scene, the second light (teal mist from the ghost and the art) and the condensed capitals. Changed after the review: no tracked-out capital eyebrow above headings (headings carry the capitals), no arrows appended to links, numbers only on the install steps (a real sequence), monospace only for evidence (snippets, ratios, commands, "Recorded").
+
+### What "primitives only" means here
+
+The semantic block is unchanged, so `--link` and `--action-bg` both still read `--accent`.
+
+| Where | Proposal | Status | Reason |
+|---|---|---|---|
+| `src/ui/styles/tokens.css`, semantic roles | Bind `--link` to `--accent-2` (teal mist) so links are teal and only actions are orange. Pairs: teal on page 13.45, panel 12.63, raised 11.43. | Not built | The brief asks for teal links and orange actions, and also for primitives only. Both cannot hold while `--link` and `--action-bg` share a primitive, so links are orange (6.06, 5.69, 5.15) and underlined, and buttons are filled. |
+| Same | Add a primitive `--ecto: #7CFFB2` and a role `--state-pass: var(--ecto)` for "fixed" and "pass" states, with pairs on the three surfaces (16.13, 15.15, 13.71) and `--action-fg` on it (16.13). | Not built | Ectoplasm green was `--accent`. Once `--accent` is orange no primitive is green, and no role means "pass". Today "Banished", "Passes" and "fixed" are said in text and shape (labels, a solid edge against a dashed one); none needs a color. |
+| `src/ui/styles/components.css`, `.diff__row--add` | Additions use `--highlight` (teal) instead of `--link`. | Built | With an orange `--link`, additions and removals (`--impact-critical`) were both warm red-orange. The `+` and `-` marks stay the signal. |
+| `steering/design-system.md`, Tokens | Replace the primitive values with the ones above and the font token with `'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', ui-sans-serif, system-ui, sans-serif`; `--tracking-display: 0.005em`, `--tracking-tight: 0.01em`. | Built (tokens.css) | Condensed capitals need a little air, not the serif's negative tracking. |
+
+### Verified contrast, brand v2 (proposed for design-system.md)
+
+Computed 2026-12-03 with the WCAG 2.x formula from `tokens.css`; `tests/ui/tokens.test.ts` checks every row against `tokens.css` within 0.011. Columns: on bg-0, on bg-1, on bg-2.
+
+| Token | on bg-0 | on bg-1 | on bg-2 |
+|---|---|---|---|
+| fg-0 | 17.66 | 16.59 | 15.00 |
+| fg-1 | 10.51 | 9.87 | 8.93 |
+| fg-2 | 6.73 | 6.32 | 5.72 |
+| accent | 6.06 | 5.69 | 5.15 |
+| accent-hover | 7.04 | 6.61 | 5.98 |
+| accent-2 | 13.45 | 12.63 | 11.43 |
+| impact-critical | 7.37 | 6.92 | 6.26 |
+| impact-serious | 10.11 | 9.49 | 8.59 |
+| impact-moderate | 13.75 | 12.92 | 11.69 |
+| impact-minor | 12.41 | 11.66 | 10.55 |
+| focus | 20.16 | 18.94 | 17.13 |
+| line-strong (UI boundary) | 3.72 | 3.49 | 3.16 |
+| line (decorative, exempt) | 1.29 | 1.21 | 1.10 |
+
+Dark text (`--bg-0`) on a filled color: accent 6.06, accent-hover 7.04, accent-2 13.45, critical 7.37, serious 10.11, moderate 13.75, minor 12.41. White on `#FF4D00` is 3.33 and fails AA, so text on orange fills is always `--action-fg` (the night).
+
+### Every color pair that changed (before on main, after brand v2)
+
+| Pair (on bg-0 / bg-1 / bg-2 unless named) | Before | After |
+|---|---|---|
+| `--text-primary` (fg-0) | 16.50 / 15.49 / 14.06 | 17.66 / 16.59 / 15.00 |
+| `--text-secondary` (fg-1) | 9.76 / 9.16 / 8.32 | 10.51 / 9.87 / 8.93 |
+| `--text-muted` (fg-2) | 5.92 / 5.56 / 5.04 | 6.73 / 6.32 / 5.72 |
+| `--link`, `--action-bg` (accent) | 15.76 / 14.79 / 13.43 | 6.06 / 5.69 / 5.15 |
+| `--action-bg-hover` (accent-hover) | 16.66 / 15.64 / 14.20 | 7.04 / 6.61 / 5.98 |
+| `--highlight` (accent-2) | 8.64 / 8.11 / 7.36 | 13.45 / 12.63 / 11.43 |
+| `--impact-critical` | 7.19 / 6.75 / 6.13 | 7.37 / 6.92 / 6.26 |
+| `--impact-serious` | 9.87 / 9.27 / 8.41 | 10.11 / 9.49 / 8.59 |
+| `--impact-moderate` | 13.43 / 12.61 / 11.45 | 13.75 / 12.92 / 11.69 |
+| `--impact-minor` | 12.12 / 11.38 / 10.33 | 12.41 / 11.66 / 10.55 |
+| `--focus-ring` | 19.69 / 18.49 / 16.78 | 20.16 / 18.94 / 17.13 |
+| `--border-control` (line-strong) | 3.65 / 3.42 / 3.11 | 3.72 / 3.49 / 3.16 |
+| `--border-decor` (line, exempt) | 1.44 / 1.35 / 1.22 | 1.29 / 1.21 / 1.10 |
+| `--action-fg` on `--action-bg` / hover | 15.76 / 16.66 | 6.06 / 7.04 |
+| `--action-fg` on critical / serious / moderate / minor | 7.19 / 9.87 / 13.43 / 12.12 | 7.37 / 10.11 / 13.75 / 12.41 |
+| Hero scrim over white, `--text-primary` at 85 / 88 / 92% | 11.10 / 12.40 / 13.85 | 12.22 / 13.46 / 15.10 |
+| Hero scrim over white, `--text-secondary` at 85 / 88 / 92% | 6.57 / 7.33 / 8.19 | 7.27 / 8.01 / 8.99 |
+| Hero scrim over white, `--text-muted` at 85% (not used there) | 3.98 | 4.66 |
+| Fog worst case: muted / secondary / control edge / critical | 5.01 / 8.26 / 3.09 / 6.09 | 5.79 / 9.04 / 3.20 / 6.34 |
+| Ghost light on a panel: muted / control edge | 5.02 / 3.10 | 5.66 / 3.13 |
+| Candle light on a panel: muted / control edge | 5.07 / 3.12 | 5.97 / 3.30 |
+
+Distinguishability (OKLab distance, about 0.02 is just noticeable): orange `#FF4D00` against critical 0.103, serious 0.162, moderate 0.278, minor 0.355; flame `#FF6A1A` against critical 0.098, serious 0.115. The accent did not collide with serious amber, so nothing was shifted. `tests/ui/tokens.test.ts` keeps every action and link color at least 0.08 from every impact color. Teal mist against `--impact-minor` is 0.053: close, see the open row below.
+
+| Where | Proposal | Status | Reason |
+|---|---|---|---|
+| `steering/design-system.md`, Typography | Replace the role table: display Barlow Condensed 800 for the page title and the landing headline, 700 for section headings, the wordmark, demo names, the Haunting Level figure and the verdict; capitals (CSS `text-transform`) on the page title, section headings and the wordmark. Package `@fontsource/barlow-condensed` 5.3.0 (static faces), files `barlow-condensed-latin-700-normal.woff2` and `-800-`. | Built | The direction names Barlow Condensed 700 and 800. Barlow has tabular figures, so the meter digits keep one width (checked in Chromium on 2026-12-03, see the landing measurements). |
+| `steering/tech.md`, Stack | Replace `@fontsource-variable/newsreader` with `@fontsource/barlow-condensed` (OFL-1.1, no install script). | Built (code); `package.json` still lists Newsreader | The brief allows package edits for Barlow only, so the unused Newsreader package is still a dependency. Nothing imports it and no Newsreader file is built. Remove it in a follow-up. |
+| Font payload | Before: Newsreader 58,084 + Geist 29,400 + Geist Mono 23,128 = 110,612 bytes. After: Barlow 700 22,444 + Barlow 800 22,464 + Geist + Geist Mono = 97,436 bytes, 13,176 fewer. | Built | Measured on the package files; the app's privacy e2e measures the served files. |
+| `app/index.html` `theme-color` | Change `#0b0a12` to `#05070b`. | Not built | `app/index.html` was outside the files this brief allowed; the browser bar is one step lighter than the page. |
+| Teal mist against `--impact-minor` | Keep `#7DE2F0` as the brief proposes, or move it greener (for example `#74E8D8`) if the selected-marker halo on a minor marker reads as one color. | Open | Selection is shown by the halo's presence and size, not its hue, and impact is never color alone. |

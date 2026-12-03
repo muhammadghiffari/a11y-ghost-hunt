@@ -4,13 +4,15 @@ A11y Ghost Hunt is MIT-licensed (see LICENSE). It ships the following third-part
 
 ## Fonts (SIL Open Font License 1.1)
 
-Self-hosted from the same origin, Latin subset, variable `wght` files, via the `@fontsource-variable/*` packages at version 5.3.0.
+Self-hosted from the same origin, Latin subset only.
 
-- **Newsreader**: Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
-- **Geist**: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
-- **Geist Mono**: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
+- **Barlow Condensed** (display, weights 700 and 800, static files): Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow). From `@fontsource/barlow-condensed` 5.3.0 (license `OFL-1.1` in the npm metadata; the package has no install script).
+- **Geist** (variable `wght` file): Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font). From `@fontsource-variable/geist` 5.3.0.
+- **Geist Mono** (variable `wght` file): Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font). From `@fontsource-variable/geist-mono` 5.3.0.
 
-These Font Software files are licensed under the SIL Open Font License, Version 1.1. The license text is in each package's `LICENSE` file under `node_modules/@fontsource-variable/<family>/` and at https://openfontlicense.org. The fonts are not sold on their own, and their names are not used to endorse this project.
+These Font Software files are licensed under the SIL Open Font License, Version 1.1. The license text is in each package's `LICENSE` file under `node_modules/@fontsource/barlow-condensed/` and `node_modules/@fontsource-variable/<family>/`, and at https://openfontlicense.org. The fonts are not sold on their own, and their names are not used to endorse this project.
+
+Newsreader (Copyright 2020 The Newsreader Project Authors, OFL 1.1) was the display face until brand v2 (2026-12-03). It is no longer built into the app or the landing page.
 
 ## Icons (ISC, with some MIT icons from Feather)
 

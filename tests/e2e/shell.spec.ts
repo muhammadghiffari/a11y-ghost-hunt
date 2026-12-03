@@ -269,7 +269,13 @@ test.describe('shell structure and focus', () => {
         .filter((f) => f.status === 'loaded')
         .map((f) => f.family.replace(/"/g, '')),
     );
-    expect(faces.sort()).toEqual(['Geist Mono Variable', 'Geist Variable', 'Newsreader Variable']);
+    // Brand v2: Barlow Condensed is static, one face per weight in use (700 and 800).
+    expect(faces.sort()).toEqual([
+      'Barlow Condensed',
+      'Barlow Condensed',
+      'Geist Mono Variable',
+      'Geist Variable',
+    ]);
     const families = await page.evaluate(() => ({
       body: getComputedStyle(document.body).fontFamily,
       h1: getComputedStyle(document.querySelector('h1') as Element).fontFamily,
@@ -277,7 +283,7 @@ test.describe('shell structure and focus', () => {
       scheme: getComputedStyle(document.documentElement).colorScheme,
     }));
     expect(families.body).toContain('Geist Variable');
-    expect(families.h1).toContain('Newsreader Variable');
+    expect(families.h1).toContain('Barlow Condensed');
     expect(families.paste).toContain('Geist Mono Variable');
     expect(families.scheme).toBe('dark');
   });
@@ -298,7 +304,8 @@ test.describe('privacy', () => {
     for (const url of log.all()) expect(new URL(url).origin, url).toBe(origin);
 
     const fontUrls = log.all().filter((u) => u.endsWith('.woff2'));
-    expect(fontUrls).toHaveLength(3);
+    // Geist, Geist Mono, and Barlow Condensed 700 and 800 (brand v2; Newsreader is retired).
+    expect(fontUrls).toHaveLength(4);
     let total = 0;
     for (const url of fontUrls) total += (await (await page.request.get(url)).body()).length;
     test.info().annotations.push({ type: 'font bytes', description: String(total) });
