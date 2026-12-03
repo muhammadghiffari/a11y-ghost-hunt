@@ -19,7 +19,7 @@ export function MotionToggle(props: MotionToggleProps) {
         aria-describedby={props.lockedBySystem ? 'motion-locked' : undefined}
         onClick={props.onToggle}
       >
-        <Wind {...ICON_PROPS} />
+        <Wind {...ICON_PROPS} className="motion-toggle__icon" />
         <span>Reduce motion</span>
         {/* Shape cue for the pressed state: an empty box, or a box with a check. */}
         <span className="motion-toggle__box" aria-hidden="true">

@@ -174,6 +174,94 @@ test.describe('shell structure and focus', () => {
     }
   });
 
+  test('the nav links to every section that exists, in two header rows at most at 375 px (R1.2)', async ({
+    page,
+  }) => {
+    const nav = page.getByRole('navigation', { name: 'On this page' });
+    /** The header's visible items grouped into rows by their vertical center. */
+    const headerRows = (): Promise<number> =>
+      page.evaluate(() => {
+        const items = document.querySelectorAll('.page-nav__link, .wordmark, .motion-toggle');
+        const centers = [...items].map((el) => {
+          const r = el.getBoundingClientRect();
+          return r.top + r.height / 2;
+        });
+        const rows: number[] = [];
+        for (const c of centers) if (!rows.some((row) => Math.abs(row - c) < 12)) rows.push(c);
+        return rows.length;
+      });
+    /** Each link's text, and whether the element it points at is on the page. */
+    const links = (): Promise<Array<[string, boolean]>> =>
+      nav
+        .getByRole('link')
+        .evaluateAll((as) =>
+          as.map((a) => [
+            a.textContent ?? '',
+            document.querySelector(a.getAttribute('href') ?? '#none') !== null,
+          ]),
+        );
+
+    await open(page, 375);
+    // First run: only the sections that exist yet.
+    expect(await links()).toEqual([
+      ['Séance Table', true],
+      ['Haunted Page', true],
+    ]);
+    expect(await headerRows()).toBeLessThanOrEqual(2);
+
+    await page.getByRole('button', { name: 'Haunt the Cursed Bakery', exact: true }).click();
+    await expect(page.locator('#audit-status')).toContainText('Audit finished', {
+      timeout: 15_000,
+    });
+    expect(await links()).toEqual([
+      ['Séance Table', true],
+      ['Haunted Page', true],
+      ['Ledger', true],
+      ['Exorcism', true],
+    ]);
+    expect(await headerRows()).toBeLessThanOrEqual(2);
+    // The skip link is followed by the nav, then the toggle (R1.2), and the screen shows them in
+    // the same order, row by row (R1.3).
+    for (const width of [375, 1280] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      const sequence = await page.evaluate(() =>
+        [
+          ...document.querySelectorAll<HTMLElement>(
+            '.skip-link, .site-header a, .site-header button',
+          ),
+        ].map((el) => {
+          const r = el.getBoundingClientRect();
+          return { text: el.textContent?.trim() ?? '', y: r.top + r.height / 2, x: r.left };
+        }),
+      );
+      expect(sequence.map((s) => s.text)).toEqual([
+        'Skip to main content',
+        'Séance Table',
+        'Haunted Page',
+        'Ledger',
+        'Exorcism',
+        'Reduce motion',
+      ]);
+      const onScreen = sequence.slice(1); // the skip link is off screen until it has focus
+      const reading = [...onScreen].sort((a, b) =>
+        Math.abs(a.y - b.y) < 12 ? a.x - b.x : a.y - b.y,
+      );
+      expect(
+        reading.map((s) => s.text),
+        `${String(width)} px`,
+      ).toEqual(onScreen.map((s) => s.text));
+    }
+    await page.setViewportSize({ width: 375, height: 900 });
+    await nav.getByRole('link', { name: 'Ledger' }).click();
+    await expect(page).toHaveURL(/#ledger$/);
+    await expect(page.getByRole('region', { name: 'Ledger' })).toBeInViewport();
+
+    for (const width of [768, 1280] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await headerRows(), `${String(width)} px`).toBeLessThanOrEqual(width >= 1024 ? 1 : 2);
+    }
+  });
+
   test('the self-hosted fonts load and the tokens resolve', async ({ page }) => {
     await open(page, 1280);
     const faces = await page.evaluate(() =>
