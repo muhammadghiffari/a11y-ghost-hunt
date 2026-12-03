@@ -1,6 +1,74 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { RESTRICTED_SCHEMES } from '../../src/extension/constants';
 import { classifyTab, reportTarget } from '../../src/extension/tabTarget';
+import { pageUrl } from '../extensionArbitraries';
+
+function parse(text: string): URL | null {
+  try {
+    return new URL(text);
+  } catch {
+    return null;
+  }
+}
+
+/** Viewport widths, including the ones a broken page or a test could hand over. */
+const innerWidth = fc.oneof(
+  { weight: 3, arbitrary: fc.integer({ min: 1, max: 8000 }) },
+  { weight: 2, arbitrary: fc.double() },
+  {
+    weight: 1,
+    arbitrary: fc.constantFrom(
+      0,
+      -0,
+      0.49,
+      0.5,
+      1.5,
+      -1,
+      1e20,
+      Number.MAX_SAFE_INTEGER,
+      Number.MAX_SAFE_INTEGER + 2,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+    ),
+  },
+);
+
+describe('reportTarget: properties', () => {
+  it('Property 7: The report target is origin plus path at a positive whole width', () => {
+    // Feature: 07-browser-extension, Property 7
+    // Validates: Requirements 5.2
+    fc.assert(
+      fc.property(pageUrl, innerWidth, (href, width) => {
+        // A throw fails the property, so "never throws" needs no extra assertion.
+        const target = reportTarget(href, width);
+        const url = parse(href);
+        if (url === null) {
+          expect(target).toEqual({ ok: false, error: 'INVALID_URL' });
+          return;
+        }
+        if (!target.ok) throw new Error(`no target for ${href}`);
+        const { name, width: whole } = target.value;
+
+        const expected =
+          url.protocol === 'file:' ? `file://${url.pathname}` : url.origin + url.pathname;
+        expect(name).toBe(expected);
+        expect(name).not.toContain('?');
+        expect(name).not.toContain('#');
+        // The part before the path is scheme, host and port only: user info would need an "@".
+        expect(name.endsWith(url.pathname)).toBe(true);
+        expect(name.slice(0, name.length - url.pathname.length)).not.toContain('@');
+
+        expect(Number.isSafeInteger(whole)).toBe(true);
+        expect(whole).toBeGreaterThanOrEqual(1);
+        if (Number.isFinite(width) && width >= 1 && width <= Number.MAX_SAFE_INTEGER) {
+          expect(Math.abs(whole - width)).toBeLessThanOrEqual(0.5);
+        }
+      }),
+    );
+  });
+});
 
 describe('reportTarget (07-R5.2)', () => {
   it('drops user info, query and fragment: the design example', () => {
