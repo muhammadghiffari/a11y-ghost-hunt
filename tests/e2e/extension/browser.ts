@@ -1,7 +1,13 @@
 // Helpers for the extension e2e tests (spec 07): a persistent Chromium context with an unpacked
 // extension, fixture pages served with context.route (no server), and pixel reads from a
 // screenshot (the Overlay's shadow root is closed, so tests look at pixels, not nodes).
+import { resolve } from 'node:path';
 import { chromium, expect, type BrowserContext, type Page, type Worker } from '@playwright/test';
+
+/** The e2e build (`npm run build:ext:e2e`), which every extension test loads. */
+export const E2E_BUILD_DIR = resolve('node_modules/.cache/ext-e2e');
+/** A release build for comparisons; the real release goes to dist-ext/ (`npm run build:ext`). */
+export const RELEASE_BUILD_DIR = resolve('node_modules/.cache/ext-release');
 
 /** Two ports of the test host, which the e2e build has a host permission for. */
 export const HOST_A = 'http://127.0.0.1:41731';
@@ -84,15 +90,37 @@ export async function servePages(
   });
 }
 
-/** Opens `chrome-extension://<id>/<path>` as a page of the context. */
+/**
+ * Opens `chrome-extension://<id>/<path>` as a page of the context, the way tests open the side
+ * panel (spike S1: the real side panel cannot be opened without a click). The page records
+ * every `securitypolicyviolation` event from its first script on (`cspViolations`).
+ */
 export async function openExtensionPage(
   context: BrowserContext,
   extensionId: string,
   path: string,
 ): Promise<Page> {
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    const list: string[] = [];
+    Object.defineProperty(window, '__cspViolations', { value: list });
+    document.addEventListener(
+      'securitypolicyviolation',
+      (e) => {
+        list.push(`${e.violatedDirective} ${e.blockedURI}`);
+      },
+      true,
+    );
+  });
   await page.goto(`chrome-extension://${extensionId}/${path}`);
   return page;
+}
+
+/** The policy violations an extension page opened with openExtensionPage has seen. */
+export function cspViolations(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () => (window as unknown as { __cspViolations?: string[] }).__cspViolations ?? ['no record'],
+  );
 }
 
 export type Rgba = [number, number, number, number];

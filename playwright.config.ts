@@ -15,7 +15,25 @@ export default defineConfig({
     baseURL: `http://localhost:${String(PORT)}`,
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      testIgnore: /[\\/]e2e[\\/]extension[\\/]/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    // Spec 07: the browser extension. Its tests launch their own persistent context with the e2e
+    // build (tests/e2e/extension/browser.ts), which extension-setup builds first.
+    {
+      name: 'extension-setup',
+      testDir: 'tests/e2e/extension',
+      testMatch: /build\.setup\.ts$/,
+    },
+    {
+      name: 'extension',
+      testDir: 'tests/e2e/extension',
+      dependencies: ['extension-setup'],
+    },
+  ],
   webServer: {
     command: `npx vite build --outDir ${OUT_DIR} --emptyOutDir && npx vite preview --outDir ${OUT_DIR} --port ${String(PORT)} --strictPort`,
     env: { VITE_BASE: BASE, VITE_E2E_HARNESS: '1' },

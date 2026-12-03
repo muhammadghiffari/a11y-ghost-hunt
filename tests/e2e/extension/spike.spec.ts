@@ -1,15 +1,25 @@
 // Spec 07 task 0: the extension spike. It measures, in this browser, the four risky parts of
 // design.md before anything is built on them: S1 Playwright and the side panel, S2 a strict
-// Content-Security-Policy, S3 a stand-in for the activeTab click, S4 frames and shadow roots.
-// Every measured value is printed with a "[spike Sn]" prefix; docs/EXTENSION_LOG.md records
-// them. Tasks 1 to 3 replace the throwaway extension and keep this test green.
+// Content-Security-Policy, S3 a stand-in for the activeTab click, S4 frames and shadow roots,
+// and the extras S5 to S7. Every measured value is printed with a "[spike Sn]" prefix;
+// docs/EXTENSION_LOG.md records them.
+//
+// Task 1 replaced the throwaway extension with the real builds (scripts/build-ext.mjs, run by
+// build.setup.ts): the real manifest, service worker, panel page and axe-core copy. The panel
+// page is the real one; the test drives the pipeline from it with a small driver (installDriver)
+// that makes the chrome.* calls the panel will make in task 2.9. The probe content script
+// (spikeProbe.ts) stands in for content.js until task 2.6.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { expect, test, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { checkReleaseBundle, type BundleFile } from '../../../src/extension/release';
 import {
   CROSS,
+  E2E_BUILD_DIR,
   HOST_A,
   HOST_B,
+  RELEASE_BUILD_DIR,
+  cspViolations,
   launchWithExtension,
   loaded,
   near,
@@ -17,20 +27,7 @@ import {
   readPixels,
   servePages,
 } from './browser';
-import { spikeCheckReleaseBundle, writeSpikeExtension, type BundleFile } from './spikeExtension';
-
-// Only the chrome.* calls these tests make from evaluate(); @types/chrome comes with task 1.1.
-interface TestChrome {
-  tabs: {
-    query(query: { url?: string }): Promise<Array<{ id?: number; url?: string }>>;
-  };
-  sidePanel: {
-    setOptions(options: { tabId: number; path: string; enabled: boolean }): Promise<void>;
-    getOptions(options: { tabId: number }): Promise<{ path?: string; enabled?: boolean }>;
-    open(options: { tabId: number }): Promise<void>;
-  };
-}
-declare const chrome: TestChrome;
+import { probeCopy } from './spikeProbe';
 
 interface RuleSummary {
   id: string;
@@ -49,14 +46,14 @@ interface HauntResult {
   message?: string;
 }
 type InjectResult = { ok: true; frameIds: number[] } | { ok: false; message: string };
-interface SpikePanel {
+interface SpikeDriver {
   inject(allFrames: boolean): Promise<InjectResult>;
   haunt(): Promise<HauntResult>;
-  tabUrl(): Promise<{ ok: boolean; url?: string | null; message?: string }>;
-  cspViolations(): Array<{ directive: string; blocked: string }>;
+  tabUrl(): Promise<{ ok: boolean; url: string | null; message?: string }>;
   disconnects(): number;
 }
 
+// Copies of the real builds with the probe added (spikeProbe.ts); the builds stay as they are.
 const OUT = resolve('node_modules/.cache/ext-spike');
 const RELEASE_DIR = join(OUT, 'release');
 const E2E_DIR = join(OUT, 'e2e');
@@ -125,21 +122,98 @@ function record(question: string, data: unknown): void {
   console.log(`[spike ${question}] ${JSON.stringify(data)}`);
 }
 
-function panelApi(panel: Page): Promise<void> {
-  return expect
-    .poll(() => panel.evaluate(() => document.documentElement.dataset['spikeReady']))
-    .toBe('true');
+/**
+ * Gives the real panel page (opened as a tab) the calls the panel makes in task 2.9: inject
+ * axe-core and the probe with executeScript({ files }), connect a port to frame 0, post haunt
+ * with a run id and wait for the answer with that run id.
+ */
+async function installDriver(panel: Page): Promise<void> {
+  await panel.waitForSelector('h1');
+  await panel.evaluate(() => {
+    const tabId = Number(new URLSearchParams(location.search).get('tab'));
+    const text = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+    let port: chrome.runtime.Port | null = null;
+    let disconnects = 0;
+    const driver = {
+      async inject(allFrames: boolean) {
+        const target: chrome.scripting.InjectionTarget = allFrames
+          ? { tabId, allFrames: true }
+          : { tabId, frameIds: [0] };
+        try {
+          const results = await chrome.scripting.executeScript({
+            target,
+            files: ['axe.min.js', 'probe.js'],
+          });
+          return { ok: true, frameIds: results.map((r) => r.frameId).sort((a, b) => a - b) };
+        } catch (e) {
+          return { ok: false, message: text(e) };
+        }
+      },
+      haunt() {
+        return new Promise((resolve) => {
+          if (port === null) {
+            port = chrome.tabs.connect(tabId, { name: 'ghost-hunt-panel', frameId: 0 });
+            port.onDisconnect.addListener(() => {
+              disconnects += 1;
+              port = null;
+            });
+          }
+          const current = port;
+          const runId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+            b.toString(16).padStart(2, '0'),
+          ).join('');
+          const timer = setTimeout(() => {
+            resolve({ type: 'timeout', violations: [], incomplete: [], marker: null });
+          }, 30_000);
+          const onMessage = (message: { runId?: unknown }): void => {
+            if (message.runId !== runId) return;
+            clearTimeout(timer);
+            current.onMessage.removeListener(onMessage);
+            resolve(message);
+          };
+          current.onMessage.addListener(onMessage);
+          current.postMessage({ type: 'haunt', runId });
+        });
+      },
+      async tabUrl() {
+        try {
+          const tab = await chrome.tabs.get(tabId);
+          return { ok: true, url: tab.url ?? null };
+        } catch (e) {
+          return { ok: false, url: null, message: text(e) };
+        }
+      },
+      disconnects: () => disconnects,
+    };
+    Object.defineProperty(window, '__spike', { value: driver, configurable: true });
+  });
 }
 
 function inject(panel: Page, allFrames: boolean): Promise<InjectResult> {
   return panel.evaluate(
-    (all) => (window as unknown as { spike: SpikePanel }).spike.inject(all),
+    (all) => (window as unknown as { __spike: SpikeDriver }).__spike.inject(all),
     allFrames,
   );
 }
 
 function haunt(panel: Page): Promise<HauntResult> {
-  return panel.evaluate(() => (window as unknown as { spike: SpikePanel }).spike.haunt());
+  return panel.evaluate(() => (window as unknown as { __spike: SpikeDriver }).__spike.haunt());
+}
+
+function disconnects(panel: Page): Promise<number> {
+  return panel.evaluate(() =>
+    (window as unknown as { __spike: SpikeDriver }).__spike.disconnects(),
+  );
+}
+
+function tabUrl(panel: Page): Promise<{ ok: boolean; url: string | null; message?: string }> {
+  return panel.evaluate(() => (window as unknown as { __spike: SpikeDriver }).__spike.tabUrl());
+}
+
+async function openPanel(context: BrowserContext, extensionId: string, tabId: number) {
+  const panel = await openExtensionPage(context, extensionId, `panel.html?tab=${String(tabId)}`);
+  await installDriver(panel);
+  return panel;
 }
 
 async function tabIdOf(worker: Worker, url: string): Promise<number> {
@@ -156,17 +230,20 @@ function targetsOf(rules: RuleSummary[], id: string): unknown[][] {
   return rules.filter((r) => r.id === id).flatMap((r) => r.nodes.map((n) => n.target));
 }
 
-function bundleFiles(dir: string): BundleFile[] {
-  const out: BundleFile[] = [];
+function bundle(dir: string): { manifest: unknown; files: BundleFile[] } {
+  const files: BundleFile[] = [];
   const walk = (d: string): void => {
     for (const name of readdirSync(d).sort()) {
       const full = join(d, name);
       if (statSync(full).isDirectory()) walk(full);
-      else out.push({ path: relative(dir, full), text: readFileSync(full, 'latin1') });
+      else files.push({ path: relative(dir, full), text: readFileSync(full, 'latin1') });
     }
   };
   walk(dir);
-  return out;
+  return {
+    manifest: JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as unknown,
+    files,
+  };
 }
 
 async function openTestPage(
@@ -181,9 +258,13 @@ async function openTestPage(
 
 test.describe('spec 07 spike', () => {
   test.beforeAll(() => {
-    writeSpikeExtension(RELEASE_DIR, 'release');
-    writeSpikeExtension(E2E_DIR, 'e2e');
-    writeSpikeExtension(ALL_URLS_DIR, 'all-urls');
+    probeCopy(RELEASE_BUILD_DIR, RELEASE_DIR);
+    probeCopy(E2E_BUILD_DIR, E2E_DIR);
+    probeCopy(E2E_BUILD_DIR, ALL_URLS_DIR, (manifest) => ({
+      ...manifest,
+      name: 'A11y Ghost Hunt (spike, all URLs)',
+      host_permissions: ['<all_urls>'],
+    }));
   });
 
   test('S1: the unpacked extension loads in a persistent context, headless', async () => {
@@ -245,39 +326,51 @@ test.describe('spec 07 spike', () => {
       await servePages(context, { [url]: { body: SIMPLE_PAGE } });
       const { page } = await openTestPage(context, url);
       const tabId = await tabIdOf(worker, url);
-      const panel = await openExtensionPage(context, extensionId, `panel.html?tab=${tabId}`);
-      await panelApi(panel);
+      const panel = await openPanel(context, extensionId, tabId);
+
+      // The real panel shell (task 1.5) for this tab: its heading and the page's address.
+      await expect(panel.getByRole('heading', { level: 1 })).toHaveText('A11y Ghost Hunt');
+      await expect(panel.getByText(`Page: ${url}`)).toBeVisible();
 
       const injected = await inject(panel, true);
       const result = await haunt(panel);
       const ghosts = result.violations.reduce((n, r) => n + r.nodes.length, 0);
-      await expect(panel.locator('#count')).toHaveText(`Ghosts: ${String(ghosts)}`);
 
       // U16: the page's own scripts have no way to reach the extension's messaging.
       const pageSide = await page.evaluate(() => {
         const g = globalThis as { chrome?: { runtime?: { connect?: unknown } } };
         return typeof g.chrome?.runtime?.connect;
       });
-      // U30: the default extension-page policy runs the module script, keeps inline style
-      // attributes and loads a self-hosted font. U31: localStorage in the panel page.
+      // U30: the default extension-page policy runs the panel's bundle, loads its self-hosted
+      // fonts and keeps an inline style attribute. U31: the Reduce motion choice is kept in the
+      // panel's localStorage (useMotionPreference).
+      await panel.getByRole('button', { name: 'Reduce motion' }).click();
       const panelSide = await panel.evaluate(async () => {
-        const styled = document.getElementById('styled');
-        const faces = await document.fonts.load('16px "Spike Geist"');
-        localStorage.setItem('ghost-hunt-spike', 'kept');
+        await document.fonts.ready;
+        const probe = document.createElement('p');
+        probe.setAttribute('style', 'color: rgb(1, 2, 3)');
+        document.body.append(probe);
+        const inlineStyleColor = getComputedStyle(probe).color;
+        probe.remove();
         return {
-          inlineStyleColor: styled === null ? null : getComputedStyle(styled).color,
-          fontFacesLoaded: faces.map((f) => f.status),
-          localStorage: localStorage.getItem('ghost-hunt-spike'),
-          tabUrl: await (window as unknown as { spike: SpikePanel }).spike.tabUrl(),
-          cspViolations: (window as unknown as { spike: SpikePanel }).spike.cspViolations(),
+          inlineStyleColor,
+          fontFaces: [...document.fonts].map((f) => `${f.family}: ${f.status}`),
+          motionChoice: localStorage.getItem('ghost-hunt-motion'),
+          dataMotion: document.documentElement.dataset['motion'] ?? null,
         };
       });
+      const violationsInPanel = await cspViolations(panel);
+      const url0 = await tabUrl(panel);
 
-      // U29 (partly): stop the extension's service worker and audit again from the panel.
+      // U29 (partly): try to stop the extension's service worker, then audit again.
       const cdp = await context.newCDPSession(panel);
       const stopped = new Promise<boolean>((done) => {
-        worker.once('close', () => done(true));
-        setTimeout(() => done(false), 3_000);
+        worker.once('close', () => {
+          done(true);
+        });
+        setTimeout(() => {
+          done(false);
+        }, 3_000);
       });
       const stopCall = await cdp
         .send('ServiceWorker.enable')
@@ -289,6 +382,10 @@ test.describe('spec 07 spike', () => {
       const workerClosed = await stopped;
       const again = await haunt(panel);
 
+      // A panel opened without ?tab= runs nothing and says how to open it.
+      const lost = await openExtensionPage(context, extensionId, 'panel.html');
+      await expect(lost.getByRole('alert')).toHaveText('Open Ghost Hunt from its toolbar button.');
+
       record('S1 panel as a tab', {
         tabId,
         injected,
@@ -299,6 +396,8 @@ test.describe('spec 07 spike', () => {
         ruleIds: result.violations.map((r) => r.id),
         pageSideChromeRuntimeConnect: pageSide,
         ...panelSide,
+        cspViolations: violationsInPanel,
+        tabUrl: url0,
         serviceWorkerStop: { stopCall, workerClosed, auditAfterStop: again.type },
       });
 
@@ -310,8 +409,13 @@ test.describe('spec 07 spike', () => {
       );
       expect(pageSide).toBe('undefined');
       expect(panelSide.inlineStyleColor).toBe('rgb(1, 2, 3)');
-      expect(panelSide.localStorage).toBe('kept');
-      expect(panelSide.cspViolations).toEqual([]);
+      expect(panelSide.fontFaces).toEqual(
+        expect.arrayContaining(['Newsreader Variable: loaded', 'Geist Variable: loaded']),
+      );
+      expect(panelSide.motionChoice).toBe('reduced');
+      expect(panelSide.dataMotion).toBe('reduced');
+      expect(violationsInPanel).toEqual([]);
+      expect(url0).toEqual({ ok: true, url });
       expect(again.type).toBe('result');
     } finally {
       await context.close();
@@ -362,8 +466,7 @@ test.describe('spec 07 spike', () => {
         const violationsBefore = await violations();
         const shotBefore = await page.screenshot();
 
-        const panel = await openExtensionPage(context, extensionId, `panel.html?tab=${tabId}`);
-        await panelApi(panel);
+        const panel = await openPanel(context, extensionId, tabId);
         const injected = await inject(panel, true);
         const first = await haunt(panel);
         const shotAfter = await page.screenshot();
@@ -372,18 +475,16 @@ test.describe('spec 07 spike', () => {
         const second = await haunt(panel);
 
         const marker = first.marker;
+        const at = (m: { left: number; top: number }): Array<[number, number]> => [
+          [m.left + 3, m.top + 24],
+          [m.left + 5, m.top + 24],
+        ];
         const pixels =
           marker === null
             ? null
             : {
-                before: await readPixels(context, shotBefore, [
-                  [marker.left + 3, marker.top + 24],
-                  [marker.left + 5, marker.top + 24],
-                ]),
-                after: await readPixels(context, shotAfter, [
-                  [marker.left + 3, marker.top + 24],
-                  [marker.left + 5, marker.top + 24],
-                ]),
+                before: await readPixels(context, shotBefore, at(marker)),
+                after: await readPixels(context, shotAfter, at(marker)),
               };
         const imgRect = await page.evaluate(() => {
           const r = document.querySelector('img')?.getBoundingClientRect();
@@ -447,20 +548,8 @@ test.describe('spec 07 spike', () => {
         (pattern) => chrome.tabs.query({ url: pattern }),
         'http://127.0.0.1/*',
       );
-      const tabA = await tabIdOf(e2e.worker, urlA);
-      const tabB = await tabIdOf(e2e.worker, urlB);
-      const panelA = await openExtensionPage(
-        e2e.context,
-        e2e.extensionId,
-        `panel.html?tab=${tabA}`,
-      );
-      const panelB = await openExtensionPage(
-        e2e.context,
-        e2e.extensionId,
-        `panel.html?tab=${tabB}`,
-      );
-      await panelApi(panelA);
-      await panelApi(panelB);
+      const panelA = await openPanel(e2e.context, e2e.extensionId, await tabIdOf(e2e.worker, urlA));
+      const panelB = await openPanel(e2e.context, e2e.extensionId, await tabIdOf(e2e.worker, urlB));
       e2eResult = {
         tabsQuery: tabs.map((t) => t.url),
         injectPortA: await inject(panelA, false),
@@ -487,30 +576,25 @@ test.describe('spec 07 spike', () => {
       const all = await release.worker.evaluate(() => chrome.tabs.query({}));
       const tabId = all[0]?.id;
       if (tabId === undefined) throw new Error('no tab');
-      const panel = await openExtensionPage(
-        release.context,
-        release.extensionId,
-        `panel.html?tab=${tabId}`,
-      );
-      await panelApi(panel);
+      const panel = await openPanel(release.context, release.extensionId, tabId);
       releaseResult = {
         tabsQueryWithUrl: filtered.map((t) => t.url ?? null),
         tabsQueryAll: all.map((t) => ({ id: t.id, url: t.url ?? null })),
         inject: await inject(panel, false),
-        tabUrl: await panel.evaluate(() =>
-          (window as unknown as { spike: SpikePanel }).spike.tabUrl(),
-        ),
+        tabUrl: await tabUrl(panel),
+        // Without the URL, the panel shows no "Page:" line.
+        pageLine: await panel.getByText(/^Page: /).count(),
       };
     } finally {
       await release.context.close();
     }
 
-    // (c) the first release check over both builds.
-    const read = (dir: string): Record<string, unknown> =>
-      JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    // (c) the release check of the build (src/extension/release.ts) over both real builds.
+    const releaseBuild = bundle(RELEASE_BUILD_DIR);
+    const e2eBuild = bundle(E2E_BUILD_DIR);
     const check = {
-      release: spikeCheckReleaseBundle(read(RELEASE_DIR), bundleFiles(RELEASE_DIR)),
-      e2e: spikeCheckReleaseBundle(read(E2E_DIR), bundleFiles(E2E_DIR)),
+      release: checkReleaseBundle(releaseBuild.manifest, releaseBuild.files),
+      e2e: checkReleaseBundle(e2eBuild.manifest, e2eBuild.files),
     };
     record('S3', { e2e: e2eResult, release: releaseResult, check });
 
@@ -520,11 +604,12 @@ test.describe('spec 07 spike', () => {
     expect(e2eResult['injectPortA']).toMatchObject({ ok: true });
     expect(e2eResult['injectPortB']).toMatchObject({ ok: true });
     expect(releaseResult['inject']).toMatchObject({ ok: false });
+    expect(releaseResult['pageLine']).toBe(0);
     expect(check.release).toEqual([]);
     expect(check.e2e).toEqual(
       expect.arrayContaining([
-        expect.stringContaining('host_permissions'),
-        expect.stringContaining('name: A11y Ghost Hunt (e2e)'),
+        'the manifest has host_permissions: ["http://127.0.0.1/*"]',
+        'the name is "A11y Ghost Hunt (e2e)"',
       ]),
     );
   });
@@ -543,9 +628,7 @@ test.describe('spec 07 spike', () => {
       });
       const { page } = await openTestPage(context, url);
       await expect.poll(() => page.frames().length).toBe(3);
-      const tabId = await tabIdOf(worker, url);
-      const panel = await openExtensionPage(context, extensionId, `panel.html?tab=${tabId}`);
-      await panelApi(panel);
+      const panel = await openPanel(context, extensionId, await tabIdOf(worker, url));
 
       const allFrames = await inject(panel, true);
       const topOnly = allFrames.ok ? null : await inject(panel, false);
@@ -582,8 +665,8 @@ test.describe('spec 07 spike', () => {
   // stand-in for chromewebstore.google.com closed the whole browser (docs/EXTENSION_LOG.md, S5).
   test('S5 (extra): what the browser says for its own pages, about:blank and a PDF', async () => {
     const results: Record<string, Record<string, unknown>> = {};
-    // The e2e build, and a spike-only variant with <all_urls>, which tells a page the browser
-    // keeps extensions off from a page the build has no permission for.
+    // The e2e build, and a spike-only copy with <all_urls>, which tells a page the browser keeps
+    // extensions off from a page the build has no permission for.
     for (const [label, dir] of [
       ['e2e', E2E_DIR],
       ['allUrls', ALL_URLS_DIR],
@@ -599,9 +682,11 @@ test.describe('spec 07 spike', () => {
         });
         // A tab keeps its id when it navigates, so the id is read on the test host first.
         const { page } = await openTestPage(context, `${HOST_A}/spike.html`);
-        const tabId = await tabIdOf(worker, `${HOST_A}/spike.html`);
-        const panel = await openExtensionPage(context, extensionId, `panel.html?tab=${tabId}`);
-        await panelApi(panel);
+        const panel = await openPanel(
+          context,
+          extensionId,
+          await tabIdOf(worker, `${HOST_A}/spike.html`),
+        );
         const cases: Record<string, unknown> = {};
         for (const target of ['chrome://version/', 'about:blank', `${HOST_A}/file.pdf`]) {
           const navigation = await page.goto(target).then(
@@ -672,8 +757,7 @@ test.describe('spec 07 spike', () => {
         page.evaluate(() => document.querySelector('ghost-hunt-overlay') !== null);
 
       // The probe removes its Overlay host in port.onDisconnect.
-      const panel = await openExtensionPage(context, extensionId, `panel.html?tab=${tabId}`);
-      await panelApi(panel);
+      const panel = await openPanel(context, extensionId, tabId);
       await inject(panel, true);
       await haunt(panel);
       const overlayWhileOpen = await hasOverlay();
@@ -683,21 +767,18 @@ test.describe('spec 07 spike', () => {
       const removedAfterMs = Date.now() - closedAt;
 
       // The other way round: the page is replaced, and the panel's port disconnects.
-      const second = await openExtensionPage(context, extensionId, `panel.html?tab=${tabId}`);
-      await panelApi(second);
+      const second = await openPanel(context, extensionId, tabId);
       await inject(second, true);
       await haunt(second);
-      const disconnects = (): Promise<number> =>
-        second.evaluate(() => (window as unknown as { spike: SpikePanel }).spike.disconnects());
-      const beforeReload = await disconnects();
+      const beforeReload = await disconnects(second);
       await page.reload();
       await loaded(page);
-      await expect.poll(disconnects, { timeout: 5_000 }).toBe(beforeReload + 1);
+      await expect.poll(() => disconnects(second), { timeout: 5_000 }).toBe(beforeReload + 1);
 
       record('S7', {
         overlayWhileOpen,
         overlayRemovedAfterPanelClosedMs: removedAfterMs,
-        panelDisconnectsAfterReload: await disconnects(),
+        panelDisconnectsAfterReload: await disconnects(second),
       });
       expect(overlayWhileOpen).toBe(true);
     } finally {

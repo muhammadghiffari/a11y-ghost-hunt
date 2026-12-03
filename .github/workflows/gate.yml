@@ -93,6 +93,14 @@ jobs:
           name: dist
           path: dist/
           if-no-files-found: error
+      # The browser extension (spec 07 R10.1 to R10.3): dist-ext/ and dist-ext.zip. The build
+      # fails, and writes no zip, when the release check finds a problem.
+      - run: npm run build:ext
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension
+          path: dist-ext.zip
+          if-no-files-found: error
 
   e2e:
     runs-on: ubuntu-latest
@@ -104,8 +112,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Installs the full Chromium build too, which the extension project needs (spec 07 spike S1).
       - run: npx playwright install --with-deps chromium
       # playwright.config.ts builds with the production base path and runs `vite preview` itself.
+      # Every project runs: chromium (the web app), extension-setup (the e2e and release extension
+      # builds) and, after it, extension (a persistent context with the e2e build, spec 07 R10.4).
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: always()
