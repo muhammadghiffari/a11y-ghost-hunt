@@ -14,6 +14,8 @@ html {
   line-height: 1.6;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* The thumb is --border-control on the page: 3.65:1, so it stays visible (never thin). */
+  scrollbar-color: var(--border-control) var(--surface-page);
 }
 
 body {
@@ -65,33 +67,44 @@ textarea {
   font: inherit;
 }
 
-/* Typography */
+/* Typography: the scale in tokens.css (14, 16, 18, 21, 24, 36, 48, 72 px). Display sizes are set
+   tight; running text keeps the 1.6 body leading and a measure under 70 characters. */
 h1 {
   font-family: var(--font-display);
-  font-size: 2rem;
+  font-size: var(--step-4);
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 1.1;
+  letter-spacing: var(--tracking-display);
   /* Text glow is allowed on the app page title only, blur 8px at most. */
   text-shadow: 0 0 8px color-mix(in srgb, var(--link) 35%, transparent);
 }
 
+/* Section headings: 24 px on a phone to 36 px on a desktop (max 1.5 times the min, so 200%
+   text resize still grows them). */
 h2 {
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: clamp(var(--step-3), 1rem + 1.6vw, var(--step-4));
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.1;
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
 }
 
 h3 {
-  font-size: 1.125rem;
+  font-size: var(--step-1);
   font-weight: 600;
   line-height: 1.3;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 small,
 .caption {
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--step--1);
   font-weight: 400;
 }
 

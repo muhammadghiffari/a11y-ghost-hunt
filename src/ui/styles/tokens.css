@@ -45,8 +45,40 @@
   --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+/* Design-pass primitives (2026-12-03, proposed in docs/SPEC_CHANGES.md). Nothing above changes.
+   The two lights are the painted ghost's teal and the candle's amber (docs/ART_ASSETS.md). They
+   are decorative light only: never text, never an edge, never a signal. Components paint them
+   through --light-* at no more than --light-max (tests/ui/light.test.ts proves the worst case). */
+:root {
+  --ghost-light: #5fd4c4;
+  --candle-light: #e8a25c;
+  /* Type scale, after The Elements of Typographic Style: 14, 16, 18, 21, 24, 36, 48, 72 px. */
+  --step--1: 0.875rem;
+  --step-0: 1rem;
+  --step-1: 1.125rem;
+  --step-2: 1.3125rem;
+  --step-3: 1.5rem;
+  --step-4: 2.25rem;
+  --step-5: 3rem;
+  --step-6: 4.5rem;
+  --tracking-display: -0.025em;
+  --tracking-tight: -0.015em;
+  --measure: 65ch;
+  --space-10: 40px;
+  --space-20: 80px;
+  /* Depth: one cast shadow for the slab and the window, a hairline of light on top edges. */
+  --shadow-slab: 0 2px 0 rgb(0 0 0 / 0.35), 0 32px 64px -32px rgb(0 0 0 / 0.85);
+  --shadow-rim: inset 0 1px 0 color-mix(in oklab, var(--fg-0) 6%, transparent);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 /* Semantic roles (components use only these and --impact-*) */
 :root {
+  --light-ghost: var(--ghost-light);
+  --light-candle: var(--candle-light);
+  --light-max: 6%;
+  --elevation-slab: var(--shadow-slab);
+  --elevation-rim: var(--shadow-rim);
   --surface-page: var(--bg-0);
   --surface-panel: var(--bg-1);
   --surface-raised: var(--bg-2);
