@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { INTRO_MS } from '../../src/ui/state/intro';
 import { APP_PATH, animationsSettled, waitForLedger } from './app-helpers';
 
 // Validates: Requirements 1.4, 5.1, 5.3, 6.1, 6.2 (spec 04) for the first screen's art: the
@@ -308,6 +309,74 @@ test.describe('one-time intro', () => {
         () => getComputedStyle(document.querySelector('.hero__title') as Element).animationName,
       ),
     ).toBe('none');
+  });
+
+  test('a Haunt during the intro ends it at once, so it never shares the screen with the results (issue 4)', async ({
+    page,
+  }) => {
+    await page.addInitScript((introMs) => {
+      // The app only, never the audited page in its frame.
+      if (window.top !== window) return;
+      // Hold back the intro's own end (Hero.tsx sets one INTRO_MS timer), so only the Haunt can
+      // end it; every other timer runs as usual.
+      const realSetTimeout = window.setTimeout.bind(window);
+      window.setTimeout = ((handler: TimerHandler, timeout?: number, ...rest: unknown[]) =>
+        timeout === introMs
+          ? 0
+          : realSetTimeout(handler, timeout, ...rest)) as unknown as typeof window.setTimeout;
+      const w = window as unknown as {
+        __intro: { clickedAt: number; endedAt: number; together: number; frames: number };
+      };
+      w.__intro = { clickedAt: 0, endedAt: 0, together: 0, frames: 0 };
+      document.addEventListener(
+        'click',
+        () => {
+          if (w.__intro.clickedAt === 0) w.__intro.clickedAt = performance.now();
+        },
+        true,
+      );
+      const tick = (): void => {
+        const hero = document.querySelector('.hero');
+        const intro = hero?.classList.contains('hero--intro') ?? false;
+        if (hero !== null && !intro && w.__intro.endedAt === 0) {
+          w.__intro.endedAt = performance.now();
+        }
+        // Frames where the intro and any part of the results (meter, rows) are on the page.
+        if (intro && document.querySelector('.haunt-meter, .ledger__list') !== null) {
+          w.__intro.together += 1;
+        }
+        w.__intro.frames += 1;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }, INTRO_MS);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_PATH);
+    await expect(page.locator('.hero')).toHaveClass(/hero--intro/);
+    await page.getByRole('button', { name: 'Haunt the Cursed Bakery', exact: true }).click();
+    // Ended by the Haunt: the timer that would end it is held back.
+    await expect(page.locator('.hero')).not.toHaveClass(/hero--intro/);
+    await waitForLedger(page);
+    const record = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __intro: { clickedAt: number; endedAt: number; together: number; frames: number };
+          }
+        ).__intro,
+    );
+    expect(record.clickedAt).toBeGreaterThan(0);
+    expect(record.endedAt).toBeGreaterThanOrEqual(record.clickedAt);
+    expect(record.endedAt - record.clickedAt).toBeLessThan(250); // a frame or two, not INTRO_MS
+    expect(record.frames).toBeGreaterThan(0);
+    expect(record.together).toBe(0);
+    // No intro animation is left on the title, and the ghost no longer bobs: from the first Haunt
+    // the moving layers are the fog and the results reveal.
+    const after = await page.evaluate(() => ({
+      title: getComputedStyle(document.querySelector('.hero__title') as Element).animationName,
+      bob: getComputedStyle(document.querySelector('.hero-art__ghost') as Element).animationName,
+    }));
+    expect(after).toEqual({ title: 'none', bob: 'none' });
   });
 
   test('under reduced motion the final state shows at once', async ({ page }) => {

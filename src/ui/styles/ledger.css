@@ -93,11 +93,36 @@
   }
 }
 
-/* The fill grows from the level before (0 on a first audit) once, as the meter mounts with a
-   new result. Under reduced motion it shows the final level at once. */
+/* The Haunting Level reveal: the one orchestrated moment of the results, once per finished audit
+   (the Ledger mounts with each result). The figure rises 8 px and fades in over --dur-reveal
+   while the fill grows from the level before (0 on a first audit) over --dur-meter; the verdict
+   follows 240 ms later. All done in 740 ms. Under reduced motion everything shows its final
+   state at once. */
+@keyframes level-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes verdict-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-motion='reduced']) .haunt-meter__fill {
     animation: meter-fill var(--dur-meter) var(--ease-out);
+  }
+
+  html:not([data-motion='reduced']) .haunt-meter__figure {
+    animation: level-rise var(--dur-reveal) var(--ease-out) both;
+  }
+
+  html:not([data-motion='reduced']) .haunt-meter__verdict {
+    animation: verdict-in var(--dur-reveal) var(--ease-out) 240ms both;
   }
 }
 
