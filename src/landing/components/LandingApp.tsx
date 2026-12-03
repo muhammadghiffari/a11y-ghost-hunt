@@ -5,9 +5,11 @@ import { useMotionPreference } from '../../ui/state/useMotionPreference';
 import { EXTENSION_COPY, extensionStatus, type ExtensionStatus } from '../extension';
 import { GhostsSection } from './GhostsSection';
 import { HauntSection } from './HauntSection';
+import { InstallSection } from './InstallSection';
 import { LandingFooter } from './LandingFooter';
 import { LandingHeader } from './LandingHeader';
 import { LandingHero } from './LandingHero';
+import { SourceSection } from './SourceSection';
 import { TrialsSection } from './TrialsSection';
 
 export interface LandingAppProps {
@@ -30,6 +32,8 @@ export function LandingApp(props: LandingAppProps) {
         <HauntSection copy={copy} />
         <GhostsSection />
         <TrialsSection />
+        <InstallSection copy={copy} />
+        <SourceSection copy={copy} />
       </main>
       <LandingFooter />
     </div>

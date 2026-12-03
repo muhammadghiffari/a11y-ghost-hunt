@@ -758,6 +758,169 @@
   font-size: var(--step--1);
 }
 
+/* ---------- Install ---------- */
+
+.lp-install {
+  display: grid;
+  gap: var(--space-12);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .lp-install {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lp-install__steps,
+.lp-install__trust {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.lp-download {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+/* candle.webp is 2752 by 1536 with a small candle in the middle; the crop keeps it and its glow.
+   A fixed box, so nothing shifts while it loads. Static: not an animated layer. */
+.lp-download__candle {
+  flex: none;
+  width: 3.25rem;
+  aspect-ratio: 3 / 5;
+  background: url('/art/candle.webp') 50% 48% / auto 140% no-repeat;
+  mix-blend-mode: screen;
+}
+
+.lp-download__text {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.lp-permissions {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.lp-permissions__item {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.lp-permissions dd {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+@media (min-width: 480px) {
+  .lp-permissions__item {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+/* ---------- Open source ---------- */
+
+.lp-source {
+  display: grid;
+  gap: var(--space-12);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .lp-source {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+}
+
+.lp-source__get,
+.lp-source__kiro {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.lp-command {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.lp-command__code {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lp-command__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.lp-command__status {
+  color: var(--text-secondary);
+}
+
+.lp-links {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.lp-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* A CI badge as text: two segments, the link underlined like every other link. */
+.lp-badge {
+  gap: 0;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  overflow: clip;
+}
+
+.lp-badge__key {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  padding: 0 var(--space-3);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.lp-badge__value {
+  padding: var(--space-2) var(--space-3);
+}
+
+.lp-final {
+  display: grid;
+  gap: var(--space-6);
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--border-decor);
+}
+
+.lp-final__line {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-tight);
+}
+
 /* ---------- Footer, with the cobweb in its corner from 480 px ---------- */
 
 .lp-footer {
