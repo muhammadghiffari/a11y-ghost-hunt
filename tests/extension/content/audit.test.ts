@@ -1,6 +1,9 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { RunnerPayloadSchema } from '../../../src/core/acceptMessage';
 import { AXE_TAGS } from '../../../src/core/constants';
-import type { Rect } from '../../../src/core/types';
+import { mapResults } from '../../../src/core/ghosts';
+import type { RawCheck, Rect, RunnerPayload } from '../../../src/core/types';
 import {
   EXT_FRAME_WAIT_MS,
   EXT_PING_WAIT_MS,
@@ -13,8 +16,16 @@ import {
   createBusyFlag,
   redactHtml,
   toRunnerPayload,
+  type AxeLikeResults,
+  type AxeLikeRule,
 } from '../../../src/extension/content/audit';
-import { measurePlaceholder, placeholderElement } from '../../extensionArbitraries';
+import {
+  axeLikeResults,
+  measurePlaceholder,
+  placeholderElement,
+  SECRET_MARK,
+} from '../../extensionArbitraries';
+import { numRuns } from '../../numRuns';
 
 const R = REDACTION_MARK;
 
@@ -311,6 +322,96 @@ describe('toRunnerPayload (07-R2.3)', () => {
       expect(Object.is(payload.documentHeight, 0)).toBe(true);
     }
   });
+});
+
+// --- Properties ---------------------------------------------------------------------------
+
+const json = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+const CONTRAST_FIELDS = ['fgColor', 'bgColor', 'contrastRatio', 'expectedContrastRatio'];
+
+/**
+ * The full results as runner.js would post them: every key kept, each rect measured. The
+ * snippets are redacted, by the owner's decision, so the comparison is "everything but the
+ * redacted text". Cast because axe-like arrays are readonly; mapResults only reads them.
+ */
+function fullPayload(results: AxeLikeResults): RunnerPayload {
+  const rule = (r: AxeLikeRule) => ({
+    ...r,
+    nodes: r.nodes.map((n) => ({
+      ...n,
+      html: redactHtml(n.html),
+      rect: n.element === undefined || n.element === null ? null : measurePlaceholder(n.element),
+    })),
+  });
+  const full = {
+    ...results,
+    violations: results.violations.map(rule),
+    incomplete: results.incomplete.map(rule),
+  };
+  return full as unknown as RunnerPayload;
+}
+
+/** `measure` gone wrong: what a detached or odd element could report. */
+const brokenMeasure = fc.constantFrom(
+  (): Rect => ({ x: Number.NaN, y: 0, width: 1, height: 1 }),
+  (): Rect => ({ x: 0, y: Number.POSITIVE_INFINITY, width: 1, height: 1 }),
+  (): Rect => ({ x: -0, y: -0, width: -0, height: 0 }),
+  (el: Element): Rect | null => measurePlaceholder(el),
+);
+
+function everyCheck(
+  payload: RunnerPayload,
+): Array<{ kind: 'violation' | 'incomplete'; check: RawCheck }> {
+  const of = (kind: 'violation' | 'incomplete', rules: RunnerPayload['violations']) =>
+    rules.flatMap((r) =>
+      r.nodes.flatMap((n) => [...n.any, ...n.all, ...n.none].map((check) => ({ kind, check }))),
+    );
+  return [...of('violation', payload.violations), ...of('incomplete', payload.incomplete)];
+}
+
+describe('toRunnerPayload: properties', () => {
+  it('Property 2: The payload carries only what the Report needs', () => {
+    // Feature: 07-browser-extension, Property 2
+    // Validates: Requirements 2.3, 6.2
+    // Extended with the owner's privacy decision (2026-12-03): no value attribute's value and no
+    // textarea text from any snippet survives (axeLikeResults plants them as secrets).
+    fc.assert(
+      fc.property(axeLikeResults, fc.option(brokenMeasure, { freq: 4 }), (results, broken) => {
+        const measure = broken ?? measurePlaceholder;
+        const { payload } = toRunnerPayload(results, measure);
+
+        // It passes the schema, and no key outside it: zod drops unknown keys, so parsing
+        // the payload must give the payload back unchanged.
+        const parsed = RunnerPayloadSchema.safeParse(payload);
+        expect(parsed.success).toBe(true);
+        expect(parsed.data).toStrictEqual(payload);
+        // It survives the port's JSON round trip unchanged (-0, NaN and undefined included).
+        expect(json(payload)).toStrictEqual(payload);
+
+        for (const { kind, check } of everyCheck(payload)) {
+          if (check.data !== undefined) {
+            expect(check.id).toBe('color-contrast');
+            const keys = Object.keys(check.data as object);
+            expect(keys.length).toBeGreaterThan(0);
+            for (const key of keys) expect(CONTRAST_FIELDS).toContain(key);
+          }
+          if (kind === 'violation') expect(check).not.toHaveProperty('message');
+        }
+
+        for (const rule of [...payload.violations, ...payload.incomplete]) {
+          for (const node of rule.nodes) expect(node.html).not.toContain(SECRET_MARK);
+        }
+
+        // The panel's mapResults sees the same ghosts and Shadows as from the full results.
+        if (broken === null) {
+          expect(json(mapResults(json(payload)))).toStrictEqual(
+            json(mapResults(fullPayload(results))),
+          );
+        }
+      }),
+      { numRuns: numRuns(1000) },
+    );
+  }, 30_000);
 });
 
 describe('createBusyFlag (07-R2.6)', () => {
