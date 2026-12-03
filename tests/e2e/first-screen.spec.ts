@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { APP_PATH } from './app-helpers';
+import { APP_PATH, animationsSettled, waitForLedger } from './app-helpers';
 
 // Validates: Requirements 1.4, 5.1, 5.3, 6.1, 6.2 (spec 04) for the first screen's art: the
 // images load under the production base path, the hero text stays on the full-strength scrim
@@ -357,16 +357,18 @@ test.describe('first-screen screenshots', () => {
       });
 
       await page.getByRole('button', { name: 'Haunt the Cursed Bakery', exact: true }).click();
-      await expect(page.locator('#audit-status')).toContainText('Audit finished', {
-        timeout: 15_000,
+      await waitForLedger(page);
+      // A full-page capture does not paint the sandboxed iframe (the audited page came out
+      // white, and a clipped capture stopped above the Haunted Page). So the Haunted Page is
+      // scrolled to the top of the viewport and the viewport is captured, which composites the
+      // frame like the screen does.
+      await page.locator('#haunted-page').evaluate((el) => {
+        scrollTo(0, el.getBoundingClientRect().top + scrollY - 16);
       });
-      await page.evaluate(() => {
-        window.scrollTo(0, 0);
-      });
+      await page.mouse.move(0, 0);
+      await animationsSettled(page);
       await page.screenshot({
         path: `${SCREENSHOT_DIR}after-haunt-${String(width)}.png`,
-        fullPage: true,
-        clip: { x: 0, y: 0, width, height: 1800 },
         animations: 'disabled',
       });
 
