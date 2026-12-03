@@ -31,9 +31,16 @@ export function App() {
   const [targetName, setTargetName] = useState('');
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // True from a Haunt until its audit ends, so only the button that started it shows it is
+  // working (an Exorcism re-audit uses the same run and must not).
+  const [hauntPending, setHauntPending] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const audit = useAudit(width);
   const { run } = audit;
+
+  useEffect(() => {
+    if (audit.status !== 'auditing') setHauntPending(false);
+  }, [audit.status]);
 
   // The audit status ("Auditing...", "Audit finished: ...") goes through the one status region
   // (spec 01 R2.7, spec 04 task 5.3); the line in the Haunted Page shows the same text.
@@ -152,6 +159,7 @@ export function App() {
   const onHaunt = useCallback(
     (source: string, _width: number, name: string): string | null => {
       setTargetName(name);
+      setHauntPending(true);
       // A new page starts with no filter and no selection; an Exorcism of it keeps both.
       setFilters(NO_FILTERS);
       setSelectedId(null);
@@ -188,7 +196,12 @@ export function App() {
       <main id="main" className="site-main" tabIndex={-1}>
         <Hero firstRun={notices === null} />
         {/* DOM order is the visual order (spec 04 R1.3): Séance Table, Haunted Page, Ledger. */}
-        <SeanceTable onHaunt={onHaunt} onWidthChange={setWidth} notices={notices} />
+        <SeanceTable
+          onHaunt={onHaunt}
+          onWidthChange={setWidth}
+          notices={notices}
+          busy={hauntPending && audit.status === 'auditing'}
+        />
         <HauntedPage
           audit={audit}
           width={width}

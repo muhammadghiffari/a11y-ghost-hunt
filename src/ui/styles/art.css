@@ -213,13 +213,14 @@
   }
 }
 
-/* ---------- Plaque frames for the first-screen panels ----------
-   Four short corner strokes inside the hairline frame, like the corners of a crypt plaque.
-   Decorative: the panel's own 1px border stays its edge. Corner strokes sit inside the padding
-   and never touch text. */
-.demo-card,
-.own-html {
-  --corner: var(--border-control);
+/* ---------- The featured demo: a candle-lit plaque ----------
+   Four short corner strokes inside the frame, like the corners of a crypt plaque, now on the
+   first run's one primary action only (brackets mark where to start; the peers have none). The
+   candle beside the first-run text lights its top-left corner: --light-candle at --light-max
+   over the panel (tests/ui/light.test.ts). Decorative: the card's own edge stays its edge, and the
+   corner strokes sit inside the padding and never touch text. */
+.demo-card--featured {
+  --corner: var(--link);
   --corner-surface: var(--surface-panel);
   --corner-in: 6px;
   --corner-len: 14px;
@@ -241,14 +242,13 @@
       var(--corner-len) 1px,
     linear-gradient(var(--corner), var(--corner)) right var(--corner-in) bottom var(--corner-in) /
       1px var(--corner-len),
+    radial-gradient(
+      120% 90% at 0% 0%,
+      color-mix(in oklab, var(--light-candle) var(--light-max), transparent),
+      transparent 70%
+    ),
     var(--corner-surface);
   background-repeat: no-repeat;
-}
-
-/* The featured card keeps its tint (6% --link into the panel; contrast in SPEC_CHANGES.md). */
-.demo-card--featured {
-  --corner: var(--link);
-  --corner-surface: color-mix(in oklab, var(--link) 6%, var(--surface-panel));
 }
 
 /* Each page's icon sits in a small round seal. */

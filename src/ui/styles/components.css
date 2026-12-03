@@ -236,13 +236,17 @@
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.button:hover {
+/* States: hover lifts 1 px and edges the button in violet; press sinks it 1 px and scales it to
+   98%; focus-visible is the global ring; disabled (aria-disabled, so it keeps focus) has a
+   dashed edge and secondary text and does not move; busy shows a turning ring instead of its
+   icon. Only transform is transitioned, with --dur-fast. */
+.button:hover:not([aria-disabled='true']) {
   border-color: var(--highlight);
   transform: translateY(-1px);
 }
 
-.button:active {
-  transform: translateY(0);
+.button:active:not([aria-disabled='true']) {
+  transform: translateY(1px) scale(0.98);
 }
 
 .button--primary {
@@ -251,18 +255,31 @@
   color: var(--action-fg);
 }
 
-.button--primary:hover {
+.button--primary:hover:not([aria-disabled='true']) {
   border-color: var(--action-bg-hover);
   background: var(--action-bg-hover);
 }
 
 .button[aria-disabled='true'] {
+  border-style: dashed;
+  border-color: var(--border-control);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
   cursor: default;
 }
 
-.button[aria-disabled='true']:hover {
-  border-color: var(--border-control);
-  transform: none;
+.button--busy {
+  cursor: progress;
+}
+
+/* The busy ring (BusyMark.tsx): a circle with one quarter open, in the button's text color. */
+.busy-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
 }
 
 /* Motion toggle: an empty box, or a box with a check, so the state is never color alone. */
@@ -318,7 +335,9 @@
 }
 
 /* Demo cards (one button each). Each list item is a size container, so a card lays out by its
-   own width: stacked when narrow, icon | text | button in one row when wide. */
+   own width. A peer is a quiet row between hairlines, no box: stacked when narrow, icon | text |
+   button when wide. The featured card (first run only) is the plaque in art.css: larger, lifted,
+   candle-lit, and always stacked. Buttons are as wide as their label. */
 .demo-cards__item {
   display: grid;
   container-type: inline-size;
@@ -327,22 +346,14 @@
 .demo-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
   grid-template-areas:
     'icon name'
     'haunts haunts'
     'footer footer';
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--border-decor);
-  border-radius: var(--radius);
-  background: var(--surface-panel);
-}
-
-.demo-card--featured {
-  border-color: var(--link);
-  background: color-mix(in oklab, var(--link) 6%, var(--surface-panel));
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--border-decor);
 }
 
 .demo-card__icon {
@@ -352,29 +363,28 @@
 
 .demo-card__name {
   grid-area: name;
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.3;
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-tight);
 }
 
 .demo-card__haunts {
   grid-area: haunts;
   align-self: start;
+  max-inline-size: var(--measure);
   color: var(--text-secondary);
 }
 
 .demo-card__footer {
   grid-area: footer;
-}
-
-.demo-card__footer .button {
-  width: 100%;
+  margin-top: var(--space-1);
 }
 
 @container (min-width: 34rem) {
   .demo-card {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-rows: auto auto;
     grid-template-areas:
       'icon name footer'
       '. haunts footer';
@@ -382,8 +392,40 @@
     row-gap: var(--space-1);
   }
 
-  .demo-card__footer .button {
-    width: auto;
+  .demo-card__footer {
+    margin-top: 0;
+  }
+}
+
+/* The featured plaque, on the slab: a frame, the slab's shadow and a rim of light, and a name a
+   step larger. It keeps the stacked layout at every width, so the button sits under the text. */
+.demo-card--featured {
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius);
+  box-shadow: var(--elevation-rim), var(--elevation-slab);
+}
+
+.demo-card--featured .demo-card__name {
+  font-size: var(--step-3);
+}
+
+.demo-card--featured .demo-card__haunts {
+  color: var(--text-primary);
+}
+
+@container (min-width: 34rem) {
+  .demo-card--featured {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'icon name'
+      'haunts haunts'
+      'footer footer';
+  }
+
+  .demo-card--featured .demo-card__footer {
+    margin-top: var(--space-2);
   }
 }
 
@@ -394,13 +436,15 @@
   min-height: 44px;
 }
 
+/* Your own HTML: a well sunk into the slab (one step down to the page surface, an inner shadow,
+   no frame); the paste box and the drop zone are the raised surfaces inside it. */
 .own-html {
   display: grid;
   gap: var(--space-4);
   padding: var(--space-4);
-  border: 1px solid var(--border-decor);
   border-radius: var(--radius);
-  background: var(--surface-panel);
+  background: var(--surface-page);
+  box-shadow: var(--elevation-well);
 }
 
 @media (min-width: 768px) {
@@ -606,12 +650,10 @@
   font-size: 0.875rem;
 }
 
-/* Notices */
+/* Notices: a note in the margin of the slab, edged like the first-run text, no box. */
 .notices {
-  padding: var(--space-4);
-  border: 1px solid var(--border-decor);
-  border-radius: var(--radius);
-  background: var(--surface-panel);
+  padding-inline-start: var(--space-4);
+  border-inline-start: 2px solid var(--highlight);
 }
 
 .notices__list {

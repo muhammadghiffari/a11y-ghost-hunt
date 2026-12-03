@@ -32,6 +32,7 @@ function render(props: Partial<SeanceTableProps> = {}): { onHaunt: ReturnType<ty
         onHaunt={props.onHaunt ?? onHaunt}
         notices={props.notices ?? null}
         loadDemo={props.loadDemo ?? (() => null)}
+        busy={props.busy}
       />,
     );
   });
@@ -233,6 +234,38 @@ describe('Séance Table: demos', () => {
     expect(byId('demo-error').textContent).toContain('Haunted Hotel');
     expect(byId('demo-error').textContent).toContain('Paste some HTML');
     expect(onHaunt).not.toHaveBeenCalled();
+  });
+});
+
+describe('Séance Table: loading state (design pass)', () => {
+  const busyButtons = (): string[] =>
+    [...container.querySelectorAll('button.button--busy')].map((b) => b.textContent ?? '');
+
+  it('only the demo button that started the running Haunt shows the busy ring', () => {
+    const { onHaunt } = render({ loadDemo: () => '<h1>hotel</h1>' });
+    act(() => {
+      demoButton('Haunted Hotel').click();
+    });
+    expect(onHaunt).toHaveBeenCalledOnce();
+    expect(busyButtons()).toEqual([]); // not busy until the audit runs
+
+    render({ loadDemo: () => '<h1>hotel</h1>', busy: true });
+    // The name stays the same while busy; the ring is decorative.
+    expect(busyButtons()).toEqual(['Haunt the Haunted Hotel']);
+    const ring = container.querySelector('button.button--busy .busy-mark');
+    expect(ring?.getAttribute('aria-hidden')).toBe('true');
+
+    render({ loadDemo: () => '<h1>hotel</h1>', busy: false });
+    expect(busyButtons()).toEqual([]);
+  });
+
+  it('the Haunt button shows it while pasted HTML is audited, and keeps its name', () => {
+    render();
+    typeInto(byId<HTMLTextAreaElement>('paste-input'), '<p>boo</p>');
+    submit();
+    render({ busy: true });
+    expect(busyButtons()).toEqual(['Haunt']);
+    expect(container.querySelector('button[type="submit"]')?.textContent).toBe('Haunt');
   });
 });
 
