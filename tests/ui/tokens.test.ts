@@ -106,8 +106,13 @@ const PAIRS: Pair[] = [
   ...pairs(UI_ON_SURFACES, SURFACES, 3, 'ui'),
 ];
 
-/** Considered and exempt: a decorative hairline is never the only boundary of a control. */
-const EXEMPT = ['--border-decor'];
+/**
+ * Considered and exempt: a decorative hairline is never the only boundary of a control, and the
+ * two decorative lights (design pass) are never text, an edge or a signal. They are only mixed
+ * into panel backgrounds at --light-max or less; tests/ui/light.test.ts proves every text and UI
+ * pair above still passes on them.
+ */
+const EXEMPT = ['--border-decor', '--light-ghost', '--light-candle'];
 
 describe('design tokens', () => {
   it('Property 10: The palette meets contrast', () => {
@@ -127,7 +132,7 @@ describe('design tokens', () => {
 
   it('covers every semantic color role, or lists it as exempt (adding a token needs its pairs)', () => {
     const colorRoles = [...PROPS.keys()].filter((name) => {
-      if (!/^--(surface|text|border|action|link|highlight|focus-ring|impact)/.test(name)) {
+      if (!/^--(surface|text|border|action|link|highlight|focus-ring|impact|light)/.test(name)) {
         return false;
       }
       try {
