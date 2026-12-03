@@ -11,8 +11,12 @@ for (const [name, path] of [
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
     await expect(page.locator('h1')).toHaveCount(1);
-    // The React entry module loaded (its asset URL carries the base path).
+    // The React entry module loaded (its asset URL carries the base path). The landing page's
+    // static markup has no motion toggle; only its React entry renders one (spec 06).
     if (name === 'tool') await expect(page.locator('#root main#main')).toBeVisible();
-    else await expect(page.locator('#root p')).toHaveText(/entry loaded/);
+    else
+      await expect(
+        page.locator('#root').getByRole('button', { name: 'Reduce motion' }),
+      ).toBeVisible();
   });
 }

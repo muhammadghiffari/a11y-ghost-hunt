@@ -13,7 +13,7 @@
 .lp {
   --lp-gutter: var(--space-4);
   --lp-max: 75rem; /* 1200 px of content (design-system.md, Landing) */
-  --lp-header: 4.5rem;
+  --lp-header: 4.75rem; /* room for a two-line wordmark at 320 px, so its height never changes */
 
   position: relative;
   isolation: isolate; /* the fog (z-index -1) paints above the page color, below content */
@@ -39,23 +39,27 @@
 
 /* ---------- Header ---------- */
 
+/* One row at every width, so the header keeps its height when the display font arrives after
+   the first paint (a wider fallback wraps the wordmark inside its own box instead). */
 .lp-header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-4);
   min-height: var(--lp-header);
-  padding-block: var(--space-3);
+  padding-block: var(--space-2);
   border-bottom: 1px solid var(--border-decor);
 }
 
 .lp-header__wordmark {
+  flex: 1 1 auto;
   font-size: var(--step-2);
+  line-height: 1.1;
 }
 
 .lp-header__tools {
   display: flex;
+  flex: none;
   min-height: 44px;
 }
 

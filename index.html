@@ -12,6 +12,22 @@
       content="A browser extension (planned), a browser-only demo and a CLI on one engine: every problem axe-core finds becomes a ghost on the element it haunts, with safe fixes you can undo."
     />
     <link rel="icon" type="image/svg+xml" href="/src/ui/assets/favicon.svg" />
+    <!-- The display face is above the fold (design-system.md: preload only the display font on
+         the landing page). Vite rewrites these to the same hashed files fonts.css uses. -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2"
+    />
     <!-- The hero painting is a CSS background and the largest paint of the first screen; the
          preload scanner cannot see CSS, so it is announced here. -->
     <link
