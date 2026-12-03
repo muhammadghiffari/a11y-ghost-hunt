@@ -110,27 +110,27 @@ Flashlight overlay: a div with `inset: 0; pointer-events: none; background: radi
 ## Correctness Properties
 
 ### Property 1: Clamping keeps every lens value in range
-*For any* number (including NaN and infinities) and any of the four limits, `clamp` returns a value inside the range; `normalizeLensState` of any state returns a state whose values are all in range, and normalizing twice equals normalizing once.
+[STRETCH property, lens state.] *For any* number (including NaN and infinities) and any of the four limits, `clamp` returns a value inside the range; `normalizeLensState` of any state returns a state whose values are all in range, and normalizing twice equals normalizing once.
 **Validates: Requirements 2.3, 4.4**
 
 ### Property 2: Matrix rows sum to one
-*For every* matrix in `MATRICES`, each row sums to 1 within 0.001.
+[STRETCH property, color vision lens.] *For every* matrix in `MATRICES`, each row sums to 1 within 0.001.
 **Validates: Requirements 3.3, 3.4**
 
 ### Property 3: Neutral grays stay neutral
-*For any* gray `(g, g, g)` and any `CvdType`, `simulateColor` returns a color whose channels differ from `g` by at most 1.
+[STRETCH property, color vision lens.] *For any* gray `(g, g, g)` and any `CvdType`, `simulateColor` returns a color whose channels differ from `g` by at most 1.
 **Validates: Requirements 3.4, 3.5**
 
 ### Property 4: Simulated colors are valid
-*For any* RGB and any `CvdType`, every output channel is an integer in 0..255, and `simulateColor(c, 'none')` equals `c`.
+[STRETCH property, color vision lens.] *For any* RGB and any `CvdType`, every output channel is an integer in 0..255, and `simulateColor(c, 'none')` equals `c`.
 **Validates: Requirements 3.5**
 
 ### Property 5: Achromatopsia is gray
-*For any* RGB, the three output channels of `simulateColor(c, 'achromatopsia')` are within 1 of each other.
+[STRETCH property, color vision lens.] *For any* RGB, the three output channels of `simulateColor(c, 'achromatopsia')` are within 1 of each other.
 **Validates: Requirements 3.3**
 
 ### Property 6: The SVG filter is generated from the matrices
-*For any* matrix in `MATRICES`, parsing the 20 numbers of `matrixToSvgValues` gives back the 3x3 matrix in positions 0-2, 5-7, 10-12, zeros elsewhere in the first three rows, and the alpha row `0 0 0 1 0`.
+[STRETCH property, color vision lens.] *For any* matrix in `MATRICES`, parsing the 20 numbers of `matrixToSvgValues` gives back the 3x3 matrix in positions 0-2, 5-7, 10-12, zeros elsewhere in the first three rows, and the alpha row `0 0 0 1 0`.
 **Validates: Requirements 3.2**
 
 ### Property 7: Contrast ratio laws
@@ -158,7 +158,7 @@ Flashlight overlay: a div with `inset: 0; pointer-events: none; background: radi
 **Validates: Requirements 5.4**
 
 ### Property 13: Contrast under simulation is well-formed
-*For any* two colors and any `CvdType`, `contrastUnderSimulation` returns ratios in [1, 21], `normal` equals `contrastRatio(fg, bg)`, and with type `none` the two ratios are equal.
+[STRETCH property, color vision lens.] *For any* two colors and any `CvdType`, `contrastUnderSimulation` returns ratios in [1, 21], `normal` equals `contrastRatio(fg, bg)`, and with type `none` the two ratios are equal.
 **Validates: Requirements 3.6**
 
 ### Property 14: Focus indicator comparison
@@ -180,6 +180,6 @@ Flashlight overlay: a div with `inset: 0; pointer-events: none; background: radi
 | Unparseable color string | `Result` error; the Ledger shows "color unavailable" instead of swatches |
 
 ## Testing Strategy
-- **Property tests**: Properties 1-15 (10-12 belong to the stretch keyboard lens; 14 and 15 are stretch). Generators: `rgb`, `tabbableList` (with duplicates in `tabindex`, negatives, nulls), `hexColor` with invalid strings mixed in.
+- **Property tests**: Properties 1-15 (10-12 belong to the stretch keyboard lens; 14 and 15 are stretch; since 2026-12-03 every lens property is stretch, and only 7, 8 and 9, the color utilities, are not). Generators: `rgb`, `tabbableList` (with duplicates in `tabindex`, negatives, nulls), `hexColor` with invalid strings mixed in.
 - **Unit tests**: published reference values for each matrix (a pure red, green, blue and white through each type, with tolerance 1), `describeLenses` strings, `keyboardNotes` text.
 - **E2E (Playwright)**: toggle each lens and assert `aria-pressed`; with deuteranopia on, assert the iframe's computed `filter` references `ghost-cvd-deuteranopia`; move the flashlight with the X range input and assert the CSS variable changes; on a fixture with N tabbables and one `tabindex="5"`, assert N candles, N list items and one note; assert the lens bar passes the self-audit (see spec 04). The lens tests run in a Chromium and a Firefox project (Requirement 3.7); every other e2e test stays Chromium-only. The pixel-sample test screenshots a solid color block under each filter and compares the center pixel with `simulateColor`.
