@@ -1134,10 +1134,13 @@ export const stageSize: fc.Arbitrary<{ width: number; height: number }> = fc.rec
   ),
 });
 
-/** Stage px per page px, 0.25 to 2. */
+/**
+ * Stage px per page px, 0.1 to 2. The app scales the audited page down to fit the Stage
+ * (design pass): a 1280 px page in the Stage of a 320 px viewport is shown at about 0.16.
+ */
 export const stageScale: fc.Arbitrary<number> = fc.oneof(
-  fc.constantFrom(0.25, 0.5, 1, 2),
-  fc.double({ min: 0.25, max: 2, noNaN: true }),
+  fc.constantFrom(0.1, 0.16, 0.25, 0.5, 1, 2),
+  fc.double({ min: 0.1, max: 2, noNaN: true }),
 );
 
 /**

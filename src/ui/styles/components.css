@@ -681,15 +681,16 @@
   min-height: 44px;
 }
 
-/* Result panels (Haunted Page, Ledger): the same frame as the Your own HTML panel. */
+/* Result panels (Haunted Page, Ledger, Exorcism): a surface step up from the page with a rim of
+   light on the top edge, no frame. */
 .panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr); /* the Stage scrolls; it never sets the panel width */
+  grid-template-columns: minmax(0, 1fr); /* the Stage never sets the panel width */
   gap: var(--space-4);
   padding: var(--space-4);
-  border: 1px solid var(--border-decor);
   border-radius: var(--radius);
   background: var(--surface-panel);
+  box-shadow: var(--elevation-rim);
 }
 
 @media (min-width: 768px) {
@@ -704,11 +705,12 @@
   gap: var(--space-3);
 }
 
-/* Haunted Page: the frame keeps its audited width and scrolls inside this region. */
+/* Haunted Page: the frame keeps its audited width and is scaled to fit this region (stage.css);
+   only a page taller than the region scrolls, and only up and down. The gutter is always
+   reserved, so a scrollbar coming or going never changes the width the page is fitted to. */
 .stage {
   overflow: auto;
-  margin-top: var(--space-3);
-  border: 1px solid var(--border-decor);
+  scrollbar-gutter: stable both-edges; /* both edges, so the fitted page sits in the middle */
   border-radius: var(--radius-sm);
 }
 
