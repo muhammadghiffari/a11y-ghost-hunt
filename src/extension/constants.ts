@@ -46,10 +46,17 @@ export const RESTRICTED_STORES = [
   { host: 'microsoftedge.microsoft.com', pathPrefix: '/addons' },
 ] as const;
 
-/** Marker rings: `--focus`, then `--bg-0` (07-R3.4). Property 6 checks them against tokens.css. */
-export const OVERLAY_RING_COLORS = ['#FFFFFF', '#0B0A12'] as const;
-/** The label chip: `--text-primary` on `--surface-panel`, 15.49:1 (07-R3.6). */
-export const OVERLAY_CHIP_COLORS = { fg: '#EDE9F7', bg: '#14121F' } as const;
+/**
+ * Marker rings: `--focus`, then `--bg-0` (07-R3.4), 20.16:1. Property 6 checks them against
+ * tokens.css. The values follow brand v2 on main (PR #16); design.md still has the earlier
+ * `#0B0A12` and 19.69:1.
+ */
+export const OVERLAY_RING_COLORS = ['#FFFFFF', '#05070B'] as const;
+/**
+ * The label chip: `--text-primary` on `--surface-panel` (07-R3.6), 16.59:1 with brand v2;
+ * design.md still has `#EDE9F7` on `#14121F` and 15.49:1.
+ */
+export const OVERLAY_CHIP_COLORS = { fg: '#EEF0F3', bg: '#0C1118' } as const;
 
 // --- Not in design.md's list. Proposed in the pull request for spec 07's "Constants". ---
 
