@@ -14,6 +14,10 @@ These Font Software files are licensed under the SIL Open Font License, Version 
 
 Newsreader (Copyright 2020 The Newsreader Project Authors, OFL 1.1) was the display face until brand v2 (2026-12-03). It is no longer built into the app or the landing page.
 
+## Accessibility engine (MPL 2.0)
+
+**axe-core** 4.14.1, Copyright (c) 2015 - 2026 Deque Systems, Inc. (https://github.com/dequelabs/axe-core). Bundled unchanged into the tool and the CLI, never into the landing page. Licensed under the Mozilla Public License 2.0; the license header is kept in the bundled file and the full text is at https://www.mozilla.org/MPL/2.0/.
+
 ## Icons (ISC, with some MIT icons from Feather)
 
 **Lucide** (`lucide-react` 1.84.0), imported one icon at a time. Some Lucide icons derive from the Feather project (MIT). The full upstream license file follows.

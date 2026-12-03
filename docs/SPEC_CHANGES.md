@@ -359,3 +359,55 @@ Distinguishability (OKLab distance, about 0.02 is just noticeable): orange `#FF4
 | Font payload | Before: Newsreader 58,084 + Geist 29,400 + Geist Mono 23,128 = 110,612 bytes. After: Barlow 700 22,444 + Barlow 800 22,464 + Geist + Geist Mono = 97,436 bytes, 13,176 fewer. | Built | Measured on the package files; the app's privacy e2e measures the served files. |
 | `app/index.html` `theme-color` | Change `#0b0a12` to `#05070b`. | Not built | `app/index.html` was outside the files this brief allowed; the browser bar is one step lighter than the page. |
 | Teal mist against `--impact-minor` | Keep `#7DE2F0` as the brief proposes, or move it greener (for example `#74E8D8`) if the selected-marker halo on a minor marker reads as one color. | Open | Selection is shown by the halo's presence and size, not its hue, and impact is never color alone. |
+
+## The landing page (spec 06), extension-first
+
+Inputs: spec 06 and the brief's DECISIONS. `.kiro/specs/07-browser-extension` is not on main, so the DECISIONS were authoritative: the product is a planned browser extension plus the demo and the CLI on one engine, the page is extension-first, lenses are not built, and there is no backend, account, cookie or sound. No reference file was attached; the DIRECTION in the brief was used, and no code, image or copy was taken from a reference page.
+
+### Where the page differs from spec 06
+
+| Where | Proposal | Status | Reason |
+|---|---|---|---|
+| 06 Introduction and R2 to R6 | Replace the five sections with seven: (1) hero, (2) Haunt any page, (3) The ghosts, (4) Three trials, (5) Install the extension, (6) Open source with the final call to action, (7) footer. | Built | The brief's structure. Section 03 (Lenses) cannot exist: no lens is built and R4.3 forbids showing one. Section 04 (Built to be checked) became the trials, which show the checked code working, and the Open source section, which links the CI runs. |
+| R2.1 | The actions are "Try the demo in your browser" (the tool) and the extension action, both from `extensionStatus`: while 'planned' the demo is the orange action and the extension link reads "Extension: alpha release coming"; at 'alpha' "Get the extension" leads. "See how it works" is dropped. | Built | The brief names these two actions. The orange fill goes to the action a visitor can take today, so no button promises a download that does not exist. |
+| R2.2, R2.3 | The hero visual is the painted graveyard (hero-night, the ghost) under a proven scrim; the recorded screenshot with markers and its text alternative (`heroAltText`) move to section 2. | Built | The brief's hero. Property 2 still holds for the figure's alt text. |
+| R3.2, R3.3, R3.6 | Section 2 shows the recorded screenshot with decorative markers placed by `layoutMarkers`, the numbers, and the recorded Change list. No `GhostMarker` buttons, no `GhostRow`, no `DiffView`, no lens toggle, no ghost selection. | Built | Lenses are not built. GhostRow, GhostMarker and DiffView bring the Ledger's and the Stage's styles and interactions; the brief asked for what the extension does "in plain words" with the snapshot. The trials carry the page's interaction instead. |
+| R3.1 | "How it goes" lists the extension's three steps (open the side panel, see the ghosts, apply the safe fixes and re-audit), in the future tense while planned. | Built | Section 2 is about the extension. |
+| R5.1, R5.2 | The stack and sandbox diagram are not on the page; the Open source section links the repository, the CI runs (a text badge, no image) and `docs/KIRO_USAGE.md`. | Built | A CI badge image would be a request to github.com (R9.5). No counts of any kind are shown (R5.3). |
+| R7.3, task 4.1 | The logo is the shared `GhostMark` and `src/ui/assets/favicon.svg`; no `src/ui/components/Logo.tsx`. `public/favicon.svg` is no longer linked. | Built | `src/ui` components were in scope only for token changes and `public/` was not in the brief's files. The mark is one path, aria-hidden beside the wordmark. |
+| R9.1, task 11.1 | `npm run audit:self` does not exist; the landing page's axe run is in `tests/e2e/landing.spec.ts` (375, 768 and 1280 px, the product's tags, after every reveal, no violations of any impact). | Built | `package.json` scripts were out of scope. |
+| R9.7, task 11.3 | The size report is an e2e measurement (logged and annotated, a warning past 150 KB), not a build step; `build.manifest` was not added. The bundle check reads the built page's script and link tags instead of the manifest. | Built | `vite.config.ts` and `scripts/` were out of scope. |
+| Task 2.2 | The recorder is `tests/e2e/landing-snapshot.spec.ts`, run with `RECORD_LANDING_SNAPSHOT=1`, not `scripts/landing-snapshot.ts` with `npm run snapshot:landing`. It audits in the e2e harness (the app's own pipeline, which keeps rects), runs the auto Exorcism in the page with an esbuild bundle, re-audits, and writes the JSON through Prettier so `npm run lint` accepts it. | Built | Same reason. Move it to `scripts/` and add the npm script when that is in scope. |
+| Task 12 | `docs/KIRO_USAGE.md` is not updated. | Not built | Not in the brief's files. |
+| `src/core/tabOrder.ts` (structure.md) | The tab-order function of trial (b) lives in `src/landing/trials/tabTrial.ts` (`focusOrder`). Move it to `src/core/tabOrder.ts` when spec 02's keyboard lens is built. | Built | `src/core` was out of scope and the file did not exist. |
+| `CREDITS.md` | Add an axe-core section (MPL-2.0, Deque Systems) to the credits file the footer links. | Built | The footer names axe-core's license and links CREDITS.md, which did not mention axe-core. |
+
+### Design-system proposals from the landing page
+
+| Where | Proposal | Status | Reason |
+|---|---|---|---|
+| `steering/design-system.md`, Typography, Landing display | `clamp(3rem, 1.4rem + 5.6vw, 7rem)`, Barlow Condensed 800, capitals, line-height 0.92, no glow. Landing section titles `clamp(2rem, 1.2rem + 2.6vw, 3.5rem)` at 700. | Built | Condensed capitals need a larger size than the serif for the same presence. Both maxima are within 2.5 times their minima. |
+| Same, Motion | Landing: one orchestrated moment (the painted ghost drifts in once, 800 ms, then bobs with the app's `ghost-bob`, paused until it has arrived) and the in-view reveal on each section heading only, never on whole sections or cards. Ambient layers: the fog and the ghost. Under reduced motion or the toggle nothing moves. | Built | The design system's single in-view reveal, kept small (frontend-design: fade-and-rise on every section reads as generated). |
+| Same, Text over images | Below 960 px the hero painting is a band above the copy, with no text on it; from 960 px the copy sits under `--lp-scrim` (88% `--surface-page`), full to 55% of the width. Worst case (scrim over white): `--text-primary` 13.46, `--text-secondary` 8.01, `--action-bg` 4.6. | Built | Proven in `tests/landing/styles.test.ts`, measured from 960 to 1920 px in `tests/e2e/landing.spec.ts`. |
+| Same, Landing | The CI result is a text badge (key and value segments) linking to the workflow runs, never a badge image. | Built | R9.5. |
+| Same, Landing | Preload both display weights (700 and 800) on the landing page; the header is one row with room for a two-line wordmark. | Built | With the display font 600 ms late, CLS at 375 px was 0.226 (the header wrapped in the fallback face); it is 0.027 now, and 0.016 at 1280 px. |
+| `docs/ART_ASSETS.md` | Responsive sizes of `hero-night.webp` (for example 960 and 1600 px wide) and `hero-ghost.webp` (1024 px). | Open | Phones download the 125 KB painting and the 72 KB ghost; resizing the art is for a human. |
+
+### Measured (2026-12-03, production build, `vite build`)
+
+| Measure | Before (main, 379a99c) | After |
+|---|---|---|
+| Landing JS (raw / gzip) | 140,232 / 45,126 bytes (React and a placeholder) | 234,137 / 72,808 bytes |
+| Landing CSS (raw / gzip) | none | 35,992 / 8,539 bytes |
+| App JS (raw / gzip) | 1,017,001 / 296,319 bytes | 1,018,195 / 297,133 bytes |
+| App CSS (raw / gzip) | 42,238 / 8,698 bytes | 42,666 / 9,639 bytes (the CSS shared with the landing page is now its own file) |
+| Fonts loaded by either page | 3 files, 110,612 bytes | 4 files, 97,436 bytes |
+| Landing LCP / CLS, 375 px (e2e, unthrottled, indicative) | not measured | 124 to 224 ms / 0 |
+| Landing LCP / CLS, 1280 px | not measured | 528 to 728 ms / 0 to 0.0064 |
+| Landing CLS with the fonts 600 ms late | not measured | 0.027 (375 px), 0.016 (1280 px) |
+
+The landing JS target of R9.7 (under 150 KB gzip) holds. No axe-core and no runner reach the landing page; the e2e check looks for verbatim slices of both files, with the tool's own scripts as a positive control.
+
+### Phase 2 (Three.js hero)
+
+Not built. Phase 2 was allowed only after Phase 1 was green with CI passing and if time remained. It would add a dependency, a lazy chunk of up to 180 KB gzip, a Pause control and a keyboard-operable camera region, each needing its own tests, on the day before the submission deadline. The static layered scene meets the brief without it.

@@ -580,6 +580,7 @@ test.describe('landing screenshots', () => {
     await page.goto(LANDING);
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator('.lp-hero__spirit--intro')).toHaveCount(0, { timeout: 3000 });
+    await revealAll(page);
     await page.screenshot({
       path: `${DIR}landing-zoom-200-1280.png`,
       fullPage: true,
