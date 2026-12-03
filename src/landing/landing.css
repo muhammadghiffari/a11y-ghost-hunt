@@ -525,6 +525,239 @@
   font-size: var(--step--1);
 }
 
+/* ---------- Trials ---------- */
+
+.lp-trials {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.lp-trial {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+  box-shadow: var(--elevation-rim);
+}
+
+.lp-trial__title {
+  font-family: var(--font-display);
+  font-size: var(--step-4);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: var(--tracking-tight);
+}
+
+.lp-trial__lead {
+  max-width: var(--measure);
+}
+
+.lp-trial__body {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .lp-trial__body {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+
+.lp-trial__controls {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.lp-trial__stage {
+  position: relative;
+  border-radius: var(--radius-sm);
+}
+
+.lp-trial__ghost {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  width: 3rem;
+  height: 3rem;
+  color: var(--highlight);
+  transition:
+    opacity var(--dur-reveal) var(--ease-out),
+    transform var(--dur-reveal) var(--ease-out);
+}
+
+.lp-trial__ghost .glyph {
+  width: 100%;
+  height: 100%;
+}
+
+.lp-trial__ghost--gone {
+  opacity: 0;
+  transform: translateY(-12px) scale(0.9);
+}
+
+.lp-loaf__art {
+  width: 100%;
+  height: auto;
+}
+
+.lp-loaf__board {
+  fill: var(--surface-raised);
+}
+
+.lp-loaf__bread {
+  fill: color-mix(in oklab, var(--light-candle) 62%, var(--text-primary));
+}
+
+.lp-loaf__cut {
+  fill: none;
+  stroke: var(--surface-page);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.lp-verdict {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--text-primary);
+  font-weight: 600;
+}
+
+.lp-verdict--haunted {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--highlight);
+}
+
+.lp-trial__phase {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 28rem;
+}
+
+.lp-segmented {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* The small page of the tab-order trial, drawn (aria-hidden; the list says the same). */
+.lp-minipage {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-page);
+}
+
+.lp-minipage__region {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px dashed var(--border-decor);
+}
+
+.lp-minipage__el {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  font-size: var(--step--1);
+}
+
+.lp-minipage__stop {
+  display: grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--surface-page);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+/* The candle: where focus is now, orange light and a thicker edge (never color alone: the
+   list item is current too, and the live region says it). */
+.lp-minipage__el--here {
+  outline: 3px solid var(--action-bg);
+  outline-offset: 2px;
+}
+
+.lp-minipage__el--here .lp-minipage__stop {
+  background: var(--action-bg);
+  color: var(--action-fg);
+}
+
+.lp-taborder {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-6);
+  list-style: decimal;
+}
+
+.lp-taborder__item {
+  padding-inline-start: var(--space-1);
+}
+
+.lp-taborder__item[aria-current='step'] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--action-bg);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.3em;
+}
+
+.lp-trial__live {
+  min-height: 1.6em;
+  color: var(--text-secondary);
+}
+
+/* The contrast trial's sample: the demo's own colors, set inline from contrastTrial.ts. */
+.lp-contrast {
+  display: grid;
+  place-items: center;
+  min-height: 10rem;
+  padding: var(--space-6) var(--space-12) var(--space-6) var(--space-6);
+  background: var(--trial-bg);
+  color: var(--trial-fg);
+}
+
+.lp-contrast__sample {
+  font-size: var(--step-1);
+}
+
+.lp-contrast .lp-trial__ghost {
+  color: var(--surface-panel);
+}
+
+.lp-range {
+  width: 100%;
+  accent-color: var(--action-bg);
+}
+
+.lp-ratio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+
+.lp-ratio__number {
+  font-family: var(--font-display);
+  font-size: var(--step-5);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.lp-ratio__color {
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+}
+
 /* ---------- Footer, with the cobweb in its corner from 480 px ---------- */
 
 .lp-footer {

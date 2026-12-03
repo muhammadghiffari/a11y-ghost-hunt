@@ -8,6 +8,7 @@ import { HauntSection } from './HauntSection';
 import { LandingFooter } from './LandingFooter';
 import { LandingHeader } from './LandingHeader';
 import { LandingHero } from './LandingHero';
+import { TrialsSection } from './TrialsSection';
 
 export interface LandingAppProps {
   /** Defaults to the one constant; tests render both states. */
@@ -28,6 +29,7 @@ export function LandingApp(props: LandingAppProps) {
         <LandingHero copy={copy} />
         <HauntSection copy={copy} />
         <GhostsSection />
+        <TrialsSection />
       </main>
       <LandingFooter />
     </div>
