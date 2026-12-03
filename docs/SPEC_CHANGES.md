@@ -67,6 +67,15 @@ Validation: `node scripts/check-specs.mjs` passes. Every JSON file under `.kiro/
 | Font and icon setup task | ACCEPT | `specs/04-haunted-ui/tasks.md` | New task 1.5. |
 | Do not create DESIGN.md | ACCEPT | none | No DESIGN.md exists. |
 
+## Other changes made while reconciling
+
+| Finding | Decision | Files changed | Reason |
+|---|---|---|---|
+| 01 design said JSON is written "with `<` escaped as `<`" | ACCEPT (fix) | `specs/01-audit-engine/design.md` | Pre-existing typo; it now says `\u003c`, which is what prevents `</script>` breakout. |
+| Step 10: `verify` script and Node 22 | ACCEPT | `steering/tech.md`, `specs/05-ci-gate/{requirements,design,tasks}.md`, `docs/ci/gate.reference.yml` | Node 22 or newer. `fs/promises.glob`, used by the CLI design, is stable from 22.17. The CI skeleton now uses `node-version: 22`, so copying it satisfies 05-R5.2. |
+| Orphan scripts | ACCEPT | `steering/tech.md` | Added `check:specs` and `snapshot:landing` to the npm script list, so the new checker and the spec 06 script have a name to run them by. |
+| Step 11: spec checker | ACCEPT | new `scripts/check-specs.mjs`, `steering/structure.md` | Checks requirement, criterion and property numbering, requirement and property links from tasks and design, property titles in tasks, steering front matter, and the required-property table in testing.md. I verified it fails on injected faults of every kind. On this repo it found no problems. |
+
 ## First-screen art and intro (2026-12-02, branch `feat/first-screen-art`)
 
 Input: the brief for the first screen's final design with the four assets in `public/art` (`docs/ART_ASSETS.md`) and a one-time intro. The design-brief decisions of 2026-12-02 above stand. No token was added or changed, and nothing in `.kiro/steering` or `.kiro/specs` was edited: each row is a proposal for the author. "Built" means the code already does it.
@@ -97,14 +106,6 @@ Input: the brief for the first screen's final design with the four assets in `pu
 | `specs/04-haunted-ui/requirements.md` R6.1 | Clarify that the intro is a one-time transition, not an ambient layer, and that it counts toward the three-layer cap while it runs. | Built | Avoids reading the cap as "fog, bob, meter only, nothing else ever moves". |
 | HeroIllustration | The SVG ghost is replaced by `hero-ghost.webp`, blended with `screen`. From 960 px it stands left of the page drawing, mirrored so its raised arm waves at the page, over the dark trees and clear of the moon; the page drawing sits on the right under the moon. The four violet "spark" dots are gone (the painting has its own). | Built | With the ghost on the right, as in the old drawing, it covered the moon, and `screen` over a bright moon washed out its face. |
 | Featured demo card, `--text-secondary` and `--text-muted` on 6% `--link` | No change: the tint is the same as in the design-overhaul row above (8.11 and 4.92). | Built | The plaque corners and the icon seal do not touch the tint. |
-
-
-| Finding | Decision | Files changed | Reason |
-|---|---|---|---|
-| 01 design said JSON is written "with `<` escaped as `<`" | ACCEPT (fix) | `specs/01-audit-engine/design.md` | Pre-existing typo; it now says `\u003c`, which is what prevents `</script>` breakout. |
-| Step 10: `verify` script and Node 22 | ACCEPT | `steering/tech.md`, `specs/05-ci-gate/{requirements,design,tasks}.md`, `docs/ci/gate.reference.yml` | Node 22 or newer. `fs/promises.glob`, used by the CLI design, is stable from 22.17. The CI skeleton now uses `node-version: 22`, so copying it satisfies 05-R5.2. |
-| Orphan scripts | ACCEPT | `steering/tech.md` | Added `check:specs` and `snapshot:landing` to the npm script list, so the new checker and the spec 06 script have a name to run them by. |
-| Step 11: spec checker | ACCEPT | new `scripts/check-specs.mjs`, `steering/structure.md` | Checks requirement, criterion and property numbering, requirement and property links from tasks and design, property titles in tasks, steering front matter, and the required-property table in testing.md. I verified it fails on injected faults of every kind. On this repo it found no problems. |
 
 # Spec changes from the sandbox review (2026-11-30)
 
