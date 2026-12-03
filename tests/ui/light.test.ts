@@ -29,6 +29,8 @@ const SHEETS = readdirSync(STYLES)
 /** The rules allowed to paint a light, and which one. Each is an opaque panel or card. */
 const LIGHT_RULES: Record<string, '--light-ghost' | '--light-candle'> = {
   '.demo-card--featured': '--light-candle',
+  // The window's light spills onto the Haunted Page panel around it (an opaque panel).
+  '.haunted-page--lit .stage-window': '--light-ghost',
 };
 
 function declared(name: string): string {

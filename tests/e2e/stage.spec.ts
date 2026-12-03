@@ -85,7 +85,19 @@ test.describe('ghost markers (R2.1, R2.2, R2.5)', () => {
     page,
   }) => {
     await hauntBakery(page, 1280);
-    const marker = markers(page).nth(3);
+    // The page is scaled to fit the Stage, so neighbouring markers can overlap (they keep their
+    // impact sizes). Hover one that no later marker covers, past the first row of images.
+    await page.locator('#haunted-page').scrollIntoViewIfNeeded();
+    const index = await markers(page).evaluateAll((elements) =>
+      elements.findIndex((el, i) => {
+        if (i < 3) return false;
+        const box = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return hit !== null && el.contains(hit);
+      }),
+    );
+    expect(index).toBeGreaterThanOrEqual(3);
+    const marker = markers(page).nth(index);
     await marker.scrollIntoViewIfNeeded();
     await marker.hover();
     await expect(labels(page)).toHaveCount(1);
@@ -178,8 +190,15 @@ test.describe('Stage and sticky Haunted Page (R1.3, R1.4)', () => {
     const height = await panel.evaluate((el) => el.getBoundingClientRect().height);
     expect(height).toBeLessThanOrEqual(800 - 32 + 0.5);
 
-    // The Stage is the scroller: it is shorter than the audited page and scrolls by itself.
+    // The Stage is the scroller for a page taller than it. The 1280 px Bakery is scaled to fit
+    // the Stage's width and is then short enough to show whole (design pass), so the 375 px
+    // audit is used: it is shown at full size, and much taller than the Stage.
+    await page.locator('input[name="viewport-width"][value="375"]').check();
+    await waitForLedger(page);
     const stage = page.getByRole('region', { name: 'Haunted Page, scrollable' });
+    await page.evaluate((y) => {
+      scrollTo(0, y);
+    }, resultsTop + 40);
     const sizes = await stage.evaluate((el) => [el.clientHeight, el.scrollHeight]);
     expect(sizes[1] ?? 0).toBeGreaterThan(sizes[0] ?? 0);
     await stage.evaluate((el) => {
@@ -232,7 +251,9 @@ test.describe('Stage and sticky Haunted Page (R1.3, R1.4)', () => {
     });
   }
 
-  test('at 320 px (400% zoom) the page reflows and only the Stage scrolls sideways', async ({
+  // Before the design pass the Stage scrolled sideways here, as it did at every width; now the
+  // audited page is scaled to fit (known issue 1), so nothing scrolls sideways at 320 px either.
+  test('at 320 px (400% zoom) the page reflows and the Stage fits the audited page', async ({
     page,
   }) => {
     await hauntBakery(page, 320, 640);
@@ -241,8 +262,61 @@ test.describe('Stage and sticky Haunted Page (R1.3, R1.4)', () => {
     );
     expect(overflow).toBeLessThanOrEqual(0);
     const stage = page.getByRole('region', { name: 'Haunted Page, scrollable' });
-    expect(await stage.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    expect(await stage.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
+
+  for (const width of [375, 768, 1280] as const) {
+    test(`at ${String(width)} px the audited page is scaled to fit the Stage, markers stay true to size and place (issue 1)`, async ({
+      page,
+    }) => {
+      await hauntBakery(page, width);
+      const stage = page.getByRole('region', { name: 'Haunted Page, scrollable' });
+      // Still the focusable, named scroll region of R1.4.
+      await expect(stage).toHaveAttribute('tabindex', '0');
+      const fit = await stage.evaluate((el) => {
+        const frame = el.querySelector('iframe');
+        if (frame === null) throw new Error('no frame');
+        const box = frame.getBoundingClientRect();
+        return {
+          pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          stageOverflow: el.scrollWidth - el.clientWidth,
+          frameLayoutWidth: frame.offsetWidth,
+          frameVisualWidth: box.width,
+          stageInner: el.clientWidth,
+          frameLeft: box.left,
+          frameTop: box.top,
+        };
+      });
+      expect(fit.pageOverflow).toBeLessThanOrEqual(0);
+      expect(fit.stageOverflow).toBeLessThanOrEqual(0);
+      // The frame keeps the audited width, so the page lays out as it was audited ...
+      expect(fit.frameLayoutWidth).toBe(1280);
+      // ... and is drawn no wider than the Stage.
+      expect(fit.frameVisualWidth).toBeLessThanOrEqual(fit.stageInner + 0.5);
+      const scale = fit.frameVisualWidth / 1280;
+      expect(scale).toBeLessThan(1);
+
+      // Each image ghost's marker keeps its impact size and sits on the scaled image's center.
+      const frame = page.frames().find((f) => f !== page.mainFrame());
+      if (frame === undefined) throw new Error('no audited frame');
+      for (const n of [1, 2, 3]) {
+        const selector = `li:nth-child(${String(n)}) > img`;
+        const rect = await frame.evaluate((sel) => {
+          const r = document.querySelector(sel)?.getBoundingClientRect();
+          if (r === undefined) throw new Error(`no ${sel}`);
+          return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height };
+        }, selector);
+        const marker = page.locator(`.ghost-marker[data-ghost-id="image-alt::${selector}"]`);
+        const button = await marker.locator('button').boundingBox();
+        if (button === null) throw new Error(`no marker for ${selector}`);
+        expect(Math.round(button.width), selector).toBe(MARKER_STYLE.critical.size);
+        const expectedX = fit.frameLeft + (rect.x + rect.width / 2) * scale;
+        const expectedY = fit.frameTop + (rect.y + rect.height / 2) * scale;
+        expect(Math.abs(button.x + button.width / 2 - expectedX), selector).toBeLessThanOrEqual(1);
+        expect(Math.abs(button.y + button.height / 2 - expectedY), selector).toBeLessThanOrEqual(1);
+      }
+    });
+  }
 });
 
 test.describe('panel art (docs/ART_ASSETS.md)', () => {

@@ -42,6 +42,85 @@
   gap: var(--space-4);
 }
 
+/* --- The window (design pass) ---
+   Unlit before the first Haunt: an empty, recessed window with the candle. While an audit runs
+   (summoning) the page is in the window but not lit yet. Once it is done the window is lit: the
+   ghost's teal light spills from it onto the panel (--light-ghost at --light-max, proven in
+   tests/ui/light.test.ts) and the panel's corners fall off toward the page color, so the room
+   around the window is darker and the audited page itself is never tinted.
+   The corners are viewfinder brackets: they frame the page under examination. */
+.stage-window,
+.haunted-page--idle .empty-state {
+  --bracket: var(--border-control);
+  --bracket-len: 18px;
+  --bracket-w: 2px;
+
+  background:
+    linear-gradient(var(--bracket), var(--bracket)) left top / var(--bracket-len) var(--bracket-w),
+    linear-gradient(var(--bracket), var(--bracket)) left top / var(--bracket-w) var(--bracket-len),
+    linear-gradient(var(--bracket), var(--bracket)) right top / var(--bracket-len) var(--bracket-w),
+    linear-gradient(var(--bracket), var(--bracket)) right top / var(--bracket-w) var(--bracket-len),
+    linear-gradient(var(--bracket), var(--bracket)) left bottom / var(--bracket-len)
+      var(--bracket-w),
+    linear-gradient(var(--bracket), var(--bracket)) left bottom / var(--bracket-w)
+      var(--bracket-len),
+    linear-gradient(var(--bracket), var(--bracket)) right bottom / var(--bracket-len)
+      var(--bracket-w),
+    linear-gradient(var(--bracket), var(--bracket)) right bottom / var(--bracket-w)
+      var(--bracket-len);
+  background-repeat: no-repeat;
+}
+
+.stage-window {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+/* The opening: the page surface, sunk below the panel, so a page shorter than its minimum
+   height sits on darkness, not on the panel. */
+.stage {
+  background: var(--surface-page);
+  box-shadow: var(--elevation-well);
+}
+
+/* Unlit: the empty window, with the candle and the next step inside it. */
+.haunted-page--idle .empty-state {
+  justify-content: center;
+  min-height: 14rem;
+  padding: var(--space-6);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-page);
+  box-shadow: var(--elevation-well);
+  text-align: start;
+}
+
+/* Lit. */
+.haunted-page--lit {
+  background:
+    radial-gradient(
+      closest-corner at 50% 55%,
+      transparent 55%,
+      color-mix(in oklab, var(--surface-page) 80%, transparent)
+    ),
+    var(--surface-panel);
+}
+
+.haunted-page--lit .stage-window {
+  box-shadow: 0 0 56px -4px color-mix(in oklab, var(--light-ghost) var(--light-max), transparent);
+}
+
+/* --- Scaled to fit (known issue 1) ---
+   The frame keeps the audited width and height in page px; a transform scales it by
+   --frame-scale (Stage px per page px, set by Stage.tsx) from its top-left corner, so it fills
+   the canvas exactly. The canvas has the scaled size, so the markers (in Stage px) line up. */
+.stage__canvas > iframe {
+  transform: scale(var(--frame-scale, 1));
+  transform-origin: 0 0;
+}
+
 .empty-state::before {
   content: '';
   flex: none;
@@ -76,13 +155,11 @@
   background: var(--surface-raised);
 }
 
-/* The Stage scrolls both ways inside its panel. Below 1024 px it stops at 75% of the viewport
-   height, so the Ledger is one scroll away; from 1024 px the sticky panel sets its height. */
+/* Below 1024 px the Stage stops at 75% of the viewport height, so the Ledger is one scroll away;
+   from 1024 px the sticky panel sets its height. Only a page taller than that scrolls. */
 .haunted-page .stage {
   max-height: 75vh;
   max-height: 75dvh;
-  margin-top: 0;
-  background: var(--surface-page);
   scrollbar-color: var(--border-control) var(--surface-page);
 }
 
@@ -231,7 +308,8 @@
 /* From 1024 px the panel is sticky with a height limit (layout.css): the Stage takes the room
    left under the heading and the status line, and scrolls inside it. */
 @media (min-width: 1024px) {
-  .haunted-page > .audit-frame {
+  .haunted-page > .audit-frame,
+  .haunted-page .stage-window {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;

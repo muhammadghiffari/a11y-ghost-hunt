@@ -19,7 +19,15 @@ export interface AuditFrameProps {
   live?: boolean | undefined;
   /** The Stage canvas height; defaults to the frame height. The app keeps it >= STAGE_MIN_SIZE. */
   stageHeight?: number | undefined;
+  /** The Stage canvas width; defaults to the frame width (no scaling). */
+  stageWidth?: number | undefined;
+  /** Stage px per page px: the frame is scaled to fit by a CSS transform. Defaults to 1. */
+  scale?: number | undefined;
+  /** Gets the Stage's inner width, so the app can fit the page to it. */
+  onStageWidth?: ((width: number) => void) | undefined;
   stageRef?: Ref<HTMLDivElement> | undefined;
+  /** Shown right after the error line, before the Stage: the next step, such as a retry. */
+  errorAction?: ReactNode;
   /** Layers drawn above the frame inside the Stage, such as the ghost markers. */
   children?: ReactNode;
 }
@@ -42,10 +50,13 @@ export function AuditFrame(props: AuditFrameProps) {
       <p role="alert" id="audit-error">
         {props.errorMessage}
       </p>
+      {props.errorAction}
       {props.srcDoc !== null && (
         <Stage
-          width={props.width}
+          width={props.stageWidth ?? props.width}
           height={props.stageHeight ?? props.height}
+          scale={props.scale}
+          onWidth={props.onStageWidth}
           stageRef={props.stageRef}
         >
           <iframe

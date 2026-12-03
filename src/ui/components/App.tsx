@@ -8,6 +8,7 @@ import { NO_FILTERS, announcementText, applyFilters, type Filters } from '../sta
 import { ghostHeadingId } from '../state/ledgerText';
 import { hasPagePosition, layoutMarkers } from '../state/markers';
 import { noticeLines } from '../state/noticeText';
+import { fitScale } from '../state/stageFit';
 import { useAnnouncer } from '../state/useAnnouncer';
 import { useAudit } from '../state/useAudit';
 import { useExorcism } from '../state/useExorcism';
@@ -34,6 +35,8 @@ export function App() {
   // True from a Haunt until its audit ends, so only the button that started it shows it is
   // working (an Exorcism re-audit uses the same run and must not).
   const [hauntPending, setHauntPending] = useState(false);
+  // The Stage's inner width, measured by the Stage itself; null until it is on the page.
+  const [stageAvailable, setStageAvailable] = useState<number | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const audit = useAudit(width);
   const { run } = audit;
@@ -67,19 +70,17 @@ export function App() {
     () => (found === null ? [] : applyFilters(found.ghosts, filters)),
     [found, filters],
   );
-  // The marker layer has the canvas size: the audited width and the frame height, never smaller
-  // than STAGE_MIN_SIZE, so the spiral always finds room (spec 04 design).
-  const stageHeight = Math.max(audit.frameHeight, STAGE_MIN_SIZE);
+  // The frame keeps the audited width, so the page lays out as it was audited and the ghost
+  // rects stay in page px. A CSS transform scales it down to fit the Stage (R1.4), and the
+  // markers are laid out with the same scale (layoutMarkers `scale`, spec 04 design), so they
+  // keep their impact sizes (R2.2) and stay inside the Stage. The canvas is never smaller than
+  // STAGE_MIN_SIZE, so the spiral always finds room.
+  const scale = fitScale(stageAvailable, width);
+  const stageWidth = Math.max(width * scale, STAGE_MIN_SIZE);
+  const stageHeight = Math.max(audit.frameHeight * scale, STAGE_MIN_SIZE);
   const layout = useMemo(
-    () =>
-      found === null
-        ? null
-        : layoutMarkers(shown, {
-            scale: 1,
-            stageWidth: Math.max(width, STAGE_MIN_SIZE),
-            stageHeight,
-          }),
-    [found, shown, width, stageHeight],
+    () => (found === null ? null : layoutMarkers(shown, { scale, stageWidth, stageHeight })),
+    [found, shown, scale, stageWidth, stageHeight],
   );
   // A selection only counts while its ghost is in the current result (an Exorcism can remove it).
   const selected =
@@ -127,9 +128,10 @@ export function App() {
       const ghost = found?.ghosts.find((g) => g.id === ghostId);
       if (stage === null || ghost === undefined || !hasPagePosition(ghost)) return;
       const marker = layout?.markers.find((m) => m.ghostId === ghostId);
-      // A ghost past the cap has no marker; the Stage still scrolls to where it is.
-      const x = marker?.x ?? ghost.rect.x + ghost.rect.width / 2;
-      const y = marker?.y ?? ghost.rect.y + ghost.rect.height / 2;
+      // A ghost past the cap has no marker; the Stage still scrolls to where it is (its page px
+      // times the Stage scale, as for the markers).
+      const x = marker?.x ?? (ghost.rect.x + ghost.rect.width / 2) * scale;
+      const y = marker?.y ?? (ghost.rect.y + ghost.rect.height / 2) * scale;
       stage.scrollIntoView({ block: 'nearest', behavior: scrollBehavior });
       stage.scrollTo({
         left: x - stage.clientWidth / 2,
@@ -142,7 +144,7 @@ export function App() {
           : `Shown on the Haunted Page: ${marker.label}.`,
       );
     },
-    [found, layout, scrollBehavior, announce],
+    [found, layout, scale, scrollBehavior, announce],
   );
 
   const changeFilters = useCallback(
@@ -205,7 +207,10 @@ export function App() {
         <HauntedPage
           audit={audit}
           width={width}
+          scale={scale}
+          stageWidth={stageWidth}
           stageHeight={stageHeight}
+          onStageWidth={setStageAvailable}
           layout={layout}
           total={shown.length}
           selectedId={selected}
