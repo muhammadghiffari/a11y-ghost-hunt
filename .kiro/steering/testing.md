@@ -28,6 +28,7 @@ These guard security and correctness. They must exist and pass before the MVP co
 | 04-haunted-ui | Marker layout | 1 (inside the Stage), 3 (no shared position) |
 | 04-haunted-ui | Palette | 10 (token pairs meet contrast; already a required task) |
 | 05-ci-gate | Gate and ratchet | 1 (impact gate monotone), 2 (level gate exact and monotone), 4 (ratchet never grows) |
+| 07-browser-extension | Permissions, trust boundary, privacy and copy | 1 (release asks for exactly the allowed permissions), 2 (payload carries only what the Report needs), 3 (only the panel's port with the current run id is heard), 4 (ghost ids agree between page and panel), 6 (marker rings visible on any background), 7 (report target is origin plus path), 8 (privacy statement matches manifest and README), 9 (restricted pages never injected), 11 (limits stated, no compliance claim), 12 (release build carries no e2e hook) |
 
 Optional on purpose, with the reason: 03 Property 5 (implied by 3 and 4), 02 Property 8 (luminance bounds; Property 7 already pins black on white at 21, which a broken luminance formula fails), 04 Property 4 (a counting check that the e2e "Showing 60 of N" test also covers). Properties of STRETCH features are never required. When one task holds a required and an optional property (02 task 1.3, 03 tasks 1.2 and 3.2), the task is required and the optional property in it may be skipped. `node scripts/check-specs.mjs` checks that every property listed here exists in its design.md.
 
