@@ -131,22 +131,25 @@ describe('text over the paintings', () => {
     expect(glass.alpha).toBeGreaterThanOrEqual(0.88);
   });
 
-  it('the hero copy scrim is solid under the whole copy box and feathers outside it', () => {
-    const before = rule('.lp-hero__copy::before');
-    const inset = /inset:\s*(-?[\d.]+)rem\s+(-?[\d.]+)rem\s+(-?[\d.]+)rem\s+-100vw/.exec(before);
-    expect(inset).not.toBeNull();
-    const [top, right, bottom] = [inset?.[1], inset?.[2], inset?.[3]].map((v) => -Number(v));
-    // Solid to the copy's right edge: 100% of the layer minus what it sticks out to the right.
-    expect(before).toContain(
-      `linear-gradient(to right, var(--lp-scrim) calc(100% - ${String(right)}rem), transparent)`,
-    );
-    // The mask is fully opaque from the copy's top edge to its bottom edge.
-    expect(before.replace(/\s+/g, ' ')).toContain(
-      `black ${String(top)}rem, black calc(100% - ${String(bottom)}rem)`,
-    );
-    // Below the copy in the stack (z-index -1 in the hero), above the painting (also -1,
-    // earlier in the DOM).
-    expect(before).toMatch(/z-index:\s*-1/);
+  it('from 1024 px the hero scrim is solid over the copy column, top to bottom', () => {
+    const rules = (selector: string): string[] =>
+      [
+        ...LANDING.matchAll(new RegExp(`${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`, 'g')),
+      ].map((m) => (m[1] ?? '').replace(/\s+/g, ' '));
+    // The copy's column and the scrim's solid part end at the same place.
+    expect(LANDING).toMatch(/--lp-copy-width:\s*min\(40rem,\s*46%\)/);
+    expect(LANDING).toMatch(/--lp-copy-end:\s*calc\(var\(--lp-start\) \+ var\(--lp-copy-width\)\)/);
+    expect(rules('.lp-hero__copy').some((r) => /width: var\(--lp-copy-width\)/.test(r))).toBe(true);
+    // A horizontal band, so it is solid at every height of the hero, whatever the copy's height.
+    expect(
+      rules('.lp-hero__veil').some((r) =>
+        r.includes(
+          'linear-gradient( to right, var(--lp-scrim) 0 var(--lp-copy-end), transparent calc(var(--lp-copy-end) + 12rem) )',
+        ),
+      ),
+    ).toBe(true);
+    // The veil is above the painting: a later sibling in the same scene.
+    expect(INDEX.indexOf('lp-hero__veil')).toBeGreaterThan(INDEX.indexOf('lp-hero__image'));
   });
 
   it('keeps the hero text at 4.5:1 and the button edges at 3:1 on the worst case', () => {

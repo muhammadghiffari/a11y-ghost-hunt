@@ -559,37 +559,55 @@ test.describe('landing: bundle and performance (06-R9.6, R9.7)', () => {
     expect(total).toBeLessThan(150 * 1024);
   });
 
-  test('LCP and CLS are logged (indicative only); nothing shifts', async ({ page }) => {
-    for (const width of [375, 1280]) {
-      await page.addInitScript(() => {
-        const w = window as unknown as { __lcp: number; __cls: number };
-        w.__lcp = 0;
-        w.__cls = 0;
-        new PerformanceObserver((list) => {
-          for (const entry of list.getEntries()) w.__lcp = entry.startTime;
-        }).observe({ type: 'largest-contentful-paint', buffered: true });
-        new PerformanceObserver((list) => {
-          for (const entry of list.getEntries() as (PerformanceEntry & {
-            value: number;
-            hadRecentInput: boolean;
-          })[]) {
-            if (!entry.hadRecentInput) w.__cls += entry.value;
-          }
-        }).observe({ type: 'layout-shift', buffered: true });
-      });
-      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
-      await page.goto(LANDING, { waitUntil: 'networkidle' });
-      await page.waitForTimeout(1200);
-      const { lcp, cls } = await page.evaluate(() => {
-        const w = window as unknown as { __lcp: number; __cls: number };
-        return { lcp: w.__lcp, cls: w.__cls };
-      });
-      const line = `landing ${String(width)} px: LCP ${lcp.toFixed(0)} ms, CLS ${cls.toFixed(4)}`;
-      console.log(line);
-      test.info().annotations.push({ type: 'landing vitals', description: line });
-      expect(cls).toBeLessThan(0.1);
-    }
-  });
+  // Round 2, scope C: no layout shift from late fonts or images. Images are sized, so a late
+  // image moves nothing (strict). A late font still reflows the hero text a little (the
+  // fallbacks are wider than Barlow Condensed and Geist): logged, held under 0.1.
+  const lateness = [
+    { name: 'on time', pattern: null },
+    { name: 'images 800 ms late', pattern: /\.(webp|jpg)(\?|$)/ },
+    { name: 'fonts 800 ms late', pattern: /\.woff2(\?|$)/ },
+  ] as const;
+  for (const late of lateness) {
+    test(`LCP and CLS with ${late.name} are logged (indicative only)`, async ({ page }) => {
+      for (const width of WIDTHS) {
+        await page.addInitScript(() => {
+          const w = window as unknown as { __lcp: number; __cls: number };
+          w.__lcp = 0;
+          w.__cls = 0;
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) w.__lcp = entry.startTime;
+          }).observe({ type: 'largest-contentful-paint', buffered: true });
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries() as (PerformanceEntry & {
+              value: number;
+              hadRecentInput: boolean;
+            })[]) {
+              if (!entry.hadRecentInput) w.__cls += entry.value;
+            }
+          }).observe({ type: 'layout-shift', buffered: true });
+        });
+        if (late.pattern !== null) {
+          await page.route(late.pattern, async (route) => {
+            await new Promise((resolve) => setTimeout(resolve, 800));
+            await route.continue();
+          });
+        }
+        await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+        await page.goto(LANDING, { waitUntil: 'networkidle' });
+        await page.waitForTimeout(1200);
+        const { lcp, cls } = await page.evaluate(() => {
+          const w = window as unknown as { __lcp: number; __cls: number };
+          return { lcp: w.__lcp, cls: w.__cls };
+        });
+        const line = `landing ${String(width)} px, ${late.name}: LCP ${lcp.toFixed(0)} ms, CLS ${cls.toFixed(4)}`;
+        console.log(line);
+        test.info().annotations.push({ type: 'landing vitals', description: line });
+        if (late.name === 'images 800 ms late') expect(cls, line).toBeLessThan(0.001);
+        else expect(cls, line).toBeLessThan(0.1);
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+      }
+    });
+  }
 });
 
 test.describe('landing screenshots', () => {

@@ -28,6 +28,15 @@
       crossorigin
       href="/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2"
     />
+    <!-- Round 2: the hero's support line is in Geist, on the first screen too; preloading it
+         keeps the text from reflowing when it arrives (measured in docs/SPEC_CHANGES.md). -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2"
+    />
   </head>
   <body>
     <!-- Static version of the header, the hero and the footer (spec 06 task 5.1): it explains the

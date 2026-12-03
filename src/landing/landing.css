@@ -6,16 +6,18 @@
    Images are <img> elements (src/landing/art.ts): the hero's with three widths, the rest lazy.
 
    Text over images: text never sits on a painting without a scrim of at least 85%
-   --surface-page under it. The hero copy carries its own scrim (.lp-hero__copy::before), solid
-   under the copy box and feathered outside it, so the moon and the trees stay lit wherever the
-   copy is; panels and cards over art are at least 88% opaque. tests/landing/styles.test.ts
+   --surface-page under it. From 1024 px the hero's scrim (.lp-hero__veil) is solid over the
+   copy's whole column and fades out to its right, so the moon and the trees stay lit; panels
+   and cards over art are at least 94% opaque. tests/landing/styles.test.ts
    proves the worst case (the scrim over white) and tests/e2e/landing.spec.ts measures that the
    copy stays inside its scrim. */
 
 .lp {
   --lp-gutter: var(--space-4);
   --lp-max: 75rem; /* 1200 px of content (design-system.md, Landing) */
-  --lp-header: 4.75rem;
+  /* The header's fixed height: two rows below 1024 px (the brand, then the section links), one
+     row from there. Fixed, so a late font can wrap a line inside it but never move the page. */
+  --lp-header: 9rem;
   --lp-start: max(var(--lp-gutter), (100% - var(--lp-max)) / 2);
   /* The night under text over art: 88% --surface-page (>= 85%, styles.test.ts). */
   --lp-scrim: color-mix(in srgb, var(--surface-page) 88%, transparent);
@@ -79,7 +81,7 @@
     'nav nav';
   align-items: center;
   column-gap: var(--space-4);
-  min-height: var(--lp-header);
+  height: var(--lp-header);
   padding-block: var(--space-2);
   border-bottom: 1px solid var(--border-decor);
 }
@@ -154,6 +156,10 @@
 }
 
 @media (min-width: 1024px) {
+  .lp {
+    --lp-header: 4.75rem;
+  }
+
   .lp-header {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: 'brand nav tools';
@@ -161,8 +167,21 @@
   }
 
   .lp-nav__list {
+    flex-wrap: nowrap;
     justify-content: center;
+    column-gap: var(--space-2);
     margin-inline-start: 0;
+  }
+
+  .lp-nav__link {
+    white-space: nowrap;
+  }
+}
+
+/* From 1280 px the links have room for the interface size. */
+@media (min-width: 1280px) {
+  .lp-nav__list {
+    column-gap: var(--space-4);
   }
 
   .lp-nav__link {
@@ -325,13 +344,20 @@
   color: var(--link);
 }
 
+/* In the display face, which is preloaded, so the first screen does not wait for the mono. */
 .lp-trial-card__number {
   color: var(--text-secondary);
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-size: var(--step--1);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
+/* Two lines are kept for the title, filled from the top, so a late font that changes the line
+   count moves nothing around it. */
 .lp-trial-card__title {
+  min-height: 2.2em;
   font-family: var(--font-display);
   font-size: var(--step-1);
   font-weight: 700;
@@ -344,6 +370,10 @@
   /* The painting fills the hero; the copy sits low on the left over its own scrim, and the cards
      float on the right, like the reference. */
   .lp-hero {
+    /* The copy's column: where it ends is where the scrim stops being solid. */
+    --lp-copy-width: min(40rem, 46%);
+    --lp-copy-end: calc(var(--lp-start) + var(--lp-copy-width));
+
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -364,8 +394,18 @@
     object-position: 0% 38%;
   }
 
+  /* The copy's scrim is part of the scene, not of the copy: night over the whole height of the
+     copy's column, from the left edge to the copy's right edge (--lp-copy-end), then fading out
+     over 12rem. It does not depend on the copy's height, so a late font that changes the copy's
+     line count cannot move it. */
   .lp-hero__veil {
-    background: linear-gradient(to top, var(--surface-page), transparent 22%);
+    background:
+      linear-gradient(
+        to right,
+        var(--lp-scrim) 0 var(--lp-copy-end),
+        transparent calc(var(--lp-copy-end) + 12rem)
+      ),
+      linear-gradient(to top, var(--surface-page), transparent 22%);
   }
 
   .lp-hero__moonglow {
@@ -377,28 +417,9 @@
   }
 
   .lp-hero__copy {
-    width: min(40rem, 46%);
+    width: var(--lp-copy-width);
     margin-inline-start: var(--lp-start);
     padding-inline: 0;
-  }
-
-  /* The copy's scrim: from the left edge of the screen to 10rem past the copy, solid under the
-     copy box (inset 0 of the copy) and feathered outside it, over 10rem to the right and 8rem
-     above and below, so it reads as night falling on the left, not as a box. */
-  .lp-hero__copy::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: -8rem -10rem -8rem -100vw;
-    background: linear-gradient(to right, var(--lp-scrim) calc(100% - 10rem), transparent);
-    mask-image: linear-gradient(
-      to bottom,
-      transparent,
-      black 8rem,
-      black calc(100% - 8rem),
-      transparent
-    );
-    pointer-events: none;
   }
 
   .lp-hero__trials {
