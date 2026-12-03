@@ -411,3 +411,58 @@ The landing JS target of R9.7 (under 150 KB gzip) holds. No axe-core and no runn
 ### Phase 2 (Three.js hero)
 
 Not built. Phase 2 was allowed only after Phase 1 was green with CI passing and if time remained. It would add a dependency, a lazy chunk of up to 180 KB gzip, a Pause control and a keyboard-operable camera region, each needing its own tests, on the day before the submission deadline. The static layered scene meets the brief without it.
+
+# Round 2 of the landing page: the owner's reference as the base (2026-12-03, branch `feat/brand-landing`, PR #16)
+
+Input: the owner's reference page (`a11y_ghost_hunt_haunted_3d_web_accessibility_experience (1).html`, attached to the round-2 brief) and the brief itself. The reference is the base for the flow, the layout, the look, the images and the 3D graveyard; the brief lists what must differ. Nothing in `.kiro/specs` or `.kiro/steering` was edited. "Built" means the code does it. Round 1's tables above still hold where this section does not replace a row.
+
+## Owner decisions, recorded
+
+| Where | Decision | Status | Reason |
+|---|---|---|---|
+| `steering/design-system.md`, Motion ("No parallax, scroll-jacking or cursor-following effects") | Exception: the 3D graveyard's camera drifts with the page scroll while the section is in view (distance 15 to 11.5, height 3.9 to 2.7, up to 7 degrees of swing; `graveyard/layout.ts` `cameraPose`, `driftFromRect`). Native scroll is never captured or slowed: no wheel or touch listener, `touch-action: pan-y` on the view. Off under reduced motion (the scene never loads) and while paused. | Built | Owner decision in the round-2 brief, scope B.2. Tested in `tests/e2e/landing-graveyard.spec.ts` (the drift follows the scroll, stands still when paused, a wheel over the canvas scrolls the page). |
+| `steering/design-system.md`, Motion | Slow light only: no light level of the scene changes faster than a full swing per 800 ms (`graveyard/light.ts`, `SWELL_MIN_MS`, `MAX_LIGHT_RATE`); CSS ambient animations are swells of 6 s and 7 s. The reference's storm loop, its full-screen flash, the blood-glass overlay, the blood drips, the screen shake, the lunging head and the chase states are not rewritten. No audio code. | Built | Required difference 1 (WCAG 2.3.1) and 2. Property-tested in `tests/landing/graveyard/light.test.ts`; `tests/landing/graveyard/scene.test.ts` checks that the walking figure and the bats never come within 7 units of the camera. |
+| `steering/tech.md`, Stack | Add `three` 0.187.0 (MIT, runtime, no install script, no dependencies) and `@types/three` 0.187.0 (MIT, dev, types only). The type package pulls in six dev-only packages that are never bundled: fflate 0.8.3, meshoptimizer 1.1.1, @tweenjs/tween.js 23.1.3, @types/webxr 0.5.24, @types/stats.js 0.17.4 (MIT) and @dimforge/rapier3d-compat 0.12.0 (Apache-2.0); none has an install script. | Built | Scope B. Pinned exactly; the lockfile is committed. |
+| `steering/tech.md`, Stack; spec 04 task 1.5 | Remove `@fontsource-variable/newsreader` from both texts. | Built (package removed) | The owner's round-2 cleanup; both texts still name it. |
+| `steering/design-system.md`, Typography, Loading rules ("Preload only the display font on the landing page") | Preload Geist too on the landing page. | Built | The hero's support line is Geist and on the first screen; without the preload the line reflowed when Geist arrived (CLS 0.0041 at 768 px and 0.0113 at 1280 px with nothing delayed). With it: 0.0000 at 375, 768 and 1280 px. |
+
+## Where round 2 differs from spec 06
+
+| Where | Proposal | Status | Reason |
+|---|---|---|---|
+| 06 Introduction, R2 to R6 | The sections are now: (1) hero, (2) the graveyard ("Walk among the spirits"), (3) the ghosts (the cast), (4) three trials, (5) Haunt a page, (6) install the extension, (7) open source with the final call to action, then the footer. | Built | The reference's flow (hero, 3D sanctuary, ghosts, tool, extension with four steps, open source), with the trials kept as their own section as the brief asks. |
+| R2.1 | The hero adds a short line above the headline, three cards linking to the three trials (the reference's floating glass cards) and a link down into the graveyard. The headline, the support line and the two actions are round 1's. | Built | Reference composition. The static `index.html` has the same markup, so the page does not move when the script replaces it (`tests/landing/copy.test.ts`). |
+| R2.2, R2.3 | Unchanged from round 1: the recorded screenshot with markers and its text alternative are in "Haunt a page". | Built | |
+| R3 | "Haunt a page" is the reference's two-panel auditor filled from the snapshot: the page with its markers on one side; the Haunting Level, the ghosts by species and rule with axe-core's WCAG tags, the safe fixes and a link into the demo on the other. No text box, no live audit. | Built | The brief: the reference's pasted-HTML auditor becomes the recorded audit plus a link into the web app; the landing page never runs axe-core. |
+| New: the graveyard | Ten spirits, one per species in SPECIES order, with their glyphs, never renamed. The ten buttons choose a spirit and turn the camera to its grave; the card shows the criterion of the example rule, the defect, the axe-core rules, the Haunted snippet and the real recipe's Banished snippet or the Ledger's guidance. | Built | Brief, "Adapt it to the real features". |
+| New: the 3D view's gate | Loaded by `import()` only when the section is within 900 px of the viewport, WebGL 2 works, the viewport is at least 768 px wide, reduced motion is off (system and toggle), Save-Data is off (header or `prefers-reduced-data`) and Pause was not on before it loaded (`graveyard/gate.ts`). Otherwise the illustrated graveyard, with the reason in one plain sentence. | Built | Scope B.1. Property-tested (`tests/landing/graveyard/gate.test.ts`); the e2e test checks that the chunk is never requested under each condition. |
+| New: the 3D view's controls | The view is a `role="slider"` for the camera's direction (arrows 12 degrees, Page Up and Down 36, Home and End the first and last grave; value text "Facing Faded, 0 degrees"); the canvas inside it is `aria-hidden`; drag turns it; a click on a grave chooses it; visible Pause or Play, Turn left and Turn right. | Built | Scope B.3, B.4. A slider says that the arrow keys change one value, which is what they do. |
+| New: robustness | Draws only while the stage intersects the viewport and the tab is visible, single frames while paused; a lost context switches to the illustration; `dispose()` frees every geometry, material and texture the scene owns, and the renderer; pixel ratio at most 2. | Built | Scope B.5. Disposal is unit-tested in Node (`scene.test.ts`); the e2e test loses the context with `WEBGL_lose_context`. |
+| 06 design.md, Correctness Properties | Add, as optional properties: the gate loads exactly when every condition of B.1 holds; at a spirit's yaw that spirit is the nearest grave at any drift; no light level moves faster than a full swing per 800 ms; nothing in the scene comes within 7 units of the camera. | Proposed | They exist as property tests named in plain words (no `Property N` title, since design.md does not list them yet). |
+| `steering/design-system.md`, Motion ("At most 3 animated layers at once") | Count the 3D view as one layer: its canvas moves many small things inside one box (spirits bob, mist, embers, bats, the walking figure). With the hero in view the moving layers are the fog, the moon's halo and the trial cards; with the graveyard in view, the fog and the 3D view. | Built as described | The rule was written for CSS layers. |
+| `steering/axe-rules-cheatsheet.md`, Doppelganger row | Note that axe-core 4.14 marks `duplicate-id` and `duplicate-id-active` deprecated (tags `deprecated`, `wcag2a-obsolete`, `wcag411`) and maps `duplicate-id-aria` to 4.1.2. The Doppelganger card's example is now `duplicate-id-aria` with a `label for` reference. | Built (landing example) | Each card's criterion is checked against axe-core's own rule metadata in `tests/landing/speciesExamples.test.ts`, which also refuses deprecated rules. |
+| `steering/design-system.md`, Landing | Panels and cards over art use `--lp-glass`, 94% `--surface-panel`; text over a painting sits on `--lp-scrim` (88% `--surface-page`). From 1024 px the hero's scrim is a band over the copy's whole column, so it does not depend on the copy's height. | Built | Worst cases over white are proven in `tests/landing/styles.test.ts` (text 4.5:1 and more, `--link` included, control edges 3:1). |
+| R9.7, task 11.3 | Measure the 3D chunk against a 200 KB gzip budget beside the 150 KB first-load target; both print a warning and do not fail CI, as R9.7 says. Make the chunk budget a failing check if the owner prefers. | Built (warning) | R9.7 forbids failing CI on the JS target. |
+| Fonts and CLS | To remove the last reflow when every font is held back 800 ms, either give the stacks metric-matched fallback faces (`size-adjust`, `ascent-override`) or use `font-display: optional` on the landing page. | Proposed | Both change the shared font stack or `fonts.css` (shared with the tool, R7.1), which the brief keeps as they are. Today the swap reflows the hero text: CLS 0.0362, 0.0556 and 0.0744 at 375, 768 and 1280 px in that stress test. |
+
+## Measured (2026-12-03, production build, headless Chromium, indicative)
+
+| Measure | Before (round 1, 8146827) | After (round 2) |
+|---|---|---|
+| Landing JS on first load (raw / gzip) | 234,137 / 72,808 B | 253,712 / 79,043 B (target 150 KB gzip) |
+| 3D chunk, lazy, only when the gate says so (raw / gzip) | none | 560,121 / 139,357 B with base `/`; 139,358 B gzip as served under `/a11y-ghost-hunt/` in the e2e run (budget 200 KB gzip) |
+| Landing CSS (raw / gzip) | 35,992 / 8,539 B | 48,814 / 10,623 B |
+| Images loaded at 375 px, on load / after a full scroll | 337,941 / 337,941 B | 218,772 / 317,083 B |
+| Images loaded at 1280 px, on load / after a full scroll | 453,959 / 453,959 B | 402,680 / 500,991 B (the 3D view's textures included) |
+| Art added to `public/art` | n/a | 486,428 B in 11 files (budget 700 KB) |
+| Font files loaded | 4 files, 97,436 B | 4 files, 97,436 B |
+| CLS at 375 / 768 / 1280 px, nothing delayed | not measured at 768 | 0.0000 / 0.0000 / 0.0000 |
+| CLS with every image 800 ms late | not measured | 0.0000 / 0.0000 / 0.0000 |
+| CLS with every font 800 ms late | 0.027 (375), 0.016 (1280), at 600 ms | 0.0362 / 0.0556 / 0.0744 |
+| LCP at 375 / 768 / 1280 px, nothing delayed | 124 to 224 ms (375), 528 to 728 ms (1280) | 360 / 324 / 124 ms |
+
+The image rows include the recorded Cursed Bakery screenshot (98,311 B) in both columns. At 1280 px the illustration under the loading 3D view takes the small panorama (38,328 B) and the 3D view the large one (109,038 B); every other image is shared. The three.js chunk fits the 200 KB budget, so the scene is three.js; the Canvas 2D version the brief allowed as a fallback was not needed. All numbers come from `tests/e2e/landing.spec.ts`, `tests/e2e/landing-graveyard.spec.ts` and a scratch measurement of the same build; nothing was throttled, so the timings are indicative only.
+
+## Images
+
+Used, left out and why: `docs/ART_ASSETS.md`, last section. Origin and licence of the owner's images are to be confirmed by the owner.

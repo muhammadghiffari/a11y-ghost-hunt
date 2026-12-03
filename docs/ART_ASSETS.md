@@ -56,8 +56,8 @@ Processing: `node scripts/reference-art.mjs <reference.html>` decodes each data 
 | `moonlit-graveyard-small.webp` | `hero-teal-bg.jpg`, 1376x768 | 640x357 | 27,240 | Hero, `srcset` |
 | `moonlit-graveyard-medium.webp` | same | 960x536 | 56,508 | Hero, `srcset` |
 | `moonlit-graveyard-large.webp` | same | 1376x768 | 102,110 | Hero, `srcset` |
-| `graveyard-panorama-small.webp` | `graveyard-pano.jpg`, 1920x540 | 960x270 | 38,328 | Graveyard fallback below 1024 px |
-| `graveyard-panorama-large.webp` | same | 1920x540 | 109,038 | Graveyard fallback and the 3D scene's sky |
+| `graveyard-panorama-small.webp` | `graveyard-pano.jpg`, 1920x540 | 960x270 | 38,328 | The illustrated graveyard (the 3D view's fallback), by `srcset` |
+| `graveyard-panorama-large.webp` | same | 1920x540 | 109,038 | The 3D scene's sky; the illustration on wide or high-density screens |
 | `tombstone.webp` | `tombstone-painted.webp`, 480x640, alpha | 384x512 | 54,186 | One grave per spirit (3D and fallback) |
 | `dead-tree.webp` | `dead-tree-painted.webp`, 510x680, alpha | 384x512 | 35,332 | Trees around the graveyard (3D and fallback) |
 | `pumpkin-lantern.webp` | `pumpkin-lantern-painted.webp`, 460x460, alpha | 320x320 | 27,706 | Lanterns in the graveyard, the install section |
