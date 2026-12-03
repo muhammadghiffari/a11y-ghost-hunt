@@ -747,9 +747,11 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Labels are a real step in the hierarchy: secondary text at 600, not faint. */
 .facts dt {
-  color: var(--text-muted);
-  font-size: 0.875rem;
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+  font-weight: 600;
 }
 
 .facts dd {

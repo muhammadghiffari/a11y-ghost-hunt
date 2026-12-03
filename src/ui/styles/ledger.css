@@ -2,34 +2,75 @@
    reveal (spec 04 task 7). Loaded after components.css, whose first Ledger rules (spec 01 task 9)
    it builds on. Semantic tokens and --impact-* only; no raw hex, no !important. */
 
+/* The register is read by candlelight: --light-candle at --light-max from the top-right corner
+   (tests/ui/light.test.ts), clear of the cobweb in the top-left corner. */
 .ledger {
   position: relative; /* the corner cobweb (stage.css) is placed in it */
+  background:
+    radial-gradient(
+      60% 40% at 100% 0%,
+      color-mix(in oklab, var(--light-candle) var(--light-max), transparent),
+      transparent
+    ),
+    var(--surface-panel);
 }
 
-/* --- Haunting meter (R4) --- */
+/* --- Haunting meter (R4): the display figure of the results ---
+   "Haunting level" small above; the number large in the display face with "of 100" on its
+   baseline; the verdict beneath; then the track. Figures are lining and of one width, so the
+   digits do not jump when the level changes. */
 .haunt-meter {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .haunt-meter__text {
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.3;
+  display: grid;
+  justify-items: start;
 }
 
-/* The number is evidence: mono, with figures of one width, so digits do not jump. */
+.haunt-meter__lead {
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
+.haunt-meter__figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
 .haunt-meter__number {
-  font-family: var(--font-mono);
-  font-size: 1.5rem;
+  font-family: var(--font-display);
+  font-size: clamp(var(--step-6), 3rem + 4vw, 6rem);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.haunt-meter__scale {
+  color: var(--text-secondary);
+  font-size: var(--step-1);
   font-variant-numeric: tabular-nums;
+}
+
+.haunt-meter__verdict {
+  margin-top: calc(-1 * var(--space-1));
+  color: var(--highlight);
+  font-family: var(--font-display);
+  font-size: var(--step-4);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: var(--tracking-tight);
 }
 
 /* The only pill in the UI (design-system.md). It clips its fill to the pill shape; it holds
    nothing focusable, so no focus ring can be cut. */
 .haunt-meter__track {
   display: block;
-  height: 12px;
+  height: 14px;
   border: 1px solid var(--border-control);
   border-radius: 999px;
   background: var(--surface-page);
@@ -74,16 +115,15 @@
 .ledger__summary {
   display: grid;
   gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
 }
 
-/* --- Filters (R3.2) --- */
+/* --- Filters (R3.2): a toolbar between two hairlines, no box --- */
 .ledger-filters {
   display: grid;
   gap: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--border-decor);
-  border-radius: var(--radius);
-  background: var(--surface-page);
+  padding-block: var(--space-4);
+  border-block: 1px solid var(--border-decor);
 }
 
 .ledger-filters__group {
@@ -176,24 +216,32 @@
   border-radius: var(--radius);
 }
 
-/* --- Ghost rows as tombstone cards (R3.1) --- */
+/* --- Ghost rows: entries in a register (R3.1) ---
+   Ruled entries, no boxes: a hairline above each, the tombstone at the margin, the species in
+   the display face. */
 .ledger .ledger__list {
-  gap: var(--space-4);
+  gap: 0;
 }
 
 .ledger .ghost-row {
   gap: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--border-decor);
-  border-radius: var(--radius);
-  background: var(--surface-raised);
+  padding-block: var(--space-6);
+  border-top: 1px solid var(--border-decor);
 }
 
-/* The selected ghost (aria-current): a 2 px violet edge and the "Selected" tag. */
+.ledger .ghost-row:first-child {
+  border-top: 0;
+  padding-top: var(--space-2);
+}
+
+/* The selected ghost (aria-current): lifted onto the raised surface with a 3 px violet rule at
+   its start, plus the "Selected" tag (never color alone). */
 .ledger .ghost-row[aria-current='true'] {
-  padding: calc(var(--space-4) - 1px);
-  border-width: 2px;
-  border-color: var(--highlight);
+  margin-inline: calc(-1 * var(--space-3));
+  padding-inline: calc(var(--space-3) - 3px) var(--space-3);
+  border-inline-start: 3px solid var(--highlight);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
 }
 
 .ghost-row__head {
@@ -249,6 +297,10 @@
 }
 
 .ghost-row__heading {
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: 500;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
@@ -274,7 +326,7 @@
 }
 
 .ghost-row__impact dt {
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .ghost-row__impact dd {
