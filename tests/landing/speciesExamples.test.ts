@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
+import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
 import { SPECIES } from '../../src/core/constants';
+import { extractWcag } from '../../src/core/wcag';
 import { BUILT_RECIPES } from '../../src/exorcism/plan';
 import {
   NAMELESS_EXAMPLE_ALT,
+  exampleRuleFacts,
   exampleRuleSpecies,
   speciesExamples,
 } from '../../src/landing/speciesExamples';
+import { WCAG_NAMES, criterionText } from '../../src/landing/wcagNames';
 
 // The ghosts section: every species, never renamed, each Banished snippet from a real recipe.
 
@@ -63,5 +67,46 @@ describe('speciesExamples', () => {
     for (const e of examples) {
       expect(e.defect, e.species).not.toMatch(/\b(users?|people|person|blind|deaf|disabled)\b/i);
     }
+  });
+});
+
+describe('the criterion on each card comes from axe-core (round 2)', () => {
+  const rules = new Map(axe.getRules().map((r) => [r.ruleId, r]));
+
+  it('names, for each example rule, exactly the WCAG criterion axe-core tags it with', () => {
+    for (const fact of exampleRuleFacts()) {
+      const meta = rules.get(fact.rule);
+      expect(meta, `${fact.rule} is an axe-core ${axe.version} rule`).toBeDefined();
+      const tagged = extractWcag(meta?.tags ?? []);
+      if (fact.wcag === null) {
+        // A best practice: axe-core gives it no criterion, and the card says so.
+        expect(tagged, fact.species).toEqual([]);
+        expect(meta?.tags, fact.species).toContain('best-practice');
+      } else {
+        expect(tagged, fact.species).toEqual([fact.wcag]);
+      }
+    }
+  });
+
+  it('shows the criterion with its W3C name, or says it is a best practice', () => {
+    for (const example of speciesExamples(new DOMParser())) {
+      const line = criterionText(example.criterion);
+      if (example.criterion === null) expect(line).toMatch(/best practice/);
+      else expect(line).toBe(`WCAG ${example.criterion.id} ${WCAG_NAMES[example.criterion.id]}`);
+    }
+  });
+
+  it('runs only rules axe-core has not deprecated', () => {
+    for (const fact of exampleRuleFacts()) {
+      expect(rules.get(fact.rule)?.tags, fact.rule).not.toContain('deprecated');
+    }
+  });
+
+  it("gives a Wisp axe-core's own help line and rule page, as the Ledger does", () => {
+    const wisp = exampleRuleFacts().find((f) => f.species === 'Wisp');
+    const meta = rules.get(wisp?.rule ?? '');
+    expect(wisp?.axe).toEqual({ help: meta?.help, helpUrl: meta?.helpUrl });
+    const example = speciesExamples(new DOMParser()).find((e) => e.species === 'Wisp');
+    expect(example?.fix.kind === 'manual' && example.fix.axe?.helpUrl).toBe(meta?.helpUrl);
   });
 });

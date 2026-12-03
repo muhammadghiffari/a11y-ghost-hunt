@@ -28,21 +28,13 @@
       crossorigin
       href="/node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2"
     />
-    <!-- The hero painting is a CSS background and the largest paint of the first screen; the
-         preload scanner cannot see CSS, so it is announced here. -->
-    <link
-      rel="preload"
-      as="image"
-      type="image/webp"
-      href="%BASE_URL%art/hero-night.webp"
-      fetchpriority="high"
-    />
   </head>
   <body>
     <!-- Static version of the header, the hero and the footer (spec 06 task 5.1): it explains the
          product and links to the demo without JavaScript, and the script replaces it with the
          same markup plus the rest of the page. tests/landing/copy.test.ts keeps the words equal
-         to src/landing/copy.ts. -->
+         to src/landing/copy.ts. The hero image is an <img> here, so the preload scanner finds
+         it at once with its priority and its three widths (src/landing/art.ts). -->
     <div id="root">
       <div class="lp">
         <a class="skip-link" href="#main">Skip to main content</a>
@@ -56,14 +48,40 @@
             </svg>
             <span>A11y Ghost Hunt</span>
           </p>
+          <nav class="lp-nav" aria-label="On this page">
+            <ul class="lp-nav__list">
+              <li><a class="lp-nav__link" href="#graveyard">The graveyard</a></li>
+              <li><a class="lp-nav__link" href="#ghosts">Ghosts</a></li>
+              <li><a class="lp-nav__link" href="#trials">Trials</a></li>
+              <li><a class="lp-nav__link" href="#haunt">Haunt a page</a></li>
+              <li><a class="lp-nav__link" href="#install">Extension</a></li>
+              <li><a class="lp-nav__link" href="#source">Source</a></li>
+            </ul>
+          </nav>
           <div class="lp-header__tools"></div>
         </header>
         <main id="main" class="lp-main" tabindex="-1">
           <section class="lp-hero" aria-labelledby="lp-hero-title">
             <div class="lp-hero__scene" aria-hidden="true">
-              <span class="lp-hero__backdrop"></span>
+              <img
+                class="lp-hero__image"
+                src="/art/moonlit-graveyard-medium.webp"
+                srcset="
+                  /art/moonlit-graveyard-small.webp   640w,
+                  /art/moonlit-graveyard-medium.webp  960w,
+                  /art/moonlit-graveyard-large.webp  1376w
+                "
+                sizes="100vw"
+                width="1376"
+                height="768"
+                alt=""
+                fetchpriority="high"
+              />
+              <span class="lp-hero__veil"></span>
+              <span class="lp-hero__moonglow"></span>
             </div>
             <div class="lp-hero__copy">
+              <p class="lp-eyebrow">An accessibility audit you can see</p>
               <h1 id="lp-hero-title" class="lp-hero__title">Find the ghosts in any page</h1>
               <p class="lp-hero__support">
                 Every problem axe-core detects becomes a ghost on the element it haunts. Apply the
@@ -79,6 +97,51 @@
                 >
               </div>
             </div>
+            <ul class="lp-hero__trials" aria-label="The three trials">
+              <li class="lp-hero__trial">
+                <a class="lp-trial-card" href="#trial-alt">
+                  <svg
+                    class="glyph lp-trial-card__glyph"
+                    viewBox="0 0 32 32"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <use href="#glyph-nameless"></use>
+                  </svg>
+                  <span class="lp-trial-card__number">Trial 1</span>
+                  <span class="lp-trial-card__title">Name the image</span>
+                </a>
+              </li>
+              <li class="lp-hero__trial">
+                <a class="lp-trial-card" href="#trial-tab">
+                  <svg
+                    class="glyph lp-trial-card__glyph"
+                    viewBox="0 0 32 32"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <use href="#glyph-poltergeist"></use>
+                  </svg>
+                  <span class="lp-trial-card__number">Trial 2</span>
+                  <span class="lp-trial-card__title">Follow the keys</span>
+                </a>
+              </li>
+              <li class="lp-hero__trial">
+                <a class="lp-trial-card" href="#trial-contrast">
+                  <svg
+                    class="glyph lp-trial-card__glyph"
+                    viewBox="0 0 32 32"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <use href="#glyph-faded"></use>
+                  </svg>
+                  <span class="lp-trial-card__number">Trial 3</span>
+                  <span class="lp-trial-card__title">Find the line</span>
+                </a>
+              </li>
+            </ul>
+            <a class="lp-hero__cue" href="#graveyard">Walk into the graveyard</a>
           </section>
         </main>
         <footer class="lp-footer">

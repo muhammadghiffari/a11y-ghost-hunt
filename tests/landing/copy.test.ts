@@ -5,8 +5,12 @@ import {
   AXE_LIMITS,
   DEMO_ACTION,
   FOOTER_PRIVACY,
+  HERO_CUE,
+  HERO_EYEBROW,
   HERO_HEADLINE,
   HERO_SUPPORT,
+  HERO_TRIALS,
+  NAV_LINKS,
   SOURCE_ACTION,
 } from '../../src/landing/copy';
 import { EXTENSION_COPY } from '../../src/landing/extension';
@@ -58,6 +62,10 @@ describe('honest content (R8)', () => {
       pattern: /blindfold|\bchained\b|\bshackled\b|suffer|victim|confined to/i,
       why: 'no disability metaphors',
     },
+    // Round 2: the owner's reference is the base, but not its names, its horror or its claims.
+    { pattern: /\b(Alty|Tabby|Dimmy|Wraith)\b/, why: 'the species keep their own names' },
+    { pattern: /jump ?scare|\bblood\b|lightning/i, why: 'no scares and no flashes' },
+    { pattern: /100\s?% verifiable|zero[- ]false/i, why: 'the brief: no false claims' },
   ];
 
   for (const { pattern, why } of FORBIDDEN) {
@@ -96,11 +104,36 @@ describe('the static markup in index.html (works without JavaScript, R1.4, R6.2)
   const text = staticText(INDEX);
 
   it('has the same headline, support line, actions and privacy sentence as the page', () => {
+    expect(text).toContain(HERO_EYEBROW);
     expect(text).toContain(HERO_HEADLINE);
     expect(text).toContain(HERO_SUPPORT);
     expect(text).toContain(DEMO_ACTION);
     expect(text).toContain(SOURCE_ACTION);
+    expect(text).toContain(HERO_CUE);
     expect(text).toContain(FOOTER_PRIVACY);
+  });
+
+  it('has the same section links and trial cards as the page, so nothing moves when it swaps', () => {
+    for (const link of NAV_LINKS) {
+      expect(INDEX).toContain(`<a class="lp-nav__link" href="${link.href}">${link.label}</a>`);
+    }
+    for (const [index, trial] of HERO_TRIALS.entries()) {
+      expect(INDEX).toContain(`href="#${trial.id}"`);
+      expect(INDEX).toContain(`#glyph-${trial.species.toLowerCase()}`);
+      expect(text).toContain(`Trial ${String(index + 1)} ${trial.title}`);
+    }
+  });
+
+  it('gives the hero image its three widths, its size and the high priority', () => {
+    const img = /<img\b[^>]*class="lp-hero__image"[^>]*>/.exec(INDEX)?.[0] ?? '';
+    expect(img).toContain('fetchpriority="high"');
+    expect(img).toContain('width="1376"');
+    expect(img).toContain('height="768"');
+    expect(img).toContain('alt=""');
+    expect(img).not.toContain('loading="lazy"');
+    for (const w of ['small.webp   640w', 'medium.webp  960w', 'large.webp  1376w']) {
+      expect(img).toContain(w);
+    }
   });
 
   it('links to the tool from the base path and to the repository', () => {

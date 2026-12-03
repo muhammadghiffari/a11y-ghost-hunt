@@ -9,15 +9,15 @@ export interface SourceSectionProps {
 }
 
 /**
- * Section 6: the code, how to get it, how it is checked, how Kiro was used, and the two actions
- * once more. The CI link is text, not a badge image: an image from GitHub would be a request to
+ * Section 7, the reference's "clone and hunt locally" panel: the code, how to get it, how it is
+ * checked, how Kiro was used, and the two actions once more. The CI link is text, not a badge image: an image from GitHub would be a request to
  * another origin (spec 06 R9.5), and the page does not claim a result it cannot show live.
  */
 export function SourceSection({ copy }: SourceSectionProps) {
   const demoFirst = copy.heroPrimary === 'demo';
   return (
-    <section id="source" className="lp-section" aria-labelledby="source-title">
-      <SectionHead id="source-title" title="Open source">
+    <section id="source" className="lp-section lp-source-section" aria-labelledby="source-title">
+      <SectionHead id="source-title" eyebrow="Open source, MIT" title="Open source">
         <p className="lp-lead">
           The demo, the CLI and the shared engine are MIT-licensed, with their specs and tests, in
           one repository.

@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { Glyph } from '../../ui/glyphs/Glyph';
 import { ASSISTED_TEXT_MAX } from '../../core/constants';
 import { ALT_TRIAL_PICTURE, runAltTrial } from '../trials/altTrial';
+import { wcagLine } from '../wcagNames';
 
 /**
  * Trial (a): write the alt text and watch the Nameless ghost leave. Every keystroke goes through
@@ -27,7 +28,8 @@ export function AltTrial() {
     : 'Haunted: the image has no text alternative.';
 
   return (
-    <article className="lp-trial" aria-labelledby={`${id}-title`}>
+    <article id="trial-alt" className="lp-trial" aria-labelledby={`${id}-title`}>
+      <p className="lp-trial__number">Trial 1 · {wcagLine('1.1.1')}</p>
       <h3 id={`${id}-title`} className="lp-trial__title">
         Name the image
       </h3>

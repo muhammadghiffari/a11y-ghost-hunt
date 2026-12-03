@@ -3,7 +3,7 @@ import { IMPACTS } from '../../core/constants';
 import { Glyph } from '../../ui/glyphs/Glyph';
 import { impactName } from '../../ui/state/ledgerText';
 import { layoutMarkers } from '../../ui/state/markers';
-import { ghostCount, heroAltText, type PreviewModel } from '../previewModel';
+import { heroAltText, type PreviewModel } from '../previewModel';
 import { RECORDED, RECORDED_SCREENSHOT_URL } from '../recorded';
 import { RecordedLabel } from './RecordedLabel';
 
@@ -11,16 +11,10 @@ export interface RecordedFigureProps {
   model: PreviewModel;
 }
 
-/** "color-contrast::.note" -> ".note": the ghost's own target, for people (spec 03 R7.1). */
-function targetOf(ghostId: string): string {
-  const at = ghostId.indexOf('::');
-  return at < 0 ? ghostId : ghostId.slice(at + 2);
-}
-
 /**
- * The recorded Cursed Bakery audit: the screenshot scaled to the column, the ghost markers at the
- * rects the audit measured (spec 04 layoutMarkers, the app's own layout), and the numbers, each
- * labelled as recorded. Nothing here runs axe-core.
+ * The recorded Cursed Bakery audit: the screenshot scaled to the column and the ghost markers at
+ * the rects the audit measured (spec 04 layoutMarkers, the app's own layout), labelled as
+ * recorded. The numbers are in RecordedResults beside it. Nothing here runs axe-core.
  */
 export function RecordedFigure({ model }: RecordedFigureProps) {
   const frame = useRef<HTMLDivElement | null>(null);
@@ -52,14 +46,6 @@ export function RecordedFigure({ model }: RecordedFigureProps) {
           }),
     [model, scale, width],
   );
-
-  const remaining = useMemo(() => {
-    const byRule = new Map<string, number>();
-    for (const ghost of RECORDED.after.ghosts) {
-      byRule.set(ghost.ruleId, (byRule.get(ghost.ruleId) ?? 0) + 1);
-    }
-    return [...byRule.entries()];
-  }, []);
 
   return (
     <figure className="lp-recorded">
@@ -99,53 +85,12 @@ export function RecordedFigure({ model }: RecordedFigureProps) {
           <RecordedLabel /> from a real audit of the Cursed Bakery demo at{' '}
           {String(RECORDED.recorded.width)} px, with axe-core {RECORDED.recorded.axeVersion}.
         </p>
-        <dl className="lp-facts">
-          <div className="lp-facts__item">
-            <dt>Before</dt>
-            <dd>
-              {ghostCount(model.ghosts.length)}, Haunting Level {String(model.levelBefore)} of 100 (
-              {model.labelBefore}), {String(model.shadows)}{' '}
-              {model.shadows === 1 ? 'Shadow' : 'Shadows'}
-            </dd>
-          </div>
-          <div className="lp-facts__item">
-            <dt>After the safe fixes</dt>
-            <dd>
-              {ghostCount(model.ghostsAfter)}, Haunting Level {String(model.levelAfter)} (
-              {model.labelAfter}): {String(model.summary.fixed)} fixed,{' '}
-              {String(model.summary.remaining)} remaining, {String(model.summary.new)} new
-            </dd>
-          </div>
-        </dl>
         <p className="lp-recorded__legend">
           Marker size and outline show the impact:{' '}
           {IMPACTS.map((impact) => impactName(impact)).join(', ')}, from the largest solid ring to
           the smallest dotted one.
         </p>
       </figcaption>
-      <details className="lp-details">
-        <summary>What the safe fixes changed ({String(model.changes.length)} changes)</summary>
-        <ol className="lp-changes">
-          {model.changes.map((change) => (
-            <li key={`${change.ghostId}-${change.kind}`}>
-              <code>{targetOf(change.ghostId)}</code>:{' '}
-              {change.kind === 'attr' ? (
-                <>
-                  <code>{change.name}</code> set to <code>{change.after ?? '(removed)'}</code>
-                </>
-              ) : (
-                <>
-                  title set to <code>{change.after}</code>
-                </>
-              )}
-            </li>
-          ))}
-        </ol>
-        <p>
-          What is left needs a person:{' '}
-          {remaining.map(([rule, count]) => `${String(count)} ${rule}`).join(', ')}.
-        </p>
-      </details>
     </figure>
   );
 }

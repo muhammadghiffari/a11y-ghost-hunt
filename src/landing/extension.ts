@@ -11,6 +11,8 @@ export type ExtensionStatus = 'planned' | 'alpha';
 export const extensionStatus: ExtensionStatus = 'planned';
 
 export interface ExtensionCopy {
+  /** The short label above the section title (the reference's eyebrow). */
+  eyebrow: string;
   /** One line next to the hero actions and above the install steps. */
   status: string;
   /** The hero's extension link (to the install section). */
@@ -32,6 +34,7 @@ export interface ExtensionCopy {
 
 export const EXTENSION_COPY: Readonly<Record<ExtensionStatus, ExtensionCopy>> = {
   planned: {
+    eyebrow: 'Browser extension, planned',
     status: 'The extension is planned. Its alpha release is coming; the demo works today.',
     heroAction: 'Extension: alpha release coming',
     heroPrimary: 'demo',
@@ -55,6 +58,7 @@ export const EXTENSION_COPY: Readonly<Record<ExtensionStatus, ExtensionCopy>> = 
     },
   },
   alpha: {
+    eyebrow: 'Browser extension, alpha',
     status: 'The extension is in alpha. Expect rough edges, and report them on GitHub.',
     heroAction: 'Get the extension',
     heroPrimary: 'extension',
@@ -80,11 +84,18 @@ export const EXTENSION_COPY: Readonly<Record<ExtensionStatus, ExtensionCopy>> = 
 };
 
 /** The four steps of loading an unpacked extension in a Chromium browser. */
-export const INSTALL_STEPS: readonly { text: string; code?: string }[] = [
-  { text: 'Download the .zip file from the release and unzip it.' },
-  { text: 'Open the extensions page:', code: 'chrome://extensions' },
-  { text: 'Turn on Developer mode, in the top-right corner of that page.' },
-  { text: 'Choose Load unpacked, then pick the unzipped folder.' },
+export const INSTALL_STEPS: readonly { title: string; text: string; code?: string }[] = [
+  { title: 'Download and unzip', text: 'Download the .zip file from the release and unzip it.' },
+  {
+    title: 'Open the extensions page',
+    text: 'Open the extensions page:',
+    code: 'chrome://extensions',
+  },
+  {
+    title: 'Turn on Developer mode',
+    text: 'Turn on Developer mode, in the top-right corner of that page.',
+  },
+  { title: 'Load the folder', text: 'Choose Load unpacked, then pick the unzipped folder.' },
 ];
 
 /** The permissions the extension asks for, and why each one is needed. */

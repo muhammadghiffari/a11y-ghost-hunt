@@ -9,6 +9,7 @@ import {
   exorcisedLightness,
   readContrast,
 } from '../trials/contrastTrial';
+import { wcagLine } from '../wcagNames';
 
 /**
  * Trial (c): move the lightness of a line of text and watch the ratio cross 4.5:1. The ratio is
@@ -32,7 +33,8 @@ export function ContrastTrial() {
   } as CSSProperties;
 
   return (
-    <article className="lp-trial" aria-labelledby={`${id}-title`}>
+    <article id="trial-contrast" className="lp-trial" aria-labelledby={`${id}-title`}>
+      <p className="lp-trial__number">Trial 3 · {wcagLine(wcag)}</p>
       <h3 id={`${id}-title`} className="lp-trial__title">
         Find the line
       </h3>

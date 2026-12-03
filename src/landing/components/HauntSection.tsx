@@ -1,41 +1,36 @@
 import { useMemo } from 'react';
 import { AXE_LIMITS } from '../copy';
-import type { ExtensionCopy } from '../extension';
 import { toPreviewModel } from '../previewModel';
 import { RECORDED } from '../recorded';
 import { RecordedFigure } from './RecordedFigure';
+import { RecordedResults } from './RecordedResults';
 import { SectionHead } from './SectionHead';
 
-export interface HauntSectionProps {
-  copy: ExtensionCopy;
-}
-
-/** Section 2: what the extension does, in plain words, beside a recorded real audit. */
-export function HauntSection(props: HauntSectionProps) {
+/**
+ * Section 5, "Haunt a page": the reference's pasted-HTML auditor becomes the recorded Cursed
+ * Bakery audit, the page on one side and its results on the other, with a link into the demo,
+ * where the audit runs for real. This page itself never runs axe-core.
+ */
+export function HauntSection() {
   const model = useMemo(() => toPreviewModel(RECORDED), []);
   return (
-    <section id="haunt" className="lp-section" aria-labelledby="haunt-title">
-      <SectionHead id="haunt-title" title="Haunt any page">
-        {props.copy.haunt.map((paragraph) => (
-          <p key={paragraph} className="lp-lead">
-            {paragraph}
-          </p>
-        ))}
+    <section id="haunt" className="lp-section lp-haunt" aria-labelledby="haunt-title">
+      <SectionHead id="haunt-title" eyebrow="The tool, recorded" title="Haunt a page">
+        <p className="lp-lead">
+          A real audit of the Cursed Bakery demo, recorded with the tool’s own pipeline: each marker
+          sits where axe-core found the problem. This page does not run axe-core. The demo does, in
+          your browser, on the three demo pages or on HTML you paste.
+        </p>
       </SectionHead>
-      <div className="lp-haunt">
-        <div className="lp-haunt__text">
-          <h3 className="lp-subhead">How it goes</h3>
-          <ol className="lp-steps">
-            {props.copy.steps.map((step) => (
-              <li key={step} className="lp-steps__item">
-                {step}
-              </li>
-            ))}
-          </ol>
-          <p className="lp-limits">{AXE_LIMITS}</p>
+      <div className="lp-auditor">
+        <div className="lp-auditor__page">
+          <RecordedFigure model={model} />
         </div>
-        <RecordedFigure model={model} />
+        <div className="lp-auditor__results">
+          <RecordedResults model={model} />
+        </div>
       </div>
+      <p className="lp-limits">{AXE_LIMITS}</p>
     </section>
   );
 }

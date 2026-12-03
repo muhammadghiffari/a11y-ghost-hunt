@@ -30,7 +30,8 @@ export function TabTrial() {
   };
 
   return (
-    <article className="lp-trial" aria-labelledby={`${id}-title`}>
+    <article id="trial-tab" className="lp-trial" aria-labelledby={`${id}-title`}>
+      <p className="lp-trial__number">Trial 2 · axe-core best practice: tabindex</p>
       <h3 id={`${id}-title`} className="lp-trial__title">
         Follow the keys
       </h3>

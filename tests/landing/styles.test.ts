@@ -1,16 +1,19 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, parseColor, type Rgb } from '../../src/core/color';
+import { CUTOUTS, HERO_ART, PANORAMA_ART } from '../../src/landing/art';
 
-// Spec 06 R7.2 (the design system's rules on the landing page) and the text-over-image rule:
-// the hero copy never sits on the painting without a scrim of at least 85% --surface-page, and
-// the worst case it allows (the scrim over pure white) keeps the hero text at 4.5:1.
+// Spec 06 R7.2 (the design system's rules on the landing page) and the text-over-image rule of
+// round 2: text never sits on a painting without a scrim of at least 85% --surface-page, and the
+// worst case it allows (the scrim over pure white) keeps the text at 4.5:1. Panels over art
+// (--lp-glass) are held to the same worst case.
 
 const ROOT = new URL('../../', import.meta.url).pathname;
 const strip = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const LANDING = strip(readFileSync(join(ROOT, 'src/landing/landing.css'), 'utf8'));
 const TOKENS = strip(readFileSync(join(ROOT, 'src/ui/styles/tokens.css'), 'utf8'));
+const INDEX = readFileSync(join(ROOT, 'index.html'), 'utf8');
 
 function token(name: string): Rgb {
   let current = name;
@@ -35,6 +38,21 @@ function over(top: Rgb, alpha: number, bottom: Rgb): Rgb {
   return { r: mix(top.r, bottom.r), g: mix(top.g, bottom.g), b: mix(top.b, bottom.b) };
 }
 
+/** `--name: color-mix(in srgb, var(--surface)) N%, transparent)` -> surface and alpha. */
+function mixOf(name: string): { surface: string; alpha: number } {
+  const m = new RegExp(
+    `${name}:\\s*color-mix\\(\\s*in srgb\\s*,\\s*var\\((--[\\w-]+)\\)\\s+(\\d+)%\\s*,\\s*transparent\\s*\\)`,
+  ).exec(LANDING);
+  if (m?.[1] === undefined || m[2] === undefined) throw new Error(`landing.css: no ${name}`);
+  return { surface: m[1], alpha: Number(m[2]) / 100 };
+}
+
+/** The body of the first rule whose selector is exactly `selector` (inside media queries too). */
+function rule(selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'm').exec(LANDING)?.[1] ?? '';
+}
+
 describe('landing.css uses the design system only', () => {
   it('has no raw hex, no primitive token, no !important and no outline: none', () => {
     expect(LANDING).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
@@ -45,10 +63,24 @@ describe('landing.css uses the design system only', () => {
     expect(LANDING).not.toMatch(/outline\s*:\s*(none|0)\b/);
   });
 
-  it('loads art from the same origin only (public/art through Vite)', () => {
-    const urls = [...LANDING.matchAll(/url\(\s*'([^']+)'\s*\)/g)].map((m) => m[1] ?? '');
-    expect(urls.length).toBeGreaterThan(0);
-    for (const url of urls) expect(url).toMatch(/^\/art\/[a-z-]+\.webp$/);
+  it('loads no image itself: the art is <img> elements from public/art, same origin', () => {
+    expect(LANDING).not.toMatch(/url\(/);
+    const art = new Set(readdirSync(join(ROOT, 'public/art')));
+    const files = [
+      ...HERO_ART.widths.map((w) => w.file),
+      ...PANORAMA_ART.widths.map((w) => w.file),
+      ...Object.values(CUTOUTS).map((c) => c.file),
+    ];
+    for (const file of files) {
+      expect(file).toMatch(/^[a-z-]+\.webp$/);
+      expect(art.has(file), file).toBe(true);
+    }
+    const loaded = [...INDEX.matchAll(/(?:src|srcset)="([^"]+)"/g)].flatMap((m) =>
+      (m[1] ?? '').split(',').map((part) => part.trim().split(/\s+/)[0] ?? ''),
+    );
+    for (const url of loaded.filter((u) => u.endsWith('.webp'))) {
+      expect(url).toMatch(/^\/art\/[a-z-]+\.webp$/);
+    }
   });
 
   it('animates only transform and opacity, and only under no-preference and without the toggle', () => {
@@ -76,51 +108,75 @@ describe('landing.css uses the design system only', () => {
       expect(selector[1]).toContain("html:not([data-motion='reduced'])");
     }
   });
+
+  it('every ambient animation is a slow swell: at least 800 ms per cycle, never a flash', () => {
+    const animations = [...LANDING.matchAll(/animation:\s*[\w-]+\s+(\d+(?:\.\d+)?)(ms|s)\b/g)];
+    expect(animations.length).toBeGreaterThan(0);
+    for (const [, value, unit] of animations) {
+      const ms = Number(value) * (unit === 's' ? 1000 : 1);
+      expect(ms).toBeGreaterThanOrEqual(800);
+    }
+  });
 });
 
-describe('hero copy over the night painting', () => {
-  const scrim =
-    /--lp-scrim:\s*color-mix\(\s*in srgb\s*,\s*var\(--surface-page\)\s+(\d+)%\s*,\s*transparent\s*\)/.exec(
-      LANDING,
-    );
-  const alpha = Number(scrim?.[1] ?? NaN) / 100;
+describe('text over the paintings', () => {
+  const scrim = mixOf('--lp-scrim');
+  const glass = mixOf('--lp-glass');
+  const ground = (mix: { surface: string; alpha: number }): Rgb =>
+    over(token(mix.surface), mix.alpha, WHITE);
 
-  it('declares the scrim at 85% or more of --surface-page', () => {
-    expect(alpha).toBeGreaterThanOrEqual(0.85);
+  it('declares the scrim at 85% or more of --surface-page, and the glass at 88% or more', () => {
+    expect(scrim.surface).toBe('--surface-page');
+    expect(scrim.alpha).toBeGreaterThanOrEqual(0.85);
+    expect(glass.alpha).toBeGreaterThanOrEqual(0.88);
   });
 
-  it('puts the scrim above the painting wherever the copy can sit on it (from 960 px)', () => {
-    const rules = [...LANDING.matchAll(/background:([^;]*hero-night\.webp[^;]*);/g)].map(
-      (m) => m[1] ?? '',
+  it('the hero copy scrim is solid under the whole copy box and feathers outside it', () => {
+    const before = rule('.lp-hero__copy::before');
+    const inset = /inset:\s*(-?[\d.]+)rem\s+(-?[\d.]+)rem\s+(-?[\d.]+)rem\s+-100vw/.exec(before);
+    expect(inset).not.toBeNull();
+    const [top, right, bottom] = [inset?.[1], inset?.[2], inset?.[3]].map((v) => -Number(v));
+    // Solid to the copy's right edge: 100% of the layer minus what it sticks out to the right.
+    expect(before).toContain(
+      `linear-gradient(to right, var(--lp-scrim) calc(100% - ${String(right)}rem), transparent)`,
     );
-    expect(rules).toHaveLength(2);
-    // Below 960 px the scene is a band above the copy: no text on it, no scrim needed.
-    const wide = rules.find((r) => r.includes('var(--lp-scrim)'));
-    expect(wide).toBeDefined();
-    const at = wide?.indexOf('var(--lp-scrim)') ?? -1;
-    expect(at).toBeGreaterThanOrEqual(0);
-    expect(at).toBeLessThan(wide?.indexOf('hero-night.webp') ?? 0);
-    // The band below 960 px only adds --surface-page above the image, which can only darken it.
-    const narrow = rules.find((r) => !r.includes('var(--lp-scrim)')) ?? '';
-    const above = narrow.slice(0, narrow.indexOf('url('));
-    expect([...above.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1])).toEqual(['--surface-page']);
+    // The mask is fully opaque from the copy's top edge to its bottom edge.
+    expect(before.replace(/\s+/g, ' ')).toContain(
+      `black ${String(top)}rem, black calc(100% - ${String(bottom)}rem)`,
+    );
+    // Below the copy in the stack (z-index -1 in the hero), above the painting (also -1,
+    // earlier in the DOM).
+    expect(before).toMatch(/z-index:\s*-1/);
   });
 
   it('keeps the hero text at 4.5:1 and the button edges at 3:1 on the worst case', () => {
-    const ground = over(token('--surface-page'), alpha, WHITE);
-    for (const name of ['--text-primary', '--text-secondary']) {
-      expect(contrastRatio(token(name), ground), name).toBeGreaterThanOrEqual(4.5);
+    const worst = ground(scrim);
+    for (const name of ['--text-primary', '--text-secondary', '--highlight']) {
+      expect(contrastRatio(token(name), worst), name).toBeGreaterThanOrEqual(4.5);
     }
-    // The primary action's fill against the ground around it, and the focus ring.
-    expect(contrastRatio(token('--action-bg'), ground)).toBeGreaterThanOrEqual(3);
-    expect(contrastRatio(token('--focus-ring'), ground)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(token('--action-bg'), worst)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(token('--focus-ring'), worst)).toBeGreaterThanOrEqual(3);
     // Recorded (brand v2): --text-primary 13.46, --text-secondary 8.01 at 88%.
-    expect(Number(contrastRatio(token('--text-primary'), ground).toFixed(2))).toBe(13.46);
-    expect(Number(contrastRatio(token('--text-secondary'), ground).toFixed(2))).toBe(8.01);
+    expect(Number(contrastRatio(token('--text-primary'), worst).toFixed(2))).toBe(13.46);
+    expect(Number(contrastRatio(token('--text-secondary'), worst).toFixed(2))).toBe(8.01);
   });
 
-  it('ends the copy where the scrim is still full (the e2e test measures it too)', () => {
-    expect(LANDING).toMatch(/--lp-scrim-end:\s*55%/);
-    expect(LANDING).toMatch(/width:\s*calc\(var\(--lp-scrim-end\) - var\(--lp-start\)\)/);
+  it('keeps text on glass panels and cards at 4.5:1 even over white', () => {
+    const worst = ground(glass);
+    for (const name of [
+      '--text-primary',
+      '--text-secondary',
+      '--text-muted',
+      '--link',
+      '--highlight',
+    ]) {
+      expect(contrastRatio(token(name), worst), name).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrastRatio(token('--border-control'), worst)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('puts the hero cards and the grave names on glass or the scrim', () => {
+    expect(rule('.lp-trial-card')).toMatch(/background:\s*var\(--lp-glass\)/);
+    expect(rule('.lp-grave__name')).toMatch(/background:\s*var\(--lp-scrim\)/);
   });
 });

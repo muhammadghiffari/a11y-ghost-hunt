@@ -98,7 +98,9 @@ test.describe('landing: entry points (06-R1)', () => {
 });
 
 test.describe('landing: sections and links (06-R2 to R6, the extension brief)', () => {
-  test('six sections in order, each a named landmark region, then the footer', async ({ page }) => {
+  test('seven sections in order, each a named landmark region, then the footer', async ({
+    page,
+  }) => {
     await open(page, 1280);
     const names = await page
       .locator('main > section')
@@ -107,9 +109,10 @@ test.describe('landing: sections and links (06-R2 to R6, the extension brief)', 
       );
     expect(names).toEqual([
       HERO_HEADLINE,
-      'Haunt any page',
+      'Walk among the spirits',
       'The ghosts',
       'Three trials',
+      'Haunt a page',
       'Install the extension',
       'Open source',
     ]);
@@ -152,18 +155,29 @@ test.describe('landing: sections and links (06-R2 to R6, the extension brief)', 
     await expect(figure.locator('.lp-marker')).toHaveCount(13);
     await expect(figure.locator('.lp-recorded__markers')).toHaveAttribute('aria-hidden', 'true');
     await expect(figure).toContainText('Recorded');
-    await figure.getByText(/What the safe fixes changed/).click();
-    await expect(figure.locator('.lp-changes li')).toHaveCount(7);
+    const results = page.locator('.lp-results');
+    await expect(results).toContainText('96');
+    await expect(results).toContainText('Recorded');
+    await results.getByText(/What the safe fixes changed/).click();
+    await expect(results.locator('.lp-changes li')).toHaveCount(7);
+    await expect(
+      results.getByRole('link', { name: 'Haunt the Cursed Bakery in the demo' }),
+    ).toHaveAttribute('href', APP_PATH);
   });
 
-  test('every species is listed with its glyph; recipe species show their Banished snippet', async ({
+  test('every species is in the cast and the graveyard; the card shows the real recipe output', async ({
     page,
   }) => {
     await open(page, 1280);
-    const cards = page.locator('.lp-species');
-    await expect(cards).toHaveCount(10);
-    await expect(page.locator('.lp-snippet--banished')).toHaveCount(4);
-    await expect(page.locator('.lp-snippet--banished').first()).toContainText('!important');
+    await expect(page.locator('.lp-cast__member')).toHaveCount(10);
+    const spirits = page.locator('#graveyard').getByRole('list', { name: 'The ten spirits' });
+    await expect(spirits.getByRole('button')).toHaveCount(10);
+    const card = page.locator('#spirit-card');
+    await expect(card.locator('h3')).toHaveText('Faded');
+    await expect(card.locator('.lp-snippet--banished')).toContainText('!important');
+    await spirits.getByRole('button', { name: 'Poltergeist' }).click();
+    await expect(card.locator('h3')).toHaveText('Poltergeist');
+    await expect(card.locator('.lp-snippet--banished')).toContainText('<a href="#order">');
   });
 
   test('makes no request to another origin and sets no cookie, through the whole page', async ({
@@ -339,32 +353,44 @@ test.describe('landing: reflow, zoom and the scrim (06-R9.3)', () => {
     expect(content).not.toMatch(/user-scalable|maximum-scale/);
   });
 
-  for (const width of [960, 1280, 1600, 1920]) {
-    test(`at ${String(width)} px the hero copy ends where the scrim is full and clears the ghost`, async ({
+  for (const width of [1024, 1280, 1600, 1920]) {
+    test(`at ${String(width)} px the hero copy stays on its scrim and clear of the trial cards`, async ({
       page,
     }) => {
       await open(page, width);
       const boxes = await page.evaluate(() => {
-        const hero = document.querySelector('.lp-hero')?.getBoundingClientRect();
-        const rects: { left: number; right: number; top: number; bottom: number }[] = [];
-        for (const el of document.querySelectorAll('.lp-hero__copy :is(h1, p, a)')) {
+        type Box = { left: number; right: number; top: number; bottom: number };
+        const box = (r: DOMRect): Box => ({
+          left: r.left,
+          right: r.right,
+          top: r.top,
+          bottom: r.bottom,
+        });
+        const copy = document.querySelector('.lp-hero__copy');
+        const rects: Box[] = [];
+        for (const el of document.querySelectorAll('.lp-hero__copy :is(p, h1, a)')) {
           const range = document.createRange();
           range.selectNodeContents(el);
-          for (const r of range.getClientRects()) rects.push(r.toJSON() as DOMRect);
-          rects.push(el.getBoundingClientRect().toJSON() as DOMRect);
+          for (const r of range.getClientRects()) rects.push(box(r));
+          rects.push(box(el.getBoundingClientRect()));
         }
-        const spirit = document.querySelector('.lp-hero__spirit')?.getBoundingClientRect();
-        return { hero: hero?.toJSON() as DOMRect, rects, spirit: spirit?.toJSON() as DOMRect };
+        const cards = [...document.querySelectorAll('.lp-trial-card')].map((c) =>
+          box(c.getBoundingClientRect()),
+        );
+        return { copy: box(copy?.getBoundingClientRect() ?? new DOMRect()), rects, cards };
       });
-      const scrimEnd = boxes.hero.left + boxes.hero.width * 0.55;
+      // The scrim (.lp-hero__copy::before) is solid over the copy's own box: every line of
+      // text must stay inside that box, and no card may cover it.
       for (const r of boxes.rects) {
-        expect(r.right).toBeLessThanOrEqual(scrimEnd);
-        const overlaps =
-          r.left < boxes.spirit.right &&
-          r.right > boxes.spirit.left &&
-          r.top < boxes.spirit.bottom &&
-          r.bottom > boxes.spirit.top;
-        expect(overlaps).toBe(false);
+        expect(r.left).toBeGreaterThanOrEqual(boxes.copy.left - 0.5);
+        expect(r.right).toBeLessThanOrEqual(boxes.copy.right + 0.5);
+        expect(r.top).toBeGreaterThanOrEqual(boxes.copy.top - 0.5);
+        expect(r.bottom).toBeLessThanOrEqual(boxes.copy.bottom + 0.5);
+        for (const c of boxes.cards) {
+          const overlaps =
+            r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top;
+          expect(overlaps).toBe(false);
+        }
       }
     });
   }
@@ -382,14 +408,14 @@ test.describe('landing: motion (06-R9.4, design-system Motion)', () => {
         }),
     );
 
-  test('by default the ghost arrives once, two ambient layers move, and reveals wait', async ({
+  test('by default three slow layers move (fog, moonlight, the cards) and reveals wait', async ({
     page,
   }) => {
     await open(page, 1280);
-    await expect(page.locator('.lp-hero__spirit--intro')).toHaveCount(0, { timeout: 3000 });
     const layers = await running(page);
     expect(layers.some((c) => c.includes('atmosphere__fog'))).toBe(true);
-    expect(layers.some((c) => c.includes('lp-hero__ghost'))).toBe(true);
+    expect(layers.some((c) => c.includes('lp-hero__moonglow'))).toBe(true);
+    expect(layers.some((c) => c.includes('lp-hero__trials'))).toBe(true);
     expect(layers.length).toBeLessThanOrEqual(3);
     const waiting = page.locator('#install .lp-reveal');
     await expect(waiting).toHaveAttribute('data-reveal', 'waiting');
@@ -415,7 +441,7 @@ test.describe('landing: motion (06-R9.4, design-system Motion)', () => {
     const opacities = await page
       .locator('.lp-reveal')
       .evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
-    expect(opacities.length).toBe(5);
+    expect(opacities.length).toBe(6);
     expect(new Set(opacities)).toEqual(new Set(['1']));
     await expect(page.getByRole('button', { name: 'Reduce motion' })).toHaveAttribute(
       'aria-pressed',
@@ -423,11 +449,10 @@ test.describe('landing: motion (06-R9.4, design-system Motion)', () => {
     );
   });
 
-  test('the Reduce motion toggle stops the fog and the ghost, is remembered, and turns off', async ({
+  test('the Reduce motion toggle stops every layer, is remembered, and turns off', async ({
     page,
   }) => {
     await open(page, 1280);
-    await expect(page.locator('.lp-hero__spirit--intro')).toHaveCount(0, { timeout: 3000 });
     expect((await running(page)).length).toBeGreaterThan(0);
     const toggle = page.getByRole('button', { name: 'Reduce motion' });
     await toggle.click();
@@ -554,7 +579,6 @@ test.describe('landing screenshots', () => {
     test(`landing at ${String(width)} px`, async ({ page }) => {
       mkdirSync(DIR, { recursive: true });
       await open(page, width, width === 375 ? 812 : width === 768 ? 1024 : 900);
-      await expect(page.locator('.lp-hero__spirit--intro')).toHaveCount(0, { timeout: 3000 });
       await page.screenshot({ path: `${DIR}landing-hero-${String(width)}.png` });
       await revealAll(page);
       await page.screenshot({
@@ -579,7 +603,6 @@ test.describe('landing screenshots', () => {
     const page = await zoomed.newPage();
     await page.goto(LANDING);
     await page.evaluate(() => document.fonts.ready);
-    await expect(page.locator('.lp-hero__spirit--intro')).toHaveCount(0, { timeout: 3000 });
     await revealAll(page);
     await page.screenshot({
       path: `${DIR}landing-zoom-200-1280.png`,

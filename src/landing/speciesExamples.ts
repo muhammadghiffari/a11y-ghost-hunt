@@ -7,6 +7,7 @@ import { guidanceFor } from '../exorcism/guidance';
 import { RECIPES } from '../exorcism/recipes/index';
 import type { RecipeId, UserInput } from '../exorcism/types';
 import { contrastRatio } from '../core/color';
+import { WCAG_NAMES, type WcagId } from './wcagNames';
 
 /**
  * The ghosts section: one entry per species, never renamed (spec 01 species list). Each has a
@@ -23,14 +24,30 @@ export type SpeciesFix =
       banished: string;
       note: string;
     }
-  | { kind: 'manual'; how: string };
+  | {
+      kind: 'manual';
+      how: string;
+      /** axe-core's own help line and rule page, when the Ledger shows those instead. */
+      axe?: { help: string; helpUrl: string };
+    };
+
+/**
+ * The WCAG success criterion of the example's rule (its first rule), from axe-core's tags, or
+ * null when axe-core files that rule as a best practice with no criterion.
+ * tests/landing/speciesExamples.test.ts checks every one against axe-core's rule metadata.
+ */
+export interface WcagCriterion {
+  id: WcagId;
+  name: string;
+}
 
 export interface SpeciesExample {
   species: Species;
   /** What is wrong, in plain words. It describes the defect, never the people affected. */
   defect: string;
-  /** Example axe-core rule ids of this species. */
+  /** Example axe-core rule ids of this species; the first is the one the snippet shows. */
   rules: readonly string[];
+  criterion: WcagCriterion | null;
   haunted: string;
   fix: SpeciesFix;
 }
@@ -53,10 +70,14 @@ interface Entry {
   species: Species;
   defect: string;
   rules: readonly string[];
+  /** The criterion of rules[0], or null for a best-practice rule. */
+  wcag: WcagId | null;
   haunted: string;
   recipe?: RecipeSource;
   /** For a species without a built recipe: the rule whose guidance the Ledger shows. */
   guidanceRule?: string;
+  /** axe-core's help line and rule page for that rule, where the Ledger shows them. */
+  axe?: { help: string; helpUrl: string };
 }
 
 /** The faint note of the Cursed Bakery demo, on its cream page. */
@@ -83,6 +104,7 @@ const ENTRIES: readonly Entry[] = [
     species: 'Faded',
     defect: 'Text with too little contrast against its background to read comfortably.',
     rules: ['color-contrast', 'link-in-text-block'],
+    wcag: '1.4.3',
     haunted: `<p class="note" style="color: ${FADED_FG}">Fog days may change our hours.</p>`,
     recipe: {
       recipeId: 'contrast-fg',
@@ -99,6 +121,7 @@ const ENTRIES: readonly Entry[] = [
     species: 'Nameless',
     defect: 'An image, control or page without a name that assistive technology can announce.',
     rules: ['image-alt', 'button-name', 'link-name', 'label', 'document-title'],
+    wcag: '1.1.1',
     haunted: '<img src="sourdough.webp" width="200" height="120">',
     recipe: {
       recipeId: 'img-alt',
@@ -116,6 +139,7 @@ const ENTRIES: readonly Entry[] = [
     defect:
       'Headings, landmarks or lists that do not hold the page together, so it is hard to find the way.',
     rules: ['heading-order', 'region', 'list'],
+    wcag: null,
     haunted: "<h2>Tonight's menu</h2>\n<h4>Sighing Sourdough</h4>",
     guidanceRule: 'heading-order',
   },
@@ -124,6 +148,7 @@ const ENTRIES: readonly Entry[] = [
     defect:
       'Focus that jumps out of reading order, or a part of the page the keyboard cannot reach.',
     rules: ['tabindex', 'scrollable-region-focusable', 'nested-interactive'],
+    wcag: null,
     haunted: '<a href="#order" tabindex="3">Order a loaf</a>',
     recipe: {
       recipeId: 'tabindex-fix',
@@ -139,6 +164,7 @@ const ENTRIES: readonly Entry[] = [
     species: 'Imp',
     defect: 'A target too small to hit reliably with a finger or a pointer.',
     rules: ['target-size'],
+    wcag: '2.5.8',
     haunted:
       '<button class="close" style="width: 16px; height: 16px" aria-label="Close">×</button>',
     guidanceRule: 'target-size',
@@ -147,6 +173,7 @@ const ENTRIES: readonly Entry[] = [
     species: 'Hex',
     defect: 'ARIA that tells assistive technology something the element is not.',
     rules: ['aria-roles', 'aria-allowed-attr', 'aria-required-attr'],
+    wcag: '4.1.2',
     haunted: '<div role="buton">Book a room</div>',
     guidanceRule: 'aria-roles',
   },
@@ -154,20 +181,26 @@ const ENTRIES: readonly Entry[] = [
     species: 'Babel',
     defect: 'A page with no language, or a wrong one, so speech reads it with the wrong rules.',
     rules: ['html-has-lang', 'html-lang-valid', 'valid-lang'],
+    wcag: '3.1.1',
     haunted: '<html>\n  <head>\n    <title>The Séance Blog</title>',
     guidanceRule: 'html-has-lang',
   },
   {
     species: 'Doppelganger',
     defect: 'Two elements share one id, so a label or a reference can point at the wrong one.',
-    rules: ['duplicate-id', 'duplicate-id-aria'],
-    haunted: '<input id="email" type="email">\n<input id="email" type="text">',
-    guidanceRule: 'duplicate-id',
+    // duplicate-id-aria, not duplicate-id: axe-core 4.14 marks duplicate-id deprecated, under the
+    // obsolete WCAG 4.1.1, and the label's for= reference is what makes the duplicate matter.
+    rules: ['duplicate-id-aria', 'duplicate-id'],
+    wcag: '4.1.2',
+    haunted:
+      '<label for="email">Email</label>\n<input id="email" type="email">\n<input id="email" type="text">',
+    guidanceRule: 'duplicate-id-aria',
   },
   {
     species: 'Shackle',
     defect: 'Zoom is switched off, so text cannot be enlarged.',
     rules: ['meta-viewport'],
+    wcag: '1.4.4',
     haunted:
       '<meta name="viewport" content="width=device-width, maximum-scale=1, user-scalable=no">',
     recipe: {
@@ -184,8 +217,14 @@ const ENTRIES: readonly Entry[] = [
     species: 'Wisp',
     defect: 'Any other rule axe-core reports. It keeps axe-core’s own help text and link.',
     rules: ['marquee', 'meta-refresh'],
+    wcag: '2.2.2',
     haunted: '<marquee>Open until 1 am</marquee>',
     guidanceRule: 'marquee',
+    // A Wisp has no guidance of its own: the Ledger shows axe-core's help and rule page.
+    axe: {
+      help: '<marquee> elements are deprecated and must not be used',
+      helpUrl: 'https://dequeuniversity.com/rules/axe/4.14/marquee?application=axeAPI',
+    },
   },
 ];
 
@@ -238,6 +277,7 @@ export function speciesExamples(parser: DOMParser): SpeciesExample[] {
       species,
       defect: entry.defect,
       rules: entry.rules,
+      criterion: entry.wcag === null ? null : { id: entry.wcag, name: WCAG_NAMES[entry.wcag] },
       haunted: entry.haunted,
     };
     if (entry.recipe !== undefined) {
@@ -253,7 +293,15 @@ export function speciesExamples(parser: DOMParser): SpeciesExample[] {
       };
     }
     const rule = entry.guidanceRule ?? 'wisp';
-    return { ...base, fix: { kind: 'manual', how: guidanceFor(rule, '', '').how } };
+    const axe = entry.axe;
+    const guidance = guidanceFor(rule, axe?.help ?? '', axe?.helpUrl ?? '');
+    return {
+      ...base,
+      fix:
+        axe === undefined
+          ? { kind: 'manual', how: guidance.how }
+          : { kind: 'manual', how: guidance.how, axe },
+    };
   });
 }
 
@@ -262,5 +310,20 @@ export function exampleRuleSpecies(): { species: Species; mapped: Species }[] {
   return ENTRIES.map((entry) => ({
     species: entry.species,
     mapped: speciesFor(entry.rules[0] ?? ''),
+  }));
+}
+
+/** For the tests: each example's first rule, its stated criterion and its axe-core help, if any. */
+export function exampleRuleFacts(): {
+  species: Species;
+  rule: string;
+  wcag: WcagId | null;
+  axe: { help: string; helpUrl: string } | null;
+}[] {
+  return ENTRIES.map((entry) => ({
+    species: entry.species,
+    rule: entry.rules[0] ?? '',
+    wcag: entry.wcag,
+    axe: entry.axe ?? null,
   }));
 }
