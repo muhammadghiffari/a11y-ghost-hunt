@@ -1,0 +1,370 @@
+/* Landing page (spec 06). The editorial layer on top of the shared tokens.css, fonts.css,
+   base.css, components.css and motion.css; the app never loads this file. Semantic tokens and
+   --impact-* only: no raw hex, no primitive names, no !important (tests/landing/styles.test.ts).
+
+   One night from top to bottom: the painted graveyard under the moon in the hero, the fog
+   (Atmosphere.tsx) lower down, a candle by the download, a cobweb in the footer corner.
+
+   Text over images: hero text never sits on the painting without --lp-scrim between them, at
+   least 85% --surface-page. Below 960 px the text is not over the painting at all: the scene is
+   a band above it. tests/landing/styles.test.ts proves the worst case (the scrim over white), and
+   tests/e2e/landing.spec.ts checks that the headline ends where the scrim is still full. */
+
+.lp {
+  --lp-gutter: var(--space-4);
+  --lp-max: 75rem; /* 1200 px of content (design-system.md, Landing) */
+  --lp-header: 4.5rem;
+
+  position: relative;
+  isolation: isolate; /* the fog (z-index -1) paints above the page color, below content */
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  /* Opaque, so the screen-blended art (candle, cobweb) has the night to blend with. */
+  background: var(--surface-page);
+}
+
+@media (min-width: 768px) {
+  .lp {
+    --lp-gutter: var(--space-8);
+  }
+}
+
+/* Every block shares one column, centred, capped at --lp-max, with the gutter as its minimum. */
+.lp-header,
+.lp-section,
+.lp-footer {
+  padding-inline: max(var(--lp-gutter), (100% - var(--lp-max)) / 2);
+}
+
+/* ---------- Header ---------- */
+
+.lp-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: var(--lp-header);
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--border-decor);
+}
+
+.lp-header__wordmark {
+  font-size: var(--step-2);
+}
+
+.lp-header__tools {
+  display: flex;
+  min-height: 44px;
+}
+
+/* ---------- Hero: the scene and the copy ---------- */
+
+.lp-hero {
+  --lp-scrim: color-mix(in srgb, var(--surface-page) 88%, transparent);
+  --lp-scrim-end: 55%;
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: start;
+  /* At least the first screen, so the footer of the static version (index.html) is never in
+     view before the script adds the sections, and nothing shifts when it does. */
+  min-height: calc(100svh - var(--lp-header));
+}
+
+/* Below 960 px: the scene is a band of the painting above the copy, with no text on it. */
+.lp-hero__scene {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  max-height: 60svh;
+  width: 100%;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.lp-hero__backdrop {
+  position: absolute;
+  inset: 0;
+  /* Layers, top first: a fade into the night at the bottom, the painting cropped to the moon,
+     the trees and the graves, the page color while it loads. */
+  background:
+    linear-gradient(to top, var(--surface-page), transparent 40%),
+    url('/art/hero-night.webp') 92% 12% / 210% auto no-repeat,
+    var(--surface-page);
+}
+
+.lp-hero__spirit {
+  position: absolute;
+  bottom: 6%;
+  left: 4%;
+  width: 46%;
+  aspect-ratio: 1;
+  mix-blend-mode: screen; /* the ghost's black background vanishes */
+}
+
+/* hero-ghost.webp is 2048 px square with the body in its middle 56%; the crop fills the box. */
+.lp-hero__ghost {
+  position: absolute;
+  inset: 0;
+  background: url('/art/hero-ghost.webp') 50% 44% / 120% no-repeat;
+  scale: -1 1; /* mirrored, so its raised arm waves toward the moon and the text */
+}
+
+.lp-hero__copy {
+  position: relative;
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-2) var(--lp-gutter) var(--space-12);
+}
+
+.lp-hero__title {
+  max-width: 14ch;
+  font-size: clamp(3rem, 1.4rem + 5.6vw, 7rem);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+  /* No glow on the landing display (design-system.md). */
+  text-shadow: none;
+}
+
+.lp-hero__support {
+  max-width: 44ch;
+  color: var(--text-secondary);
+  font-size: var(--step-1);
+}
+
+.lp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Links styled as buttons read as buttons: no underline, the edge and the fill say it. */
+.lp a.button {
+  text-decoration: none;
+}
+
+@media (min-width: 960px) {
+  .lp-hero {
+    align-content: center;
+    min-height: min(calc(100svh - var(--lp-header)), 56rem);
+  }
+
+  /* From 960 px the painting fills the hero; the copy sits on the left under the scrim, full
+     up to --lp-scrim-end of the width, then fading out over the moon and the trees. */
+  .lp-hero__scene {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    aspect-ratio: auto;
+    max-height: none;
+  }
+
+  .lp-hero__backdrop {
+    background:
+      linear-gradient(to right, var(--lp-scrim) 0 var(--lp-scrim-end), transparent 85%),
+      linear-gradient(to top, var(--surface-page), transparent 22%),
+      url('/art/hero-night.webp') 100% 16% / cover no-repeat,
+      var(--surface-page);
+  }
+
+  /* Below the moon, over the dark trees, so the screen blend keeps its face. */
+  .lp-hero__spirit {
+    top: 44%;
+    bottom: auto;
+    left: 56%;
+    width: min(24vw, 22rem);
+  }
+
+  /* The copy's right edge stays left of --lp-scrim-end at every width. */
+  .lp-hero__copy {
+    --lp-start: max(var(--lp-gutter), (100% - var(--lp-max)) / 2);
+
+    width: calc(var(--lp-scrim-end) - var(--lp-start));
+    max-width: 40rem;
+    margin-inline-start: var(--lp-start);
+    padding: var(--space-16) 0;
+  }
+}
+
+/* ---------- Sections ---------- */
+
+.lp-main {
+  flex: 1;
+}
+
+.lp-section {
+  display: grid;
+  gap: var(--space-8);
+  padding-block: var(--space-16);
+}
+
+@media (min-width: 1024px) {
+  .lp-section {
+    gap: var(--space-12);
+    padding-block: var(--space-24);
+  }
+}
+
+.lp-section + .lp-section {
+  border-top: 1px solid var(--border-decor);
+}
+
+.lp-section__head {
+  display: grid;
+  gap: var(--space-4);
+  max-width: var(--measure);
+}
+
+.lp-section__title {
+  font-size: clamp(2rem, 1.2rem + 2.6vw, 3.5rem);
+  line-height: 0.98;
+}
+
+.lp-lead {
+  font-size: var(--step-1);
+}
+
+.lp-subhead {
+  font-size: var(--step-1);
+}
+
+/* A second heading in the same column starts a new group. */
+.lp-subhead:not(:first-child) {
+  margin-top: var(--space-6);
+}
+
+.lp-recorded-label {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  line-height: 1.6;
+}
+
+/* Numbered steps: only real sequences (how it goes, the install). */
+.lp-steps {
+  display: grid;
+  gap: var(--space-4);
+  counter-reset: lp-step;
+}
+
+.lp-steps__item {
+  position: relative;
+  min-height: 2.5rem;
+  padding-inline-start: 3.25rem;
+  counter-increment: lp-step;
+}
+
+.lp-steps__item::before {
+  content: counter(lp-step);
+  position: absolute;
+  top: -0.1rem;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--border-control);
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lp-limits {
+  margin-top: var(--space-8);
+  padding-inline-start: var(--space-4);
+  border-inline-start: 2px solid var(--highlight);
+  color: var(--text-secondary);
+  max-width: var(--measure);
+}
+
+/* ---------- Footer, with the cobweb in its corner from 480 px ---------- */
+
+.lp-footer {
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-8) var(--space-12);
+  border-top: 1px solid var(--border-decor);
+  color: var(--text-secondary);
+}
+
+.lp-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+}
+
+.lp-footer__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (min-width: 480px) {
+  /* No isolation here: the cobweb (z-index -1 in .lp) blends with the night behind it. */
+  .lp-footer {
+    position: relative;
+    padding-inline-end: max(calc(var(--lp-gutter) + 9rem), (100% - var(--lp-max)) / 2 + 9rem);
+  }
+
+  .lp-footer::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: 0;
+    width: 9rem;
+    height: 9rem;
+    max-height: 100%;
+    background: url('/art/cobweb-corner.webp') 0 0 / 100% no-repeat;
+    mix-blend-mode: screen;
+    transform: scaleX(-1);
+    pointer-events: none;
+  }
+}
+
+/* ---------- Motion ----------
+   The one orchestrated moment: on load the painted ghost drifts up into the scene (opacity and
+   transform, 800 ms), then bobs like the app's (motion.css ghost-bob), paused until the arrival
+   ends, so with the fog at most three layers move. Each section heading rises 8 px and fades in
+   over --dur-reveal the first time it is seen (useReveal.ts), and never again. Under reduced
+   motion (system or the toggle) none of this runs and everything shows its final state. */
+@keyframes lp-spirit-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='reduced']) .lp-hero__spirit--intro {
+    animation: lp-spirit-arrive 800ms var(--ease-out) 120ms both;
+  }
+
+  html:not([data-motion='reduced']) .lp-hero__ghost {
+    animation: ghost-bob var(--dur-bob) ease-in-out infinite;
+  }
+
+  html:not([data-motion='reduced']) .lp-hero__spirit--intro .lp-hero__ghost {
+    animation-play-state: paused;
+  }
+
+  html:not([data-motion='reduced']) .lp-reveal {
+    transition:
+      opacity var(--dur-reveal) var(--ease-out),
+      transform var(--dur-reveal) var(--ease-out);
+  }
+
+  html:not([data-motion='reduced']) .lp-reveal[data-reveal='waiting'] {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
