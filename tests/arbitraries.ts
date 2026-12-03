@@ -608,11 +608,16 @@ const contrastData: fc.Arbitrary<ContrastData> = fc.record({
   contrastRatio: anyFinite,
   expectedContrastRatio: anyFinite,
 });
-/** Rects as spec 04 needs them: null, zero-size, negative or very large. */
+/**
+ * Rects as spec 04 needs them: null, zero-size (what the runner reports for elements in
+ * `<head>`), zero width or zero height only, negative or very large.
+ */
 const ghostRect: fc.Arbitrary<Rect | null> = fc.option(
   fc.oneof(
     rectArb,
     fc.constant({ x: 0, y: 0, width: 0, height: 0 }),
+    fc.constant({ x: 40, y: 120, width: 0, height: 18 }),
+    fc.constant({ x: 40, y: 120, width: 300, height: 0 }),
     fc.constant({ x: -50, y: -50, width: 10, height: 10 }),
     fc.constant({ x: 1e6, y: 1e6, width: 1e6, height: 1e6 }),
   ),
@@ -1137,13 +1142,15 @@ export const stageScale: fc.Arbitrary<number> = fc.oneof(
 
 /**
  * 60 to 120 ghosts that all share one rect (spec 04 task 2.4): the case where every marker starts
- * on the same spot. The rect may sit in a corner or far outside the Stage, so clamping piles them up.
+ * on the same spot. The rect may sit in a corner or far outside the Stage, so clamping piles them
+ * up. The corner rect is 1 by 1: a 0 by 0 rect has no position on the page (R2.7), so it would
+ * leave the Stage empty instead of crowded.
  */
 export const crowdedGhostList: fc.Arbitrary<Ghost[]> = fc
   .tuple(
     fc.array(ghostArb, { minLength: 60, maxLength: 120 }),
     fc.oneof(
-      fc.constant<Rect>({ x: 0, y: 0, width: 0, height: 0 }),
+      fc.constant<Rect>({ x: 0, y: 0, width: 1, height: 1 }),
       fc.constant<Rect>({ x: 100, y: 100, width: 10, height: 10 }),
       fc.constant<Rect>({ x: -1e6, y: -1e6, width: 1, height: 1 }),
       fc.constant<Rect>({ x: 1e6, y: 1e6, width: 1e6, height: 1e6 }),
@@ -1152,10 +1159,43 @@ export const crowdedGhostList: fc.Arbitrary<Ghost[]> = fc
   )
   .map(([ghosts, rect]) => ghosts.map((ghost) => ({ ...ghost, rect })));
 
-/** A ghost list for the marker properties: mostly random, sometimes crowded on one spot. */
+/**
+ * A ghost with no spot on the page, as the runner reports it (spec 04 R2.7): an element in
+ * `<head>` (a 0 by 0 rect at the origin, like the Séance Blog's viewport meta) or the root element
+ * (target `html`, whose rect is the whole page, like `html-has-lang` and `document-title`).
+ */
+export const pagelessGhost: fc.Arbitrary<Ghost> = fc.oneof(
+  ghostArb.map((ghost) => ({ ...ghost, rect: { x: 0, y: 0, width: 0, height: 0 } })),
+  fc
+    .tuple(
+      ghostArb,
+      fc.integer({ min: 200, max: 2000 }),
+      fc.double({ min: 1, max: 20_000, noNaN: true }),
+    )
+    .map(([ghost, width, height]) => ({
+      ...ghost,
+      id: ghostId(ghost.ruleId, ['html']),
+      target: ['html'],
+      rect: { x: 0, y: 0, width, height },
+    })),
+);
+
+/** Ghosts from `ghostList` with up to 10 pageless ghosts mixed in at random places. */
+const ghostListWithPageless: fc.Arbitrary<Ghost[]> = fc
+  .tuple(ghostList, fc.array(pagelessGhost, { minLength: 1, maxLength: 10 }))
+  .chain(([ghosts, pageless]) => {
+    const all = [...ghosts, ...pageless];
+    return fc.shuffledSubarray(all, { minLength: all.length, maxLength: all.length });
+  });
+
+/**
+ * A ghost list for the marker properties: mostly random, sometimes crowded on one spot, sometimes
+ * with ghosts in `<head>` and on `<html>` among the others.
+ */
 export const markerGhostList: fc.Arbitrary<Ghost[]> = fc.oneof(
   { weight: 3, arbitrary: ghostList },
   { weight: 1, arbitrary: crowdedGhostList },
+  { weight: 1, arbitrary: ghostListWithPageless },
 );
 
 /** Ledger filters (spec 04 R3.2): an impact or 'all', and a species or 'all'. */

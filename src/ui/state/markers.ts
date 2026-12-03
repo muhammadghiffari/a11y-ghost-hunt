@@ -1,5 +1,5 @@
 import { MARKER_GOLDEN_ANGLE, MARKER_SPIRAL_STEPS, MAX_MARKERS } from '../../core/constants';
-import type { Ghost, Impact, Species } from '../../core/types';
+import type { Ghost, Impact, Rect, Species } from '../../core/types';
 import { impactName } from './ledgerText';
 
 export type MarkerBorderStyle = 'solid' | 'dashed' | 'dotted';
@@ -26,7 +26,7 @@ export interface MarkerLayout {
   markers: Marker[];
   /** Ghosts with a position that were not drawn because the cap was reached (R2.4). */
   hiddenByCap: number;
-  /** Ghosts with `rect === null`, which are never drawn (R2.7). */
+  /** Ghosts without a position on the page (`hasPagePosition`), which are never drawn (R2.7). */
   unpositioned: number;
 }
 
@@ -57,6 +57,26 @@ export function markerNoticeText(shown: number, total: number): string {
   return `Showing ${String(shown)} of ${String(total)} ghosts on the page. The Ledger lists all of them.`;
 }
 
+/** The target axe writes for the document's root element. */
+const ROOT_TARGET = 'html';
+
+/**
+ * Whether a ghost has a spot on the page to put a marker on (R2.7). It has none when the runner
+ * found no rect, when the rect has no area (elements in `<head>` report 0 by 0, so their marker
+ * was clamped into a corner), or when the ghost is on the root element: the rect of `<html>` is
+ * the whole page, so a marker at its center would point at nothing in particular. Such ghosts are
+ * not drawn, and their Ledger row says "No position on the page".
+ */
+export function hasPagePosition<T extends Pick<Ghost, 'rect' | 'target'>>(
+  ghost: T,
+): ghost is T & { rect: Rect } {
+  const { rect } = ghost;
+  if (rect === null) return false;
+  // Written so that NaN, zero and negative sizes all count as no area.
+  if (!(rect.width > 0) || !(rect.height > 0)) return false;
+  return !(ghost.target.length === 1 && ghost.target[0] === ROOT_TARGET);
+}
+
 /** Rounds, then clamps to [low, high]. NaN goes to `low`, so the result is always a whole number. */
 function clampWhole(value: number, low: number, high: number): number {
   if (Number.isNaN(value)) return low;
@@ -75,7 +95,7 @@ function capOf(max: number | undefined): number {
  * center. Pure: the output depends only on the inputs.
  */
 export function layoutMarkers(
-  ghosts: ReadonlyArray<Pick<Ghost, 'id' | 'impact' | 'species' | 'ruleId' | 'rect'>>,
+  ghosts: ReadonlyArray<Pick<Ghost, 'id' | 'impact' | 'species' | 'ruleId' | 'rect' | 'target'>>,
   options: LayoutOptions,
 ): MarkerLayout {
   const cap = capOf(options.max);
@@ -85,11 +105,11 @@ export function layoutMarkers(
   let unpositioned = 0;
 
   for (const ghost of ghosts) {
-    const rect = ghost.rect;
-    if (rect === null) {
+    if (!hasPagePosition(ghost)) {
       unpositioned += 1;
       continue;
     }
+    const rect = ghost.rect;
     if (markers.length >= cap) {
       hiddenByCap += 1;
       continue;

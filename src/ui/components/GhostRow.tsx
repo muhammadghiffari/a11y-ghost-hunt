@@ -1,6 +1,7 @@
 import type { Ghost } from '../../core/types';
 import { Glyph } from '../glyphs/Glyph';
 import { impactName, targetText, wcagText } from '../state/ledgerText';
+import { hasPagePosition } from '../state/markers';
 
 export interface GhostRowProps {
   ghost: Ghost;
@@ -8,7 +9,7 @@ export interface GhostRowProps {
   headingId: string;
   /** The selected ghost's row carries aria-current (R3.4). */
   selected: boolean;
-  /** Scrolls the Stage to this ghost's marker. Only offered when the ghost has a rect. */
+  /** Scrolls the Stage to this ghost's marker. Only offered when the ghost has a page position. */
   onShowOnPage: () => void;
 }
 
@@ -61,8 +62,9 @@ export function GhostRow(props: GhostRowProps) {
         </dd>
       </dl>
       <div className="ghost-row__actions">
-        {ghost.rect === null ? (
-          // No rect, so no marker on the Stage; this row is the only place it is (R2.7).
+        {!hasPagePosition(ghost) ? (
+          // No rect, an empty one (elements in <head>) or the whole page (<html>): no marker on
+          // the Stage, so this row is the only place it is (R2.7).
           <p className="ghost-row__unplaced">No position on the page</p>
         ) : (
           // Described by the heading, so a list of these buttons still says which ghost each is.
