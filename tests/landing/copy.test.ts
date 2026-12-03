@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  AXE_LIMITS,
   DEMO_ACTION,
   FOOTER_PRIVACY,
   HERO_HEADLINE,
@@ -67,6 +68,17 @@ describe('honest content (R8)', () => {
       expect(hits).toEqual([]);
     });
   }
+
+  it('says once, plainly, that automated checks find only part of the problems', () => {
+    expect(AXE_LIMITS).toMatch(/find only part of the WCAG problems/);
+    expect(AXE_LIMITS).toMatch(/Shadows/);
+    const uses = SOURCES.filter((f) => /\bAXE_LIMITS\b/.test(readFileSync(f, 'utf8')));
+    // Defined in copy.ts and shown in exactly one component.
+    expect(uses.map((f) => f.replace(ROOT, '')).sort()).toEqual([
+      'src/landing/components/HauntSection.tsx',
+      'src/landing/copy.ts',
+    ]);
+  });
 
   it('does not describe the extension as available while it is planned', () => {
     const planned = JSON.stringify(EXTENSION_COPY.planned);

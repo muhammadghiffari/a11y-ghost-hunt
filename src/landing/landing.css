@@ -286,6 +286,142 @@
   max-width: var(--measure);
 }
 
+/* ---------- Haunt any page: the recorded audit ---------- */
+
+.lp-haunt {
+  display: grid;
+  gap: var(--space-12);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .lp-haunt {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+
+.lp-recorded {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.lp-recorded__frame {
+  position: relative;
+  overflow: clip;
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius);
+  box-shadow: var(--elevation-slab);
+}
+
+.lp-recorded__image {
+  width: 100%;
+  height: auto;
+}
+
+.lp-recorded__markers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lp-marker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--surface-page) 80%, transparent);
+}
+
+.lp-marker .glyph {
+  width: 68%;
+  height: 68%;
+}
+
+.lp-marker--critical {
+  border-color: var(--impact-critical);
+  color: var(--impact-critical);
+}
+
+.lp-marker--serious {
+  border-color: var(--impact-serious);
+  color: var(--impact-serious);
+}
+
+.lp-marker--moderate {
+  border-color: var(--impact-moderate);
+  color: var(--impact-moderate);
+}
+
+.lp-marker--minor {
+  border-color: var(--impact-minor);
+  color: var(--impact-minor);
+}
+
+.lp-recorded__caption {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.lp-facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.lp-facts__item {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.lp-facts dt {
+  font-weight: 600;
+}
+
+.lp-facts dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+}
+
+@media (min-width: 640px) {
+  .lp-facts__item {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+}
+
+.lp-recorded__legend {
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+}
+
+.lp-details {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+}
+
+.lp-details > summary {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lp-details[open] > summary {
+  margin-bottom: var(--space-3);
+}
+
+.lp-changes {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding-inline-start: var(--space-6);
+  list-style: decimal;
+  font-size: var(--step--1);
+}
+
 /* ---------- Footer, with the cobweb in its corner from 480 px ---------- */
 
 .lp-footer {
