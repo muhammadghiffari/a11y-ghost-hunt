@@ -1,0 +1,64 @@
+// Constants of the browser extension (spec 07 design.md, "Constants"), with the values written
+// there. The design lists them for src/core/constants.ts; for this branch the owner put them in
+// their own file, so src/core stays as it is. EXTENSION_PERMISSIONS is not here: manifest.ts
+// owns it (spec 07 task 1.2). Pure: no chrome.*, no DOM.
+
+/** The panel's timer for one audit; no accepted result by then is a timeout (07-R2.8). */
+export const EXT_AUDIT_TIMEOUT_MS = 30_000;
+/** axe-core's `pingWaitTime` default, written out (07 design.md, `AXE_RUN_OPTIONS`). */
+export const EXT_PING_WAIT_MS = 500;
+/** axe-core's `frameWaitTime`; its default of 60 s is longer than the whole audit timeout. */
+export const EXT_FRAME_WAIT_MS = 10_000;
+/** [STRETCH] Live mode audits this long after the last observed change (07-R11.2). */
+export const LIVE_DEBOUNCE_MS = 1_000;
+/** [STRETCH] Live mode never starts two audits closer together than this (07-R11.2). */
+export const LIVE_MIN_INTERVAL_MS = 5_000;
+
+/** The Overlay's host element, appended to the page's root element (07-R3.1). */
+export const OVERLAY_TAG = 'ghost-hunt-overlay';
+/** The name of the port the Side panel opens to the tab's top frame (07-R2.4). */
+export const PANEL_PORT_NAME = 'ghost-hunt-panel';
+/** The `source` of every Content script message to the Side panel. */
+export const CONTENT_MESSAGE_SOURCE = 'ghost-hunt-content';
+
+/**
+ * Schemes whose pages the browser keeps extensions off (07-R7.1), as `URL.protocol` writes them.
+ * What the browser really blocks is unverified, to be confirmed by the spike (U11).
+ */
+export const RESTRICTED_SCHEMES = [
+  'chrome:',
+  'chrome-extension:',
+  'chrome-search:',
+  'chrome-untrusted:',
+  'devtools:',
+  'edge:',
+  'view-source:',
+  'about:',
+] as const;
+
+/**
+ * The extension stores (07-R7.1): a host and the path prefix under it. Unverified, to be
+ * confirmed by the spike (U11).
+ */
+export const RESTRICTED_STORES = [
+  { host: 'chromewebstore.google.com', pathPrefix: '/' },
+  { host: 'chrome.google.com', pathPrefix: '/webstore' },
+  { host: 'microsoftedge.microsoft.com', pathPrefix: '/addons' },
+] as const;
+
+/** Marker rings: `--focus`, then `--bg-0` (07-R3.4). Property 6 checks them against tokens.css. */
+export const OVERLAY_RING_COLORS = ['#FFFFFF', '#0B0A12'] as const;
+/** The label chip: `--text-primary` on `--surface-panel`, 15.49:1 (07-R3.6). */
+export const OVERLAY_CHIP_COLORS = { fg: '#EDE9F7', bg: '#14121F' } as const;
+
+// --- Not in design.md's list. Proposed in the pull request for spec 07's "Constants". ---
+
+/** Longest `message` a Content script error may carry (07 design.md, "Messages": 300 characters). */
+export const EXT_MESSAGE_MAX = 300;
+/**
+ * What replaces a `value` attribute's value and a textarea's text in a node's HTML snippet
+ * before it leaves the page: one ellipsis character (owner's privacy decision, 2026-12-03).
+ */
+export const REDACTION_MARK = '\u2026';
+/** Rounds of redaction until the snippet is a fixed point; past this the whole snippet is redacted. */
+export const REDACT_MAX_PASSES = 8;
