@@ -26,9 +26,14 @@ export interface SeanceTableProps {
   notices: readonly string[] | null;
   /** Called when the viewport width radio changes, so the audit can follow it (spec 01 R2.6). */
   onWidthChange?: ((width: number) => void) | undefined;
+  /** True while the audit of the last Haunt runs; the button that started it shows it is busy. */
+  busy?: boolean | undefined;
   /** Replaceable for tests. The default reads the bundled demo pages. */
   loadDemo?: (id: DemoId) => string | null;
 }
+
+/** Which control started the last Haunt: a demo card, or the Haunt button of "Your own HTML". */
+export type HauntSource = DemoId | 'own';
 
 interface Errors {
   paste: string | null;
@@ -45,6 +50,8 @@ export function SeanceTable(props: SeanceTableProps) {
   const [fileName, setFileName] = useState<string | undefined>(undefined);
   const [width, setWidth] = useState<number>(DEFAULT_WIDTH);
   const [errors, setErrors] = useState<Errors>(NO_ERRORS);
+  const [source, setSource] = useState<HauntSource | null>(null);
+  const pending = props.busy === true ? source : null;
   const pasteRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // First run lasts until one Haunt has happened (spec 04 R9.1); the featured demo button is
@@ -58,15 +65,21 @@ export function SeanceTable(props: SeanceTableProps) {
     (field === 'file' ? fileRef : pasteRef).current?.focus();
   };
 
-  const haunt = (source: string, name: string | undefined, targetName: string): void => {
+  const haunt = (
+    html: string,
+    name: string | undefined,
+    targetName: string,
+    from: HauntSource,
+  ): void => {
     const result = validateInput(
-      name === undefined ? { text: source } : { text: source, fileName: name },
+      name === undefined ? { text: html } : { text: html, fileName: name },
     );
     if (!result.ok) {
       fail(result.error, name === undefined ? 'paste' : 'file');
       return;
     }
     setErrors(NO_ERRORS);
+    setSource(from);
     const refusal = props.onHaunt(result.value, width, targetName);
     if (typeof refusal === 'string') {
       setErrors({ ...NO_ERRORS, paste: refusal });
@@ -76,7 +89,7 @@ export function SeanceTable(props: SeanceTableProps) {
 
   const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    haunt(text, fileName, fileName ?? PASTED_NAME);
+    haunt(text, fileName, fileName ?? PASTED_NAME, 'own');
   };
 
   const onDemo = (id: DemoId): void => {
@@ -91,7 +104,7 @@ export function SeanceTable(props: SeanceTableProps) {
       });
       return;
     }
-    haunt(source, undefined, `${id}.html`);
+    haunt(source, undefined, `${id}.html`, id);
   };
 
   /** One path for a chosen and a dropped file, so both are validated the same way. */
@@ -144,6 +157,7 @@ export function SeanceTable(props: SeanceTableProps) {
           onDemo={onDemo}
           error={errors.demo}
           featured={firstRun ? 'cursed-bakery' : null}
+          pending={pending === 'own' ? null : pending}
         />
         <p className="seance__own-link">
           <a href={`#${OWN_HTML_ID}`}>
@@ -170,7 +184,7 @@ export function SeanceTable(props: SeanceTableProps) {
               loadedName={fileName}
             />
             <div className="own-html__actions">
-              <HauntButton />
+              <HauntButton busy={pending === 'own'} />
             </div>
           </div>
         </section>

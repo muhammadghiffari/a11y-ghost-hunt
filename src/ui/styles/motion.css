@@ -58,7 +58,19 @@ html[data-motion='reduced'] {
   }
 }
 
+/* The busy ring of a button whose audit runs (BusyMark.tsx): feedback, not an ambient layer. It
+   turns about once a second for the second or two an audit takes; never a flash. */
+@keyframes busy-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='reduced']) .busy-mark {
+    animation: busy-turn 900ms linear infinite;
+  }
+
   html:not([data-motion='reduced']) .atmosphere__fog {
     animation: fog-drift var(--dur-fog) ease-in-out infinite alternate;
     will-change: transform;

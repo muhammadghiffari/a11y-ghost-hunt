@@ -69,6 +69,7 @@
   /* Depth: one cast shadow for the slab and the window, a hairline of light on top edges. */
   --shadow-slab: 0 2px 0 rgb(0 0 0 / 0.35), 0 32px 64px -32px rgb(0 0 0 / 0.85);
   --shadow-rim: inset 0 1px 0 color-mix(in oklab, var(--fg-0) 6%, transparent);
+  --shadow-well: inset 0 2px 12px rgb(0 0 0 / 0.55);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -79,6 +80,7 @@
   --light-max: 6%;
   --elevation-slab: var(--shadow-slab);
   --elevation-rim: var(--shadow-rim);
+  --elevation-well: var(--shadow-well);
   --surface-page: var(--bg-0);
   --surface-panel: var(--bg-1);
   --surface-raised: var(--bg-2);

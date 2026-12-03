@@ -76,6 +76,8 @@
     'why why';
   align-items: center;
   gap: var(--space-4);
+  /* Room between the last line and the Séance Table slab, which rises into the row gap. */
+  padding-bottom: var(--space-8);
 }
 
 .hero__title {
@@ -94,11 +96,36 @@
   grid-area: art;
 }
 
-/* Séance Table */
+/* Séance Table: a slab resting at the foot of the graveyard band. It rises into the row gap, so
+   its top sits where the band fades into the fog; it is opaque, so nothing of the painting is
+   under its text. Positioned, so it paints above the hero (also positioned) in DOM order. Full
+   bleed below 768 px, a lifted slab with rounded corners from there. */
 .seance,
 .seance__form {
   display: grid;
   gap: var(--space-6);
+}
+
+.seance {
+  position: relative;
+  padding: var(--space-6) var(--space-4) var(--space-8);
+  background: var(--surface-panel);
+  box-shadow: var(--elevation-rim), var(--elevation-slab);
+}
+
+.site-main > .seance {
+  margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-4)) 0;
+}
+
+@media (min-width: 768px) {
+  .seance {
+    padding: var(--space-8);
+    border-radius: var(--radius);
+  }
+
+  .site-main > .seance {
+    margin: calc(-1 * var(--space-12)) 0 0;
+  }
 }
 
 .seance__head {
@@ -113,9 +140,24 @@
   flex: 0 1 24rem;
 }
 
+.seance__lead {
+  max-inline-size: var(--measure);
+}
+
 .demo-cards {
   display: grid;
-  gap: var(--space-4);
+  row-gap: var(--space-2);
+}
+
+/* The plaque keeps clear of the peer rows below it. */
+.demo-cards__item--featured {
+  margin-bottom: var(--space-4);
+}
+
+@media (min-width: 960px) {
+  .demo-cards__item--featured {
+    margin-bottom: 0;
+  }
 }
 
 .own-html__grid {
@@ -180,12 +222,30 @@
     max-width: 20rem;
   }
 
+  /* After the first run: three peers side by side. During it: the featured plaque on the left
+     over two rows, the two peers stacked beside it (asymmetric, 5 to 7). */
   .demo-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--space-8);
+  }
+
+  .demo-cards--featured {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-auto-flow: dense;
+    row-gap: 0;
+  }
+
+  .demo-cards--featured > .demo-cards__item--featured {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .demo-cards--featured > .demo-cards__item:not(.demo-cards__item--featured) {
+    grid-column: 2;
   }
 
   .own-html__grid {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   }
 
   .own-html__actions {
