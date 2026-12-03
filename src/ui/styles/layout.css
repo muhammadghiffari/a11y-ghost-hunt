@@ -10,14 +10,32 @@
   min-height: 100vh;
 }
 
-/* Header: wordmark, in-page links, motion toggle. Rows wrap in DOM order on narrow screens. */
+/* Header (a masthead): in-page links, wordmark, motion toggle, in DOM order. Below 1024 px the
+   links take the first row and the wordmark and toggle share the second, so the header is two
+   rows at 375 px with all four links (spec 04 R1.2, design pass). From 1024 px one row, the
+   wordmark centered between two equal columns. */
 .site-header {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'nav nav'
+    'brand tools';
   align-items: center;
-  gap: var(--space-2) var(--space-6);
-  padding: var(--space-3) var(--space-4);
+  column-gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-2);
   border-bottom: 1px solid var(--border-decor);
+}
+
+.page-nav {
+  grid-area: nav;
+}
+
+.wordmark {
+  grid-area: brand;
+}
+
+.site-header__tools {
+  grid-area: tools;
 }
 
 .site-main {
@@ -107,7 +125,7 @@
 
 @media (min-width: 768px) {
   .site-header {
-    padding: var(--space-4) var(--space-8);
+    padding: var(--space-1) var(--space-8) var(--space-3);
   }
 
   .site-main {
@@ -117,10 +135,6 @@
 
   .site-footer {
     padding-inline: var(--space-8);
-  }
-
-  .site-header {
-    column-gap: var(--space-4);
   }
 
   .hero {
@@ -190,6 +204,17 @@
 }
 
 @media (min-width: 1024px) {
+  .site-header {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: 'nav brand tools';
+    column-gap: var(--space-6);
+    padding-block: var(--space-3);
+  }
+
+  .site-header__tools {
+    justify-self: end;
+  }
+
   .site-main {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     column-gap: var(--space-8);

@@ -47,44 +47,77 @@
     );
 }
 
-/* Header */
+/* Header. The wordmark is the brand; the links are quiet wayfinding in the interface face, so
+   the green stays for actions and the mark. */
 .wordmark {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  margin-right: auto;
+  min-width: 0;
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: var(--step-1);
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-tight);
+}
+
+@media (min-width: 480px) {
+  .wordmark {
+    font-size: var(--step-2);
+  }
 }
 
 @media (min-width: 1024px) {
   .wordmark {
-    font-size: 1.5rem;
+    font-size: var(--step-3);
   }
 }
 
 .ghost-mark {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   fill: currentColor;
   color: var(--link);
+}
+
+@media (min-width: 480px) {
+  .ghost-mark {
+    width: 28px;
+    height: 28px;
+  }
 }
 
 .page-nav__list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
+  column-gap: var(--space-1);
+  margin-inline-start: calc(-1 * var(--space-1)); /* the first label lines up with the wordmark */
 }
 
 .page-nav__link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding-inline: var(--space-2);
-  color: var(--link);
+  padding-inline: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+@media (min-width: 480px) {
+  .page-nav__list {
+    column-gap: var(--space-3);
+  }
+}
+
+.page-nav__link:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--highlight);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.35em;
 }
 
 /* Hero */
@@ -245,6 +278,25 @@
 
 .motion-toggle[aria-pressed='true'] {
   border-color: var(--highlight);
+}
+
+/* Below 480 px the toggle drops its decorative icon and sets its label at 14 px, so the wordmark
+   and the toggle share one row at 360 px and up. The label stays visible text. */
+@media (max-width: 479px) {
+  .motion-toggle {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+    font-size: var(--step--1);
+  }
+
+  .motion-toggle__icon {
+    display: none;
+  }
+
+  .motion-toggle__box {
+    width: 20px;
+    height: 20px;
+  }
 }
 
 /* Séance Table */

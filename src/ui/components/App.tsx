@@ -183,6 +183,7 @@ export function App() {
         reduced={motion.reduced}
         lockedBySystem={motion.lockedBySystem}
         onToggle={motion.toggle}
+        sections={{ ledger: found !== null, exorcism: exorcism.active }}
       />
       <main id="main" className="site-main" tabIndex={-1}>
         <Hero firstRun={notices === null} />
