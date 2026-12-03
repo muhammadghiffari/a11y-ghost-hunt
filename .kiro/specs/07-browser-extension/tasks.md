@@ -1,10 +1,10 @@
 # Implementation Plan: Browser Extension
 
-Depends on spec 01 (core, `RunnerPayloadSchema`, `mapResults`, `buildReport`), spec 04 (`Ledger`, `layoutMarkers`, tokens and styles) and spec 05 (the CI jobs). Task 0 runs before anything else. The tasks are ordered so that something can be demonstrated after each one; each task ends with its demo and its verification command. Task 4 is the gate, a decision point at a fixed time. Tasks tagged [STRETCH] (9 to 12) start only if the gate passes.
+Depends on spec 01 (core, `RunnerPayloadSchema`, `mapResults`, `buildReport`), spec 04 (`Ledger`, `layoutMarkers`, tokens and styles) and spec 05 (the CI jobs). Task 0 runs before anything else. The tasks are ordered so that something can be demonstrated after each one; each task ends with its demo and its verification command. Task 4 is the gate, a decision point at a fixed time. Every top-level task carries a tag: [MVP] tasks (0 to 8) must ship; [STRETCH] tasks (9 to 12) start only if the gate passes.
 
 `*` = optional property-based test. Commit format: `feat(ext): <what> [07-R<n>]`, with `Spec 07 task <M>` in the body. Ground rules that bite here: no new dependency without the owner's approval of its name, version, license and install script (task 1.1); `.gitignore` is edited only with the owner's go-ahead; read the relevant `SKILL.md` in `.kiro/skills` (`modern-web-guidance`, `motion-design`) before the panel's UI and motion work; specs are not edited from a build branch, so design changes go to `docs/SPEC_CHANGES.md` as proposals, and spike results and the gate decision go to `docs/EXTENSION_LOG.md`.
 
-- [ ] 0. Spike: measure the four risky parts first (time box about 1 hour)
+- [ ] 0. [MVP] Spike: measure the four risky parts first (time box about 1 hour)
   - Install Chromium for Playwright (`npx playwright install chromium`). Build the smallest throwaway extension that can answer the questions below: a manifest with `activeTab`, `scripting` and `sidePanel`; the service worker of design.md; a `panel.html` that injects `axe.min.js` and a small content script into a tab, connects a port, runs axe-core and prints the ghost count; and an e2e variant with `host_permissions: ["http://127.0.0.1/*"]`. Write `tests/e2e/extension/spike.spec.ts`. Tasks 1 to 3 replace the throwaway code and keep this test green, as spec 01 task 6.0 did for the sandbox.
   - For each question, write pass or fail and what was measured (the command, the browser version, headless or headed, the output seen) in `docs/EXTENSION_LOG.md` under "Spike results", and list the U ids of design.md ("Unverified browser behaviour") that the answer settles. Write "not measured" for anything not measured. If an answer changes the design, write the change as a proposal in `docs/SPEC_CHANGES.md` before task 1.
   - **S1. Can Playwright load the unpacked extension in a persistent context, and how does an e2e test open the side panel?**
@@ -38,7 +38,7 @@ Depends on spec 01 (core, `RunnerPayloadSchema`, `mapResults`, `buildReport`), s
   - Demo: the throwaway extension prints a real ghost count for a page. Verify: `npx playwright test tests/e2e/extension/spike.spec.ts`.
   - _Requirements: 1.1, 2.1, 2.2, 2.9, 3.5, 10.4_
 
-- [ ] 1. Extension skeleton, build and CI artifact
+- [ ] 1. [MVP] Extension skeleton, build and CI artifact
   - [ ] 1.1 Ask the owner to approve `@types/chrome` 0.3.9 (design.md, "Release check and build", item 7) and the `.gitignore` lines `dist-ext/` and `dist-ext.zip`. Without the approval, write `src/extension/chrome.d.ts` for the calls used, and leave `.gitignore` to the owner. Add the constants of design.md to `src/core/constants.ts`.
     - _Requirements: 10.1_
   - [ ] 1.2 Write `src/extension/manifest.ts` (release and e2e variants), `src/extension/release.ts` (`checkReleaseBundle`) and `scripts/build-ext.mjs` as in design.md: the panel with Vite, the service worker and content script with esbuild, the axe-core copy, `NOTICES.txt` and `LICENSE`, the manifest, the release check, and the deterministic zip written with `node:zlib`. Add the npm scripts `build:ext` and `build:ext:e2e`. Unit test for the zip writer (entries, CRC, fixed timestamps, two builds byte-identical).
@@ -55,7 +55,7 @@ Depends on spec 01 (core, `RunnerPayloadSchema`, `mapResults`, `buildReport`), s
     - _Requirements: 10.3_
   - Demo (by hand): Load unpacked from `dist-ext/` and click the button; the side panel should open for that tab (U3 to U5). Verify: `npm run verify && npm run build:ext && npx playwright test --project=extension`.
 
-- [ ] 2. Audit the active tab and show the Ledger
+- [ ] 2. [MVP] Audit the active tab and show the Ledger
   - [ ] 2.1 Write `src/extension/tabTarget.ts` (`classifyTab`, `reportTarget`), the `pageUrl` generator and the unit cases of design.md.
     - _Requirements: 1.6, 5.2, 7.1_
   - [ ] 2.2 Write property test for the report target.
@@ -81,7 +81,7 @@ Depends on spec 01 (core, `RunnerPayloadSchema`, `mapResults`, `buildReport`), s
     - _Requirements: 1.2, 1.3, 1.4, 1.5, 1.6, 2.4, 2.5, 2.7, 2.8, 2.9, 4.1, 4.3, 4.4_
   - Demo: click the button on a website; the side panel lists its ghosts with the Haunting Level (in the e2e build, on the test host, without the click). Verify: `npm run verify && npm run build:ext && npx playwright test --project=extension`.
 
-- [ ] 3. Ghost markers on the page
+- [ ] 3. [MVP] Ghost markers on the page
   - [ ] 3.1 Write `content/overlayModel.ts`.
     - _Requirements: 3.3, 3.8, 4.4_
   - [ ]* 3.2 Write property test for the overlay model.
@@ -96,13 +96,13 @@ Depends on spec 01 (core, `RunnerPayloadSchema`, `mapResults`, `buildReport`), s
     - _Requirements: 3.2, 3.6, 3.7, 3.8, 3.11, 4.5_
   - Demo: the ghosts appear on the live page, and "Show on page" takes you to one. Verify: `npm run verify && npm run build:ext && npx playwright test --project=extension`.
 
-- [ ] 4. GATE: decision point at Fri 4 Dec 2026 06:00 WIB (Thu 3 Dec 23:00 UTC)
+- [ ] 4. [MVP] GATE: decision point at Fri 4 Dec 2026 06:00 WIB (Thu 3 Dec 23:00 UTC)
   - This happens at a fixed time, not after task 3. At that time check: tasks 0 to 3 are done (the extension core: audit, overlay, side panel), their verification commands passed, and the six CI jobs are green on the pull request.
   - Green: continue with tasks 5 to 8, then the stretch tasks 9 and 10, then 11.
   - Not green: cut live mode and the Exorcism preview (tasks 9 to 11 are not started); finish tasks 5 to 8 as far as time allows; ship the Extension as an alpha beside the web app (the README and the landing page call it "alpha", and the web app stays the demo).
   - Record the time, the state of tasks 0 to 3 and the decision in `docs/EXTENSION_LOG.md` under "Gate decision". The hackathon deadline is Fri 4 Dec 2026 2:00 PM PT (Sat 5 Dec 05:00 WIB).
 
-- [ ] 5. Failure handling
+- [ ] 5. [MVP] Failure handling
   - [ ] 5.1 Write `src/extension/injectionErrors.ts` (`classifyInjectionError` with the pattern table from the spike's S5 answer, or only the fallback if S5 was not measured) and the `browserErrorMessage` generator.
     - _Requirements: 7.2, 7.3_
   - [ ]* 5.2 Write property test for failure messages.
@@ -112,7 +112,7 @@ Depends on spec 01 (core, `RunnerPayloadSchema`, `mapResults`, `buildReport`), s
     - _Requirements: 2.8, 7.1, 7.3, 7.4, 7.5, 7.6, 7.7_
   - Demo: `chrome://extensions` gives the plain message instead of an error. Verify: `npm run verify && npm run build:ext && npx playwright test --project=extension`.
 
-- [ ] 6. Export, privacy statement, limits and README
+- [ ] 6. [MVP] Export, privacy statement, limits and README
   - [ ] 6.1 Export from the panel (the Ledger's downloads with the Extension's Report target) and the note of Requirement 5.4. e2e: download both files, `parseReport` passes, the target name has no query.
     - _Requirements: 5.1, 5.3, 5.4_
   - [ ] 6.2 Write `privacyText.ts`, `limitsText.ts`, `PrivacySection` and `LimitsSection`, and the README sections "Browser extension" (the Load unpacked steps of design.md and who publishes releases), "Privacy and permissions" and the limits.
@@ -128,7 +128,7 @@ Depends on spec 01 (core, `RunnerPayloadSchema`, `mapResults`, `buildReport`), s
   - After this task, spec 06 tasks 6.2 and 8.2 can point the landing page at the Extension.
   - Demo: export the report of a live page, and read the statement in the panel. Verify: `npm run verify && npm run build:ext && npx playwright test --project=extension`.
 
-- [ ] 7. Accessibility of the extension's own UI
+- [ ] 7. [MVP] Accessibility of the extension's own UI
   - [ ] 7.1 e2e: axe-core with `AXE_TAGS` on the panel in its idle, auditing, results and error states finds nothing serious or critical.
     - _Requirements: 8.3_
   - [ ] 7.2 e2e keyboard only: haunt, move through the Ledger, "Show on page", change a filter, download a report; no keyboard trap. Put `src/extension/panel` under the jsx-a11y lint rules.
@@ -141,7 +141,7 @@ Depends on spec 01 (core, `RunnerPayloadSchema`, `mapResults`, `buildReport`), s
     - _Requirements: 8.7, 9.3_
   - Demo: the whole flow by keyboard. Verify: `npm run verify && npm run build:ext && npx playwright test --project=extension`.
 
-- [ ] 8. Checkpoint and release
+- [ ] 8. [MVP] Checkpoint and release
   - `npm run verify`, `npm run build:ext` and `npm run test:e2e` green, the six CI jobs green, and the `extension` artifact holds `dist-ext.zip`.
   - A human runs `docs/MANUAL_EXTENSION_CHECK.md`, then publishes a GitHub release with `dist-ext.zip` (marked alpha if the gate cut anything). The agent does not publish releases.
   - Record in `docs/KIRO_USAGE.md` how this spec was used and what the spike changed.
