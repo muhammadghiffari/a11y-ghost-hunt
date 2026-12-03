@@ -2,6 +2,8 @@
 node_modules/
 dist/
 dist-cli/
+dist-ext/
+dist-ext.zip
 coverage/
 *.tsbuildinfo
 
