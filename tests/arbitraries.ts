@@ -6,7 +6,9 @@ import type { TargetResult } from '../cli/gate';
 import { ghostId } from '../src/core/ghosts';
 import { buildReport } from '../src/core/report';
 import { SPECIES_BY_RULE, speciesFor } from '../src/core/species';
-import type { UserInput, UserInputs } from '../src/exorcism/types';
+import type { Change, UserInput, UserInputs } from '../src/exorcism/types';
+import type { DiffRow } from '../src/exorcism/htmlDiff';
+import type { LandingSnapshot } from '../src/landing/snapshot';
 import type {
   ContrastData,
   Ghost,
@@ -1206,4 +1208,77 @@ export const ledgerFilters: fc.Arbitrary<{ impact: Impact | 'all'; species: Spec
   fc.record({
     impact: fc.constantFrom('all' as const, ...IMPACTS),
     species: fc.constantFrom('all' as const, ...SPECIES),
+  });
+
+// ---------------------------------------------------------------------------
+// landingSnapshot (spec 06 task 2.1): a valid snapshot from ghostList and shadowList, Reports
+// built with buildReport, rects for a random subset of the ghost ids, and Change lists.
+// ---------------------------------------------------------------------------
+
+const nullableText = fc.option(nastyText, { nil: null });
+export const changeArb: fc.Arbitrary<Change> = fc.oneof(
+  fc
+    .record({
+      ghostId: nastyText,
+      selector: nastyText,
+      name: nastyText,
+      before: nullableText,
+      after: nullableText,
+      position: fc.option(fc.nat({ max: 20 }), { nil: undefined }),
+    })
+    .map(({ position, ...rest }): Change =>
+      position === undefined ? { kind: 'attr', ...rest } : { kind: 'attr', ...rest, position },
+    ),
+  fc
+    .record({ ghostId: nastyText, before: nullableText, after: nastyText })
+    .map((rest): Change => ({ kind: 'title', ...rest })),
+);
+
+const diffRowArb: fc.Arbitrary<DiffRow> = fc.oneof(
+  fc.record({
+    op: fc.constantFrom('keep' as const, 'add' as const, 'remove' as const),
+    token: nastyText,
+  }),
+  fc.record({ op: fc.constant('skip' as const), count: fc.nat({ max: 500 }) }),
+);
+
+export const landingSnapshot: fc.Arbitrary<LandingSnapshot> = fc
+  .record({
+    axeVersion: fc.constantFrom('4.14.1', '4.10.0'),
+    before: ghostList,
+    shadows: shadowList,
+    after: ghostList,
+    keepRect: fc.array(fc.boolean(), { minLength: 120, maxLength: 120 }),
+    changes: fc.array(changeArb, { maxLength: 20 }),
+    diff: fc.array(diffRowArb, { maxLength: 30 }),
+    summary: fc.record({ fixed: fc.nat(60), remaining: fc.nat(60), new: fc.nat(60) }),
+    height: fc.integer({ min: 1, max: 20_000 }),
+  })
+  .map((s): LandingSnapshot => {
+    const rects: Record<string, Rect> = {};
+    s.before.forEach((ghost, index) => {
+      if (ghost.rect !== null && s.keepRect[index] === true) rects[ghost.id] = ghost.rect;
+    });
+    const report = (ghosts: Ghost[], shadows: Shadow[]) =>
+      buildReport({
+        name: 'src/demo/cursed-bakery.html',
+        width: 1280,
+        axeVersion: s.axeVersion,
+        ghosts,
+        shadows,
+      });
+    return {
+      schemaVersion: 1,
+      recorded: {
+        demo: 'cursed-bakery.html',
+        width: 1280,
+        axeVersion: s.axeVersion,
+        command: 'record',
+      },
+      before: report(s.before, s.shadows),
+      rects,
+      screenshot: { file: 'cursed-bakery.jpg', width: 1280, height: s.height },
+      exorcism: { changes: s.changes, diff: s.diff, summary: s.summary },
+      after: report(s.after, []),
+    };
   });

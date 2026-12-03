@@ -115,14 +115,17 @@ describe('hero scrim over the night painting', () => {
   it('records the numbers documented in docs/SPEC_CHANGES.md', () => {
     const at = (alpha: number, name: string): number =>
       Number(contrastRatio(token(name), over(token('--surface-page'), alpha, WHITE)).toFixed(2));
-    expect(at(0.85, '--text-primary')).toBe(11.1);
-    expect(at(0.85, '--text-secondary')).toBe(6.57);
-    expect(at(0.88, '--text-primary')).toBe(12.4);
-    expect(at(0.88, '--text-secondary')).toBe(7.33);
-    expect(at(0.92, '--text-primary')).toBe(13.85);
-    expect(at(0.92, '--text-secondary')).toBe(8.19);
-    // --text-muted is never used over the scrim: at the 85% floor it would fail (3.98).
-    expect(at(0.85, '--text-muted')).toBeLessThan(4.5);
+    // Brand v2 numbers (docs/SPEC_CHANGES.md, "Brand v2"). The night is darker, so each
+    // scrim's worst case is darker too and every number rose.
+    expect(at(0.85, '--text-primary')).toBe(12.22);
+    expect(at(0.85, '--text-secondary')).toBe(7.27);
+    expect(at(0.88, '--text-primary')).toBe(13.46);
+    expect(at(0.88, '--text-secondary')).toBe(8.01);
+    expect(at(0.92, '--text-primary')).toBe(15.1);
+    expect(at(0.92, '--text-secondary')).toBe(8.99);
+    // --text-muted is still never used over the scrim. With brand v2 it would pass at the 85%
+    // floor (4.66, against 3.98 before), but by a margin too thin to build on.
+    expect(at(0.85, '--text-muted')).toBe(4.66);
   });
 });
 
@@ -202,9 +205,10 @@ describe('fog behind the first screen', () => {
   it('records the fog numbers documented in docs/SPEC_CHANGES.md', () => {
     const ground = fogWorstCase();
     const at = (name: string): number => Number(contrastRatio(token(name), ground).toFixed(2));
-    expect(at('--text-muted')).toBe(5.01);
-    expect(at('--text-secondary')).toBe(8.26);
-    expect(at('--border-control')).toBe(3.09);
-    expect(at('--impact-critical')).toBe(6.09);
+    // Brand v2 numbers (docs/SPEC_CHANGES.md, "Brand v2").
+    expect(at('--text-muted')).toBe(5.79);
+    expect(at('--text-secondary')).toBe(9.04);
+    expect(at('--border-control')).toBe(3.2);
+    expect(at('--impact-critical')).toBe(6.34);
   });
 });

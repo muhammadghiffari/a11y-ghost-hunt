@@ -8,11 +8,11 @@
 }
 
 /* Fog: one animated layer of gradients behind everything (Atmosphere.tsx), no image files.
-   Depth comes from four banks of different size and height (a wide mist under the hero, a
-   green wisp on the right, a low violet bank and a small near wisp), not from more strength.
-   Worst case, every peak stacked on one point (tests/ui/art.test.ts computes it from this
-   rule): --text-muted 5.01, --text-secondary 8.26, --border-control 3.09, --impact-critical
-   6.09, so every pair of the design-system list still passes on the fog. */
+   Depth comes from four banks of different size and height (a wide teal mist under the hero,
+   a lantern-orange wisp on the right, a low teal bank and a small near wisp), not from more
+   strength. Worst case, every peak stacked on one point (tests/ui/art.test.ts computes it from
+   this rule; brand v2): --text-muted 5.79, --text-secondary 9.04, --border-control 3.20,
+   --impact-critical 6.34, so every pair of the design-system list still passes on the fog. */
 .atmosphere {
   position: absolute; /* the whole page, so a full-page capture shows no seam */
   inset: 0;
@@ -48,7 +48,7 @@
 }
 
 /* Header. The wordmark is the brand; the links are quiet wayfinding in the interface face, so
-   the green stays for actions and the mark. */
+   the lantern orange stays for actions and the mark. */
 .wordmark {
   display: inline-flex;
   align-items: center;
@@ -56,9 +56,10 @@
   min-width: 0;
   font-family: var(--font-display);
   font-size: var(--step-1);
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.2;
   letter-spacing: var(--tracking-tight);
+  text-transform: uppercase;
 }
 
 @media (min-width: 480px) {
@@ -123,9 +124,9 @@
 /* Hero */
 .hero__title {
   font-size: clamp(2.5rem, 1.5rem + 4vw, 4.5rem);
-  font-weight: 400;
-  line-height: 1.04;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: var(--tracking-display);
   text-wrap: balance;
 }
 
@@ -136,7 +137,7 @@
   text-wrap: pretty;
 }
 
-/* The candle (art.css) stands in the first column; the violet rule now edges the text only. */
+/* The candle (art.css) stands in the first column; the teal rule now edges the text only. */
 .first-run {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -236,7 +237,7 @@
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
-/* States: hover lifts 1 px and edges the button in violet; press sinks it 1 px and scales it to
+/* States: hover lifts 1 px and edges the button in teal; press sinks it 1 px and scales it to
    98%; focus-visible is the global ring; disabled (aria-disabled, so it keeps focus) has a
    dashed edge and secondary text and does not move; busy shows a turning ring instead of its
    icon. Only transform is transitioned, with --dur-fast. */
@@ -365,7 +366,7 @@
   grid-area: name;
   font-family: var(--font-display);
   font-size: var(--step-2);
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.2;
   letter-spacing: var(--tracking-tight);
 }
@@ -1049,9 +1050,11 @@
   border-left: 3px solid transparent;
 }
 
+/* Additions in teal mist: with brand v2 the link color is orange, too close in hue to the
+   critical red of removals. The + and - marks stay the signal; the hue only supports them. */
 .diff__row--add {
-  border-left-color: var(--link);
-  background: color-mix(in oklab, var(--link) 10%, var(--surface-raised));
+  border-left-color: var(--highlight);
+  background: color-mix(in oklab, var(--highlight) 10%, var(--surface-raised));
 }
 
 .diff__row--remove {

@@ -68,13 +68,16 @@ textarea {
 }
 
 /* Typography: the scale in tokens.css (14, 16, 18, 21, 24, 36, 48, 72 px). Display sizes are set
-   tight; running text keeps the 1.6 body leading and a measure under 70 characters. */
+   tight; running text keeps the 1.6 body leading and a measure under 70 characters. Brand v2: the
+   display face is a bold condensed sans, set in capitals for the page title and section headings
+   (text-transform only, so the text itself and every accessible name keep their case). */
 h1 {
   font-family: var(--font-display);
   font-size: var(--step-4);
-  font-weight: 500;
-  line-height: 1.1;
+  font-weight: 800;
+  line-height: 1;
   letter-spacing: var(--tracking-display);
+  text-transform: uppercase;
   /* Text glow is allowed on the app page title only, blur 8px at most. */
   text-shadow: 0 0 8px color-mix(in srgb, var(--link) 35%, transparent);
 }
@@ -84,9 +87,10 @@ h1 {
 h2 {
   font-family: var(--font-display);
   font-size: clamp(var(--step-3), 1rem + 1.6vw, var(--step-4));
-  font-weight: 500;
-  line-height: 1.1;
+  font-weight: 700;
+  line-height: 1.05;
   letter-spacing: var(--tracking-tight);
+  text-transform: uppercase;
   text-wrap: balance;
 }
 

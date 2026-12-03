@@ -1,0 +1,1908 @@
+/* Landing page (spec 06), round 2: built from the owner's reference, a moonlit graveyard at
+   night with layered light. The editorial layer on top of the shared tokens.css, fonts.css,
+   base.css, components.css and motion.css; the app never loads this file. Semantic tokens and
+   --impact-* only: no raw hex, no primitive names, no !important (tests/landing/styles.test.ts).
+
+   Images are <img> elements (src/landing/art.ts): the hero's with three widths, the rest lazy.
+
+   Text over images: text never sits on a painting without a scrim of at least 85%
+   --surface-page under it. From 1024 px the hero's scrim (.lp-hero__veil) is solid over the
+   copy's whole column and fades out to its right, so the moon and the trees stay lit; panels
+   and cards over art are at least 94% opaque. tests/landing/styles.test.ts
+   proves the worst case (the scrim over white) and tests/e2e/landing.spec.ts measures that the
+   copy stays inside its scrim. */
+
+.lp {
+  --lp-gutter: var(--space-4);
+  --lp-max: 75rem; /* 1200 px of content (design-system.md, Landing) */
+  /* The header's fixed height: two rows below 1024 px (the brand, then the section links), one
+     row from there. Fixed, so a late font can wrap a line inside it but never move the page. */
+  --lp-header: 9rem;
+  --lp-start: max(var(--lp-gutter), (100% - var(--lp-max)) / 2);
+  /* The night under text over art: 88% --surface-page (>= 85%, styles.test.ts). */
+  --lp-scrim: color-mix(in srgb, var(--surface-page) 88%, transparent);
+  /* Panels over art: the reference's obsidian glass, opaque enough to prove contrast even for
+     --link (orange) over white: 94% (styles.test.ts). */
+  --lp-glass: color-mix(in srgb, var(--surface-panel) 94%, transparent);
+  --lp-glow-action: 0 10px 28px color-mix(in oklab, var(--action-bg) 38%, transparent);
+  --lp-glow-ghost: 0 0 28px color-mix(in oklab, var(--highlight) 22%, transparent);
+  --lp-card-radius: 16px;
+
+  position: relative;
+  isolation: isolate; /* the fog (z-index -1) paints above the page color, below content */
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--surface-page);
+}
+
+@media (min-width: 768px) {
+  .lp {
+    --lp-gutter: var(--space-8);
+  }
+}
+
+/* Every block shares one column, centred, capped at --lp-max, with the gutter as its minimum. */
+.lp-header,
+.lp-section,
+.lp-footer {
+  padding-inline: var(--lp-start);
+}
+
+/* Links styled as buttons read as buttons: no underline, the edge and the fill say it. */
+.lp a.button {
+  text-decoration: none;
+}
+
+/* The primary action glows like the reference's lantern buttons (static light). */
+.lp .button--primary {
+  box-shadow: var(--lp-glow-action);
+}
+
+/* The reference's small labels above titles, in the condensed face. Teal is the ghosts' light;
+   orange stays for what can be pressed or followed. */
+.lp-eyebrow {
+  color: var(--highlight);
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ---------- Header: wordmark, the section links, the motion toggle ---------- */
+
+.lp-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'brand tools'
+    'nav nav';
+  align-items: center;
+  column-gap: var(--space-4);
+  height: var(--lp-header);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--border-decor);
+}
+
+.lp-header__wordmark {
+  grid-area: brand;
+  font-size: var(--step-2);
+  line-height: 1.1;
+}
+
+/* Reserved for the toggle the script adds, so the static header does not move when it comes. */
+.lp-header__tools {
+  grid-area: tools;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 9.5rem;
+  min-height: 44px;
+}
+
+@media (min-width: 480px) {
+  .lp-header__tools {
+    min-width: 11.5rem;
+  }
+}
+
+.lp-nav {
+  grid-area: nav;
+}
+
+.lp-nav__list {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  margin-inline-start: calc(-1 * var(--space-1));
+}
+
+.lp-nav__link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--space-1);
+  color: var(--text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+/* The reference's lantern underline, drawn from the left on hover. */
+.lp-nav__link::after {
+  content: '';
+  position: absolute;
+  right: var(--space-1);
+  bottom: 8px;
+  left: var(--space-1);
+  height: 2px;
+  background: var(--action-bg);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.lp-nav__link:hover {
+  color: var(--text-primary);
+}
+
+.lp-nav__link:hover::after {
+  transform: scaleX(1);
+}
+
+@media (min-width: 1024px) {
+  .lp {
+    --lp-header: 4.75rem;
+  }
+
+  .lp-header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'brand nav tools';
+    column-gap: var(--space-8);
+  }
+
+  .lp-nav__list {
+    flex-wrap: nowrap;
+    justify-content: center;
+    column-gap: var(--space-2);
+    margin-inline-start: 0;
+  }
+
+  .lp-nav__link {
+    white-space: nowrap;
+  }
+}
+
+/* From 1280 px the links have room for the interface size. */
+@media (min-width: 1280px) {
+  .lp-nav__list {
+    column-gap: var(--space-4);
+  }
+
+  .lp-nav__link {
+    font-size: var(--step-0);
+  }
+}
+
+/* ---------- Hero: the moonlit graveyard, the copy, the three trial cards ---------- */
+
+.lp-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: var(--space-8);
+  padding-bottom: var(--space-12);
+}
+
+/* Below 1024 px the painting is a band above the copy, with no text on it. */
+.lp-hero__scene {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  max-height: 60svh;
+  overflow: clip;
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .lp-hero__scene {
+    aspect-ratio: 16 / 9;
+  }
+}
+
+.lp-hero__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+  background: var(--surface-page);
+}
+
+/* The band fades into the night at its foot. */
+.lp-hero__veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--surface-page), transparent 45%);
+}
+
+/* The moon's halo, in the ghosts' teal: it swells slowly when motion is allowed. */
+.lp-hero__moonglow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 22%,
+    color-mix(in oklab, var(--highlight) 14%, transparent),
+    transparent 34%
+  );
+  opacity: 0.7;
+}
+
+.lp-hero__copy {
+  position: relative;
+  display: grid;
+  gap: var(--space-6);
+  padding-inline: var(--lp-start);
+}
+
+.lp-hero__title {
+  max-width: 14ch;
+  font-size: clamp(3rem, 1.4rem + 5.6vw, 7rem);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+  /* No glow on the landing display (design-system.md). */
+  text-shadow: none;
+}
+
+.lp-hero__support {
+  max-width: 44ch;
+  color: var(--text-secondary);
+  font-size: var(--step-1);
+}
+
+.lp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* The link down into the graveyard, in the condensed capitals of the reference. */
+.lp-hero__cue {
+  justify-self: start;
+  margin-inline-start: var(--lp-start);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-decoration-color: var(--link);
+  text-underline-offset: 0.35em;
+}
+
+/* The three trial cards: the reference's floating glass cards, one per trial. */
+.lp-hero__trials {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding-inline: var(--lp-start);
+}
+
+.lp-trial-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  gap: var(--space-2);
+  height: 100%;
+  min-height: 9.5rem;
+  padding: var(--space-4) var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--lp-card-radius);
+  background: var(--lp-glass);
+  box-shadow: var(--elevation-slab), var(--elevation-rim);
+  color: var(--text-primary);
+  text-align: center;
+  text-decoration: none;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+/* The lantern glow on hover is a layer that fades in, so only opacity moves. */
+.lp-trial-card::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--action-bg);
+  border-radius: inherit;
+  box-shadow: var(--lp-glow-action);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.lp-trial-card:hover {
+  transform: translateY(-4px);
+}
+
+.lp-trial-card:hover::after {
+  opacity: 1;
+}
+
+.lp-trial-card__glyph {
+  width: 3rem;
+  height: 3rem;
+  color: var(--link);
+}
+
+/* In the display face, which is preloaded, so the first screen does not wait for the mono. */
+.lp-trial-card__number {
+  color: var(--text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Two lines are kept for the title, filled from the top, so a late font that changes the line
+   count moves nothing around it. */
+.lp-trial-card__title {
+  min-height: 2.2em;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 1024px) {
+  /* The painting fills the hero; the copy sits low on the left over its own scrim, and the cards
+     float on the right, like the reference. */
+  .lp-hero {
+    /* The copy's column: where it ends is where the scrim stops being solid. */
+    --lp-copy-width: min(40rem, 46%);
+    --lp-copy-end: calc(var(--lp-start) + var(--lp-copy-width));
+
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: max(38rem, calc(100svh - var(--lp-header)));
+    padding-block: var(--space-16) var(--space-12);
+  }
+
+  .lp-hero__scene {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    aspect-ratio: auto;
+    max-height: none;
+  }
+
+  /* The moon moves right of the copy: the painting is pinned to its left edge. */
+  .lp-hero__image {
+    object-position: 0% 38%;
+  }
+
+  /* The copy's scrim is part of the scene, not of the copy: night over the whole height of the
+     copy's column, from the left edge to the copy's right edge (--lp-copy-end), then fading out
+     over 12rem. It does not depend on the copy's height, so a late font that changes the copy's
+     line count cannot move it. */
+  .lp-hero__veil {
+    background:
+      linear-gradient(
+        to right,
+        var(--lp-scrim) 0 var(--lp-copy-end),
+        transparent calc(var(--lp-copy-end) + 12rem)
+      ),
+      linear-gradient(to top, var(--surface-page), transparent 22%);
+  }
+
+  .lp-hero__moonglow {
+    background: radial-gradient(
+      circle at 60% 20%,
+      color-mix(in oklab, var(--highlight) 14%, transparent),
+      transparent 30%
+    );
+  }
+
+  .lp-hero__copy {
+    width: var(--lp-copy-width);
+    margin-inline-start: var(--lp-start);
+    padding-inline: 0;
+  }
+
+  .lp-hero__trials {
+    position: absolute;
+    right: var(--lp-start);
+    bottom: var(--space-16);
+    display: block;
+    width: 21.5rem;
+    height: 27.75rem;
+    padding: 0;
+  }
+
+  .lp-hero__trial {
+    position: absolute;
+    width: 9.5rem;
+    height: 12.25rem;
+  }
+
+  .lp-hero__trial:nth-child(1) {
+    top: 0;
+    left: 2.25rem;
+  }
+
+  .lp-hero__trial:nth-child(2) {
+    top: 8.6rem;
+    right: 0;
+  }
+
+  .lp-hero__trial:nth-child(3) {
+    top: 15.5rem;
+    left: 0.6rem;
+  }
+
+  .lp-trial-card {
+    padding: var(--space-6) var(--space-4) var(--space-4);
+  }
+
+  .lp-trial-card__glyph {
+    width: 3.75rem;
+    height: 3.75rem;
+  }
+}
+
+/* Under 1280 px the cluster would cover the moon: it becomes a row at the foot of the scene. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .lp-hero__trials {
+    bottom: var(--space-12);
+    display: grid;
+    grid-template-columns: repeat(3, 8.5rem);
+    gap: var(--space-3);
+    width: auto;
+    height: auto;
+  }
+
+  .lp-hero__trial {
+    position: static;
+    width: auto;
+    height: auto;
+  }
+}
+
+/* ---------- Sections ---------- */
+
+.lp-main {
+  flex: 1;
+}
+
+.lp-section {
+  position: relative;
+  display: grid;
+  gap: var(--space-8);
+  padding-block: var(--space-16);
+}
+
+@media (min-width: 1024px) {
+  .lp-section {
+    gap: var(--space-12);
+    padding-block: var(--space-24);
+  }
+}
+
+.lp-section__head {
+  display: grid;
+  gap: var(--space-4);
+  max-width: var(--measure);
+}
+
+/* Bigger type, fewer boxes (the reference's section titles). */
+.lp-section__title {
+  font-size: clamp(2.25rem, 1.2rem + 3.6vw, 4.5rem);
+  font-weight: 800;
+  line-height: 0.95;
+}
+
+.lp-lead {
+  font-size: var(--step-1);
+}
+
+.lp-subhead {
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.lp-recorded-label {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  line-height: 1.6;
+}
+
+/* The reference's obsidian glass: a panel over the night or over art. */
+.lp-glass,
+.lp-spirit-card,
+.lp-trial,
+.lp-auditor__page,
+.lp-auditor__results,
+.lp-install__steps,
+.lp-source {
+  border: 1px solid var(--border-decor);
+  border-radius: var(--lp-card-radius);
+  background: var(--lp-glass);
+  box-shadow: var(--elevation-slab), var(--elevation-rim);
+}
+
+.lp-chip {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+  line-height: 1.7;
+}
+
+/* Snippets: Haunted has a dashed teal edge (the ghost's hem), Banished a solid one. */
+.lp-snippet {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--border-control);
+}
+
+.lp-snippet--haunted {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--highlight);
+}
+
+.lp-snippet--banished {
+  border-inline-start-color: var(--text-primary);
+}
+
+.lp-snippet__label {
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
+.lp-snippet__code {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lp-snippet__note {
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+}
+
+/* Numbered steps: only real sequences (how it goes, the install). */
+.lp-steps {
+  display: grid;
+  gap: var(--space-4);
+  counter-reset: lp-step;
+}
+
+.lp-steps__item {
+  position: relative;
+  min-height: 2.5rem;
+  padding-inline-start: 3.25rem;
+  counter-increment: lp-step;
+}
+
+/* The reference's numbered badges: a lantern-edged square, the number in the display face. */
+.lp-steps__item::before {
+  content: counter(lp-step);
+  position: absolute;
+  top: -0.1rem;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--action-bg);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--action-bg) 16%, var(--surface-panel));
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lp-steps__title {
+  display: block;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.lp-steps__text {
+  display: block;
+  color: var(--text-secondary);
+}
+
+.lp-limits {
+  padding-inline-start: var(--space-4);
+  border-inline-start: 2px solid var(--highlight);
+  color: var(--text-secondary);
+  max-width: var(--measure);
+}
+
+/* ---------- The graveyard: the stage, the ten spirits, the card ---------- */
+
+.lp-graveyard__layout {
+  display: grid;
+  grid-template-areas:
+    'stage'
+    'pick'
+    'card';
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .lp-graveyard__layout {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-areas:
+      'stage card'
+      'pick card';
+    column-gap: var(--space-8);
+  }
+}
+
+.lp-graveyard__stage {
+  grid-area: stage;
+  position: relative;
+  aspect-ratio: 1;
+  overflow: clip;
+  border-radius: var(--lp-card-radius);
+  background: var(--surface-panel);
+  box-shadow: var(--elevation-slab);
+}
+
+@media (min-width: 480px) {
+  .lp-graveyard__stage {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+@media (min-width: 768px) {
+  .lp-graveyard__stage {
+    aspect-ratio: 16 / 10;
+  }
+}
+
+.lp-graveyard__pick {
+  grid-area: pick;
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The 3D view (SceneView.tsx, graveyard/world.ts) lies over the illustration and fades in over
+   800 ms once its first frame is drawn: a slow swell, not a flash. Vertical touch drags keep
+   scrolling the page (pan-y); only horizontal ones turn the view. */
+.lp-scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: grab;
+  touch-action: pan-y;
+  transition: opacity 800ms var(--ease-out);
+}
+
+.lp-graveyard__stage[data-scene='running'] .lp-scene {
+  opacity: 1;
+}
+
+.lp-scene:active {
+  cursor: grabbing;
+}
+
+/* The stage clips its corners, so the view's focus ring is drawn inside it. */
+.lp-scene:focus-visible {
+  outline-offset: -6px;
+}
+
+.lp-scene__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lp-graveyard__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.lp-graveyard__note:empty {
+  display: none;
+}
+
+.lp-spirit-card {
+  grid-area: card;
+}
+
+/* The illustrated graveyard: the panorama, two trees, the mist, ten graves in two rows. */
+.lp-yard {
+  position: absolute;
+  inset: 0;
+}
+
+.lp-yard__sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 35%;
+}
+
+.lp-yard__tree {
+  position: absolute;
+  bottom: 16%;
+  width: auto;
+  height: 70%;
+  opacity: 0.75;
+}
+
+.lp-yard__tree--left {
+  left: -10%;
+}
+
+.lp-yard__tree--right {
+  right: -10%;
+  transform: scaleX(-1);
+}
+
+.lp-yard__mist {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, var(--surface-page) 0, transparent 58%),
+    radial-gradient(
+      ellipse 80% 40% at 50% 92%,
+      color-mix(in oklab, var(--highlight) 10%, transparent),
+      transparent 70%
+    );
+}
+
+.lp-yard__graves {
+  position: absolute;
+  right: 4%;
+  bottom: 5%;
+  left: 4%;
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  align-items: end;
+}
+
+.lp-grave {
+  display: grid;
+  justify-items: center;
+  grid-row: 1;
+}
+
+/* Back row: the first five, a little smaller; front row: the next five, offset half a grave. */
+.lp-grave:nth-child(1) {
+  grid-column: 1 / span 2;
+}
+
+.lp-grave:nth-child(2) {
+  grid-column: 3 / span 2;
+}
+
+.lp-grave:nth-child(3) {
+  grid-column: 5 / span 2;
+}
+
+.lp-grave:nth-child(4) {
+  grid-column: 7 / span 2;
+}
+
+.lp-grave:nth-child(5) {
+  grid-column: 9 / span 2;
+}
+
+.lp-grave:nth-child(n + 6) {
+  grid-row: 2;
+  margin-top: -22%;
+}
+
+.lp-grave:nth-child(6) {
+  grid-column: 2 / span 2;
+}
+
+.lp-grave:nth-child(7) {
+  grid-column: 4 / span 2;
+}
+
+.lp-grave:nth-child(8) {
+  grid-column: 6 / span 2;
+}
+
+.lp-grave:nth-child(9) {
+  grid-column: 8 / span 2;
+}
+
+.lp-grave:nth-child(10) {
+  grid-column: 10 / span 2;
+}
+
+.lp-grave:nth-child(-n + 5) {
+  transform: scale(0.8);
+  transform-origin: 50% 100%;
+}
+
+.lp-grave__spirit {
+  width: 58%;
+  aspect-ratio: 1;
+  margin-bottom: -18%;
+  color: var(--highlight);
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--highlight) 70%, transparent));
+}
+
+.lp-grave__spirit .glyph {
+  width: 100%;
+  height: 100%;
+}
+
+.lp-grave__stone {
+  width: 86%;
+  height: auto;
+}
+
+/* The selected spirit's name, on its own plate (the scrim), so its contrast does not depend on
+   the art. The others are named by the list of buttons beside the stage. */
+.lp-grave__name {
+  order: -1;
+  display: none;
+  margin-bottom: var(--space-1);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--lp-scrim);
+  color: var(--text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* The selected grave is lit: the spirit turns lantern orange and glows brighter, its name is
+   bright and underlined in orange (shape as well as color). */
+.lp-grave--selected .lp-grave__spirit {
+  color: var(--link);
+  filter: drop-shadow(0 0 10px color-mix(in oklab, var(--link) 80%, transparent));
+}
+
+.lp-grave--selected .lp-grave__name {
+  display: block;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--link);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+/* The pumpkin and its lantern, in front of the graves on the right. */
+.lp-yard__lantern {
+  position: absolute;
+  right: 2%;
+  bottom: 2%;
+  width: 16%;
+  height: auto;
+}
+
+/* The ten spirit buttons: the reference's pill buttons, in two columns on a phone. */
+.lp-spirits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* From 640 px the buttons are the reference's chips, as wide as their names, wrapping. */
+@media (min-width: 640px) {
+  .lp-spirits {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .lp-spirits__button {
+    width: auto;
+    padding-inline-end: var(--space-4);
+  }
+}
+
+.lp-spirits__button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: var(--step-0);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.lp-spirits__button:hover {
+  border-color: var(--highlight);
+  transform: translateY(-1px);
+}
+
+/* Selected: a 2 px lantern edge and the lantern glyph (an edge that changes width, not only
+   its color), plus aria-current for assistive technology. */
+.lp-spirits__button[aria-current='true'] {
+  border-width: 2px;
+  border-color: var(--action-bg);
+  background: color-mix(in oklab, var(--action-bg) 14%, var(--surface-raised));
+  box-shadow: var(--lp-glow-action);
+}
+
+.lp-spirits__glyph {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--highlight);
+}
+
+.lp-spirits__button[aria-current='true'] .lp-spirits__glyph {
+  color: var(--link);
+}
+
+/* The selected spirit's card (the reference's "inspector"). */
+.lp-spirit-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+.lp-spirit-card__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--step-4);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: var(--tracking-tight);
+  text-transform: uppercase;
+}
+
+.lp-spirit-card__glyph {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  color: var(--link);
+  filter: drop-shadow(0 0 10px color-mix(in oklab, var(--link) 60%, transparent));
+}
+
+.lp-spirit-card__wcag {
+  color: var(--highlight);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+}
+
+.lp-spirit-card__rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------- The ghosts: the cast, as a framed grid (hairlines, radius 0) ---------- */
+
+.lp-ghosts {
+  overflow: clip;
+}
+
+/* The busts and the walker rise out of the dark beside the title (decorative): above it on a
+   phone, to its right from 1024 px; never under text, so no text over art here. */
+.lp-ghosts__top {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.lp-ghosts__figures {
+  order: -1;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  height: clamp(8rem, 30vw, 14rem);
+  opacity: 0.7;
+  mask-image: linear-gradient(to bottom, black 55%, transparent);
+  pointer-events: none;
+}
+
+@media (min-width: 1024px) {
+  .lp-ghosts__top {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .lp-ghosts__figures {
+    order: 0;
+    height: 17rem;
+  }
+}
+
+.lp-ghosts__figure {
+  width: auto;
+  height: 100%;
+  mask-image: radial-gradient(closest-side, black 55%, transparent);
+}
+
+.lp-ghosts__figure:nth-child(2) {
+  height: 112%;
+}
+
+.lp-cast {
+  display: grid;
+  gap: 1px;
+  border: 1px solid var(--border-decor);
+  background: var(--border-decor);
+}
+
+@media (min-width: 640px) {
+  .lp-cast {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .lp-cast {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.lp-cast__member {
+  display: grid;
+  grid-template-rows: auto auto auto 1fr auto auto;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  background: var(--surface-page);
+}
+
+.lp-cast__glyph {
+  width: 3rem;
+  height: 3rem;
+  color: var(--highlight);
+  filter: drop-shadow(0 0 8px color-mix(in oklab, var(--highlight) 45%, transparent));
+}
+
+.lp-cast__name {
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.lp-cast__wcag {
+  color: var(--highlight);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+}
+
+.lp-cast__defect {
+  color: var(--text-secondary);
+}
+
+.lp-cast__fix {
+  justify-self: start;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  font-size: var(--step--1);
+}
+
+.lp-cast__show {
+  justify-self: start;
+  margin-top: var(--space-2);
+}
+
+/* ---------- Trials: the reference's trial cards ---------- */
+
+.lp-trials {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 1200px) {
+  .lp-trials {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.lp-trial {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+.lp-trial__number {
+  color: var(--highlight);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lp-trial__title {
+  font-family: var(--font-display);
+  font-size: var(--step-4);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: var(--tracking-tight);
+  text-transform: uppercase;
+}
+
+.lp-trial__lead {
+  max-width: var(--measure);
+}
+
+.lp-trial__body {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .lp-trial__body {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+
+.lp-trial__controls {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.lp-trial__stage {
+  position: relative;
+  border-radius: var(--radius-sm);
+}
+
+.lp-trial__ghost {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  width: 3rem;
+  height: 3rem;
+  color: var(--highlight);
+  transition:
+    opacity var(--dur-reveal) var(--ease-out),
+    transform var(--dur-reveal) var(--ease-out);
+}
+
+.lp-trial__ghost .glyph {
+  width: 100%;
+  height: 100%;
+}
+
+.lp-trial__ghost--gone {
+  opacity: 0;
+  transform: translateY(-12px) scale(0.9);
+}
+
+.lp-loaf__art {
+  width: 100%;
+  height: auto;
+}
+
+.lp-loaf__board {
+  fill: var(--surface-raised);
+}
+
+.lp-loaf__bread {
+  fill: color-mix(in oklab, var(--light-candle) 62%, var(--text-primary));
+}
+
+.lp-loaf__cut {
+  fill: none;
+  stroke: var(--surface-page);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.lp-verdict {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--text-primary);
+  font-weight: 600;
+}
+
+.lp-verdict--haunted {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--highlight);
+}
+
+.lp-trial__phase {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 28rem;
+}
+
+.lp-segmented {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* The small page of the tab-order trial, drawn (aria-hidden; the list says the same). */
+.lp-minipage {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-page);
+}
+
+.lp-minipage__region {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px dashed var(--border-decor);
+}
+
+.lp-minipage__el {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  font-size: var(--step--1);
+}
+
+.lp-minipage__stop {
+  display: grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--surface-page);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+/* The candle: where focus is now, orange light and a thicker edge (never color alone: the
+   list item is current too, and the live region says it). */
+.lp-minipage__el--here {
+  outline: 3px solid var(--action-bg);
+  outline-offset: 2px;
+}
+
+.lp-minipage__el--here .lp-minipage__stop {
+  background: var(--action-bg);
+  color: var(--action-fg);
+}
+
+.lp-taborder {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-6);
+  list-style: decimal;
+}
+
+.lp-taborder__item {
+  padding-inline-start: var(--space-1);
+}
+
+.lp-taborder__item[aria-current='step'] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--action-bg);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.3em;
+}
+
+.lp-trial__live {
+  min-height: 1.6em;
+  color: var(--text-secondary);
+}
+
+/* The contrast trial's sample: the demo's own colors, set inline from contrastTrial.ts. */
+.lp-contrast {
+  display: grid;
+  place-items: center;
+  min-height: 10rem;
+  padding: var(--space-6) var(--space-12) var(--space-6) var(--space-6);
+  background: var(--trial-bg);
+  color: var(--trial-fg);
+}
+
+.lp-contrast__sample {
+  font-size: var(--step-1);
+}
+
+.lp-contrast .lp-trial__ghost {
+  color: var(--surface-panel);
+}
+
+.lp-range {
+  width: 100%;
+  accent-color: var(--action-bg);
+}
+
+.lp-ratio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+
+.lp-ratio__number {
+  font-family: var(--font-display);
+  font-size: var(--step-5);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.lp-ratio__color {
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+}
+
+/* ---------- Haunt a page: the reference's auditor, recorded ---------- */
+
+.lp-auditor {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .lp-auditor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lp-auditor__page,
+.lp-auditor__results {
+  padding: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .lp-auditor__page,
+  .lp-auditor__results {
+    padding: var(--space-6);
+  }
+}
+
+.lp-recorded {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.lp-recorded__frame {
+  position: relative;
+  overflow: clip;
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius);
+}
+
+.lp-recorded__image {
+  width: 100%;
+  height: auto;
+}
+
+.lp-recorded__markers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lp-marker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--surface-page) 80%, transparent);
+}
+
+.lp-marker .glyph {
+  width: 68%;
+  height: 68%;
+}
+
+.lp-marker--critical {
+  border-color: var(--impact-critical);
+  color: var(--impact-critical);
+}
+
+.lp-marker--serious {
+  border-color: var(--impact-serious);
+  color: var(--impact-serious);
+}
+
+.lp-marker--moderate {
+  border-color: var(--impact-moderate);
+  color: var(--impact-moderate);
+}
+
+.lp-marker--minor {
+  border-color: var(--impact-minor);
+  color: var(--impact-minor);
+}
+
+.lp-recorded__caption {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.lp-recorded__legend {
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+}
+
+.lp-results {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The Haunting Level as the reference's score ring: the number in the display face. */
+.lp-results__level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.lp-results__figure {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 8.5rem;
+  aspect-ratio: 1;
+  border: 3px solid var(--action-bg);
+  border-radius: 50%;
+  box-shadow: var(--lp-glow-action);
+}
+
+.lp-results__number {
+  font-family: var(--font-display);
+  font-size: var(--step-5);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.lp-results__of {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+}
+
+.lp-results__verdict {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.lp-results__label {
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  font-weight: 800;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.lp-results__counts {
+  color: var(--text-secondary);
+}
+
+.lp-register {
+  display: grid;
+  gap: 1px;
+  border: 1px solid var(--border-decor);
+  background: var(--border-decor);
+}
+
+.lp-register__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-panel);
+}
+
+.lp-register__glyph {
+  grid-row: span 2;
+  width: 2rem;
+  height: 2rem;
+  color: var(--highlight);
+}
+
+.lp-register__species {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.lp-register__rule {
+  justify-self: start;
+  font-size: var(--step--1);
+}
+
+.lp-register__facts {
+  grid-column: 2;
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+}
+
+@media (min-width: 640px) {
+  .lp-register__row {
+    grid-template-columns: auto 9rem auto minmax(0, 1fr);
+  }
+
+  .lp-register__glyph {
+    grid-row: auto;
+  }
+
+  .lp-register__facts {
+    grid-column: auto;
+  }
+}
+
+.lp-facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.lp-facts__item {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.lp-facts dt {
+  font-weight: 600;
+}
+
+.lp-facts dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+}
+
+.lp-details {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+}
+
+.lp-details > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lp-details[open] > summary {
+  margin-bottom: var(--space-3);
+}
+
+.lp-changes {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding-inline-start: var(--space-6);
+  list-style: decimal;
+  font-size: var(--step--1);
+}
+
+.lp-results__try {
+  margin-top: var(--space-2);
+}
+
+/* ---------- Install: the reference's extension section, four steps in a panel ---------- */
+
+.lp-install {
+  grid-template-areas:
+    'intro'
+    'steps'
+    'trust';
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .lp-install {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-areas:
+      'intro steps'
+      'trust trust';
+    column-gap: var(--space-12);
+  }
+}
+
+.lp-install__intro {
+  grid-area: intro;
+  display: grid;
+  gap: var(--space-6);
+}
+
+.lp-install__steps {
+  grid-area: steps;
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+@media (min-width: 768px) {
+  .lp-install__steps {
+    padding: var(--space-8);
+  }
+}
+
+.lp-install__trust {
+  grid-area: trust;
+  display: grid;
+  gap: var(--space-8);
+}
+
+@media (min-width: 768px) {
+  .lp-install__trust {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lp-install__trust > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.lp-download {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.lp-download__lantern {
+  flex: none;
+  width: 4.5rem;
+  height: auto;
+}
+
+.lp-download__text {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.lp-permissions {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.lp-permissions__item {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.lp-permissions dd {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+@media (min-width: 480px) {
+  .lp-permissions__item {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+/* ---------- Open source: the reference's "clone and hunt locally" panel ---------- */
+
+.lp-source {
+  display: grid;
+  gap: var(--space-8);
+  align-items: start;
+  padding: var(--space-6);
+}
+
+@media (min-width: 768px) {
+  .lp-source {
+    padding: var(--space-8);
+  }
+}
+
+@media (min-width: 1024px) {
+  .lp-source {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    padding: var(--space-12);
+  }
+}
+
+.lp-source__get,
+.lp-source__kiro {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.lp-command {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.lp-command__code {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lp-command__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.lp-command__status {
+  color: var(--text-secondary);
+}
+
+.lp-links {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.lp-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* A CI badge as text: two segments, the link underlined like every other link. */
+.lp-badge {
+  gap: 0;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  overflow: clip;
+}
+
+.lp-badge__key {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  padding: 0 var(--space-3);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.lp-badge__value {
+  padding: var(--space-2) var(--space-3);
+}
+
+.lp-final {
+  display: grid;
+  gap: var(--space-6);
+  padding-top: var(--space-8);
+}
+
+.lp-final__line {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-tight);
+}
+
+/* ---------- Footer ---------- */
+
+.lp-footer {
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-8) var(--space-12);
+  border-top: 1px solid var(--border-decor);
+  color: var(--text-secondary);
+}
+
+.lp-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+}
+
+.lp-footer__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* ---------- Motion ----------
+   Slow light only (round 2, required difference 1): the moon's halo swells over 7 s, the trial
+   cards float as one layer over 6 s, so with the fog three layers move at most. Each section
+   heading rises 8 px and fades in over --dur-reveal the first time it is seen (useReveal.ts),
+   never again. Under reduced motion (system or the toggle) none of this runs and everything
+   shows its final state. Nothing here flashes: no opacity change is faster than 800 ms. */
+@keyframes lp-moon-swell {
+  from {
+    opacity: 0.55;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lp-cards-float {
+  from {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(-10px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='reduced']) .lp-hero__moonglow {
+    animation: lp-moon-swell 7s ease-in-out infinite alternate;
+  }
+
+  html:not([data-motion='reduced']) .lp-hero__trials {
+    animation: lp-cards-float 6s ease-in-out infinite alternate;
+  }
+
+  html:not([data-motion='reduced']) .lp-reveal {
+    transition:
+      opacity var(--dur-reveal) var(--ease-out),
+      transform var(--dur-reveal) var(--ease-out);
+  }
+
+  html:not([data-motion='reduced']) .lp-reveal[data-reveal='waiting'] {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

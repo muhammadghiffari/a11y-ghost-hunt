@@ -44,9 +44,9 @@
 .haunt-meter__number {
   font-family: var(--font-display);
   font-size: clamp(var(--step-6), 3rem + 4vw, 6rem);
-  font-weight: 500;
+  font-weight: 800;
   line-height: 1;
-  letter-spacing: -0.04em;
+  letter-spacing: 0;
   font-variant-numeric: lining-nums tabular-nums;
 }
 
@@ -61,7 +61,7 @@
   color: var(--highlight);
   font-family: var(--font-display);
   font-size: var(--step-4);
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.1;
   letter-spacing: var(--tracking-tight);
 }
@@ -173,7 +173,7 @@
   font-weight: 500;
 }
 
-/* Pressed: a 2 px violet edge and a check, so the state is never color alone. The hover edge
+/* Pressed: a 2 px teal edge and a check, so the state is never color alone. The hover edge
    stays 1 px and has no check. */
 .filter-button[aria-pressed='true'] {
   padding-inline: calc(var(--space-3) - 1px);
@@ -259,7 +259,7 @@
   padding-top: var(--space-2);
 }
 
-/* The selected ghost (aria-current): lifted onto the raised surface with a 3 px violet rule at
+/* The selected ghost (aria-current): lifted onto the raised surface with a 3 px teal rule at
    its start, plus the "Selected" tag (never color alone). */
 .ledger .ghost-row[aria-current='true'] {
   margin-inline: calc(-1 * var(--space-3));
@@ -324,7 +324,7 @@
 .ghost-row__heading {
   font-family: var(--font-display);
   font-size: var(--step-2);
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
