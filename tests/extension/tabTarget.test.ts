@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { RESTRICTED_SCHEMES } from '../../src/extension/constants';
+import { RESTRICTED_SCHEMES, RESTRICTED_STORES } from '../../src/extension/constants';
 import { classifyTab, reportTarget } from '../../src/extension/tabTarget';
 import { pageUrl } from '../extensionArbitraries';
 
@@ -34,6 +34,60 @@ const innerWidth = fc.oneof(
     ),
   },
 );
+
+const TAB_CLASSES = ['auditable', 'restricted', 'file', 'unknown'];
+
+/** RESTRICTED_STORES matched on the host (a trailing dot ignored) and a path prefix in any case. */
+function matchesStore(url: URL): boolean {
+  const host = url.hostname.replace(/\.$/, '');
+  return RESTRICTED_STORES.some(
+    (s) => host === s.host && url.pathname.toLowerCase().startsWith(s.pathPrefix),
+  );
+}
+
+describe('classifyTab: properties', () => {
+  it('Property 9: Restricted pages are never injected', () => {
+    // Feature: 07-browser-extension, Property 9
+    // Validates: Requirements 7.1
+    // This covers classifyTab. "The panel's injection step is never called for a restricted tab"
+    // is the panel's half (usePanelAudit, task 2.9) and is tested there.
+    const anyInput = fc.oneof(
+      { weight: 6, arbitrary: pageUrl },
+      { weight: 1, arbitrary: fc.string({ unit: 'grapheme', maxLength: 60 }) },
+      { weight: 1, arbitrary: fc.constant(undefined) },
+    );
+    fc.assert(
+      fc.property(anyInput, (input) => {
+        const tabClass = classifyTab(input);
+        expect(TAB_CLASSES).toContain(tabClass);
+
+        const url = input === undefined ? null : parse(input);
+        if (url === null) {
+          expect(tabClass).toBe('unknown');
+          return;
+        }
+        const scheme = url.protocol;
+        if ((RESTRICTED_SCHEMES as readonly string[]).includes(scheme)) {
+          expect(tabClass).toBe('restricted');
+        }
+        if (matchesStore(url) && (scheme === 'http:' || scheme === 'https:')) {
+          expect(tabClass).toBe('restricted');
+        }
+        if (scheme !== 'http:' && scheme !== 'https:' && scheme !== 'file:') {
+          expect(tabClass).toBe('restricted');
+        }
+        if (scheme === 'file:') expect(tabClass).toBe('file');
+        if (tabClass === 'auditable') {
+          expect(['http:', 'https:']).toContain(scheme);
+          expect(matchesStore(url)).toBe(false);
+        }
+        if ((scheme === 'http:' || scheme === 'https:') && !matchesStore(url)) {
+          expect(tabClass).toBe('auditable');
+        }
+      }),
+    );
+  });
+});
 
 describe('reportTarget: properties', () => {
   it('Property 7: The report target is origin plus path at a positive whole width', () => {
