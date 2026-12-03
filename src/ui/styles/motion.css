@@ -20,10 +20,13 @@ html[data-motion='reduced'] {
   --dur-meter: 0ms;
 }
 
-/* Ambient layers (spec 04 R6.1): at most three animate at once; two exist so far, the fog
-   drift and the ghost bob (the ghost and its shadow move together as one layer). Both are
-   slow (40 s and 6 s per cycle), transform and opacity only, and carry no information. The
-   Reduce motion toggle is their pause control (R6.3). */
+/* Ambient layers (spec 04 R6.1): at most three animate at once. The fog drifts always; the ghost
+   bob (the ghost and its shadow, one layer) runs only on the first run, so once a Haunt starts
+   (which also ends the intro, Hero.tsx) the moving layers are the fog, the Haunting Level reveal
+   with the meter fill, and the results reveal (ledger.css). Both ambient layers are slow (40 s
+   and 6 s per cycle), transform and opacity only, and carry no information. The Reduce motion
+   toggle is their pause control (R6.3). The bob is written in longhands, so the intro's
+   animation-play-state (art.css) is never reset by a shorthand. */
 @keyframes fog-drift {
   from {
     transform: translate3d(-3%, 1%, 0);
@@ -76,11 +79,17 @@ html[data-motion='reduced'] {
     will-change: transform;
   }
 
-  html:not([data-motion='reduced']) .hero-art__ghost {
-    animation: ghost-bob var(--dur-bob) ease-in-out infinite;
+  html:not([data-motion='reduced']) .hero:has(.first-run) :is(.hero-art__ghost, .hero-art__shadow) {
+    animation-duration: var(--dur-bob);
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
   }
 
-  html:not([data-motion='reduced']) .hero-art__shadow {
-    animation: shadow-breathe var(--dur-bob) ease-in-out infinite;
+  html:not([data-motion='reduced']) .hero:has(.first-run) .hero-art__ghost {
+    animation-name: ghost-bob;
+  }
+
+  html:not([data-motion='reduced']) .hero:has(.first-run) .hero-art__shadow {
+    animation-name: shadow-breathe;
   }
 }

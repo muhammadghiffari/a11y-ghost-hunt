@@ -196,7 +196,8 @@ export function App() {
         sections={{ ledger: found !== null, exorcism: exorcism.active }}
       />
       <main id="main" className="site-main" tabIndex={-1}>
-        <Hero firstRun={notices === null} />
+        {/* Any Haunt ends the one-time intro at once (known issue 4). */}
+        <Hero firstRun={notices === null} hauntStarted={audit.runId > 0} />
         {/* DOM order is the visual order (spec 04 R1.3): Séance Table, Haunted Page, Ledger. */}
         <SeanceTable
           onHaunt={onHaunt}
