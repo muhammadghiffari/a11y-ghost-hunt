@@ -110,6 +110,30 @@ test.describe('ghost markers (R2.1, R2.2, R2.5)', () => {
     await expect(marker.locator('.ghost-marker__label')).toBeVisible();
   });
 
+  test('ghosts in <head> and on <html> get no marker; their rows say "No position on the page" (R2.7)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(APP_PATH);
+    await page.getByRole('button', { name: 'Haunt the Séance Blog', exact: true }).click();
+    await waitForLedger(page);
+    const rows = page.getByRole('list', { name: 'Ghosts' }).getByRole('listitem');
+    // The viewport meta reports a 0 by 0 rect; the title and lang ghosts are on <html>.
+    for (const heading of [
+      'Nameless: document-title',
+      'Babel: html-has-lang',
+      'Shackle: meta-viewport',
+    ]) {
+      const row = rows.filter({ has: page.getByRole('heading', { level: 3, name: heading }) });
+      await expect(row).toHaveCount(1);
+      await expect(row).toContainText('No position on the page');
+      await expect(row.getByRole('button', { name: 'Show on page' })).toHaveCount(0);
+    }
+    // Only the skipped heading has a spot on the page.
+    await expect(markers(page)).toHaveCount(1);
+    await expect(markers(page).first()).toHaveAttribute('data-ghost-id', /^heading-order::/);
+  });
+
   test('draws at most 60 markers and says so next to the Stage (R2.4)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(APP_PATH);

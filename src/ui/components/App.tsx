@@ -6,7 +6,7 @@ import { sanitizeHtml } from '../../core/sanitize';
 import { GlyphSprite } from '../glyphs/GlyphSprite';
 import { NO_FILTERS, announcementText, applyFilters, type Filters } from '../state/filters';
 import { ghostHeadingId } from '../state/ledgerText';
-import { layoutMarkers } from '../state/markers';
+import { hasPagePosition, layoutMarkers } from '../state/markers';
 import { noticeLines } from '../state/noticeText';
 import { useAnnouncer } from '../state/useAnnouncer';
 import { useAudit } from '../state/useAudit';
@@ -118,7 +118,7 @@ export function App() {
       setSelectedId(ghostId);
       const stage = stageRef.current;
       const ghost = found?.ghosts.find((g) => g.id === ghostId);
-      if (stage === null || ghost === undefined || ghost.rect === null) return;
+      if (stage === null || ghost === undefined || !hasPagePosition(ghost)) return;
       const marker = layout?.markers.find((m) => m.ghostId === ghostId);
       // A ghost past the cap has no marker; the Stage still scrolls to where it is.
       const x = marker?.x ?? ghost.rect.x + ghost.rect.width / 2;

@@ -145,6 +145,30 @@ describe('GhostRow (R3.1, R2.7)', () => {
     expect(container.querySelector('li')?.getAttribute('aria-current')).toBe('true');
     expect(container.querySelector('.ghost-row__selected')?.textContent).toBe('Selected');
   });
+
+  it('also says it for a rect without area (an element in <head>) and for <html> (R2.7)', () => {
+    const head = ghost('m', 'moderate', 'Shackle', 'meta-viewport', {
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+    });
+    const onHtml: Ghost = {
+      ...ghost('r', 'serious', 'Babel', 'html-has-lang', { x: 0, y: 0, width: 1280, height: 911 }),
+      target: ['html'],
+    };
+    for (const g of [head, onHtml]) {
+      render(
+        <ol>
+          <GhostRow ghost={g} headingId="h" selected={false} onShowOnPage={() => {}} />
+        </ol>,
+      );
+      expect(container.querySelector('.ghost-row__unplaced')?.textContent, g.ruleId).toBe(
+        'No position on the page',
+      );
+      expect(container.querySelector('button'), g.ruleId).toBeNull();
+    }
+  });
 });
 
 describe('LedgerFilters (R3.2)', () => {
