@@ -422,6 +422,109 @@
   font-size: var(--step--1);
 }
 
+/* ---------- The ghosts: a framed grid (hairlines, radius 0) ---------- */
+
+.lp-species-list {
+  display: grid;
+  gap: 1px;
+  border: 1px solid var(--border-decor);
+  background: var(--border-decor);
+}
+
+@media (min-width: 768px) {
+  .lp-species-list--fixable {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lp-species-list--manual {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .lp-species-list--manual {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.lp-species {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  background: var(--surface-page);
+}
+
+.lp-species__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--step-3);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: var(--tracking-tight);
+}
+
+.lp-species__glyph {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--highlight);
+}
+
+.lp-species__rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.lp-chip {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-decor);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+  line-height: 1.7;
+}
+
+.lp-snippet {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--border-control);
+}
+
+/* The ghost's hem: Haunted has a dashed edge in teal mist, Banished a solid one. */
+.lp-snippet--haunted {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--highlight);
+}
+
+.lp-snippet--banished {
+  border-inline-start-color: var(--text-primary);
+}
+
+.lp-snippet__label {
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
+.lp-snippet__code {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lp-snippet__note {
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+}
+
 /* ---------- Footer, with the cobweb in its corner from 480 px ---------- */
 
 .lp-footer {

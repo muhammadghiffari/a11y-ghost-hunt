@@ -3,6 +3,7 @@ import { Atmosphere } from '../../ui/components/Atmosphere';
 import { SkipLink } from '../../ui/components/SkipLink';
 import { useMotionPreference } from '../../ui/state/useMotionPreference';
 import { EXTENSION_COPY, extensionStatus, type ExtensionStatus } from '../extension';
+import { GhostsSection } from './GhostsSection';
 import { HauntSection } from './HauntSection';
 import { LandingFooter } from './LandingFooter';
 import { LandingHeader } from './LandingHeader';
@@ -26,6 +27,7 @@ export function LandingApp(props: LandingAppProps) {
       <main id="main" className="lp-main" tabIndex={-1}>
         <LandingHero copy={copy} />
         <HauntSection copy={copy} />
+        <GhostsSection />
       </main>
       <LandingFooter />
     </div>
