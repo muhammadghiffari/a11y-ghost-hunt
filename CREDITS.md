@@ -68,5 +68,6 @@ Vendored unchanged under `.kiro/skills/`, Markdown and license files only. Each 
 - **motion-design** (`.kiro/skills/motion-design/`): from https://github.com/LottieFiles/motion-design-skill, `skills/motion-design/`, commit `d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb`. MIT License, Copyright (c) 2025 LottieFiles.
 - **gsap-core**, **gsap-timeline**, **gsap-performance** (`.kiro/skills/gsap-*/`): from https://github.com/greensock/gsap-skills, `skills/gsap-core/`, `skills/gsap-timeline/`, `skills/gsap-performance/`, commit `aed9cfd3277740755f6bfc1155c7aa645403b760`. MIT License, Copyright (c) 2026 GreenSock. The license covers the skill text; the `gsap` library itself is not used by this project.
 - **cast** (`.kiro/skills/cast/`): from https://github.com/AThevon/genjutsu, `skills/cast/`, commit `a22540b623590505879d6489dd03d7f3072bce05`. MIT License, Copyright (c) 2026 Adrien Thevon.
+- **frontend-design** (`.kiro/skills/frontend-design/`): from https://github.com/anthropics/skills, `skills/frontend-design/`, commit `6e83444ffacecd38b93d1be8381967de84a427f6`. Apache License 2.0; the full text is in `.kiro/skills/frontend-design/LICENSE.txt`, the skill folder's own license file. The repository has no NOTICE file.
 
 The MIT-licensed folders carry their license text in their own `LICENSE` file, as the MIT License requires.
