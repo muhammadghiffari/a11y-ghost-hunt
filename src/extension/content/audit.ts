@@ -93,9 +93,10 @@ export interface AuditOutput {
 // every textarea.
 //
 // The rules follow the HTML tokenizer but are applied wherever the text could be read as markup
-// (inside comments, raw text and other attributes too), so no parsing context can turn up a value
-// the redaction missed. They redact more than a browser would in rare cases, never less. A round
-// can join pieces of text into a new candidate, so rounds repeat until nothing changes.
+// (inside comments, raw text and other attributes too), so the parsing context does not decide
+// what is redacted. In rare cases they redact more than a browser would read as a value; the
+// tests read the output back with an HTML parser. A round can join pieces of text into a new
+// candidate, so rounds repeat until nothing changes.
 
 const WS = new Set(['\t', '\n', '\f', '\r', ' ']);
 const isWs = (c: string | undefined): boolean => c !== undefined && WS.has(c);
