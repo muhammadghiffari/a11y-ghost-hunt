@@ -1,20 +1,24 @@
 # Requirements Document: Landing Page
 
 ## Introduction
-The landing page is the first thing a judge opens. In about 30 seconds it must say what A11y Ghost Hunt does, show it working on real data, and offer one button that opens the real tool. It has five sections: (01) hero, (02) hunt, investigate, exorcise preview, (03) lenses, (04) built to be checked, (05) final call to action and footer.
+The landing page is the first thing a judge opens. In about 30 seconds it must say what A11y Ghost Hunt does, show it working on real data, and offer one button that opens the real tool. It has five sections: (01) hero, (02) hunt, investigate, exorcise preview, (03) the extension, then lens samples, (04) built to be checked, (05) final call to action and footer.
+
+Since 2026-12-03 the primary product is the browser extension of spec 07, and the Tool is its zero-install demo, so the hero and section 03 point at the extension first (Requirements 2.4 and 11); section 03's lens samples (Requirement 4) are stretch, as the lenses are (spec 02).
+PR #16 (`feat/brand-landing`, not merged when this edit was made) proposes its own extension-first structure in `docs/SPEC_CHANGES.md` and may supersede this edit.
 
 The page shows real results, not pictures of imagined results. Its preview reads a committed JSON snapshot of a real audit of the Cursed Bakery demo and labels every recorded part as recorded. It never runs axe-core.
 
 This spec owns the root `index.html`, `src/landing/` and the snapshot. It reuses the tokens, fonts, glyphs and some components of spec 04, the lens filters of spec 02 and the CLI audit host of spec 05.
 
-Priority tags: **[MVP]** must ship; **[STRETCH]** only after every MVP item in specs 01-06 is green. Sections 03 and 04 are MVP but are the second group in the cut order of `product.md`. Time box: one working day, and no landing polish before the app's vertical slice works (Dec 1).
+Priority tags: **[MVP]** must ship; **[STRETCH]** only after every MVP item in specs 01-06 is green. Section 04 is MVP but is in the second group of the cut order of `product.md`; section 03's extension part (Requirement 11) is MVP, and its lens samples (Requirement 4) are stretch. Time box: one working day, and no landing polish before the app's vertical slice works (Dec 1).
 
 ## Glossary
 - **Landing page**: the page served at the site root (`/` under the base path).
 - **Tool**: the app of specs 01-04, served at `app/` under the base path.
 - **Snapshot**: a committed JSON file (`src/landing/snapshot/cursed-bakery.json`) plus a committed screenshot, both produced by a script from a real audit and a real auto Exorcism of the Cursed Bakery demo.
 - **Recorded**: shown from the Snapshot rather than computed on the visitor's machine.
-- **Primary CTA**: the "Launch Ghost Hunt" link that opens the Tool.
+- **Primary CTA**: the "Launch Ghost Hunt" link that opens the Tool, the zero-install demo. In the hero it comes after the Extension action.
+- **Extension action**: the hero's first action. It points at the browser extension of spec 07: section 03's install steps, or a GitHub release once a human has published one.
 
 ## Requirements
 
@@ -34,6 +38,7 @@ Priority tags: **[MVP]** must ship; **[STRETCH]** only after every MVP item in s
 1. THE hero SHALL show the headline, a support line of at most four short sentences with no superlatives, the Primary CTA "Launch Ghost Hunt", and a secondary link "See how it works" that only scrolls to section 02.
 2. THE hero visual SHALL be the Snapshot screenshot of the Cursed Bakery with ghost markers placed from the Snapshot's rects by spec 04's `layoutMarkers`, and SHALL carry the visible text label "Recorded from a real audit of the Cursed Bakery demo".
 3. THE hero visual SHALL have a text alternative that states the number of ghosts and the Haunting Level from the Snapshot.
+4. THE hero SHALL point at the browser extension first: an Extension action SHALL come before the Primary CTA in DOM order and in visual order and SHALL lead to section 03 (Requirement 11), and the text with the Primary CTA SHALL say that the Tool is the demo that needs no install.
 
 ### Requirement 3: Section 02, hunt, investigate, exorcise [MVP]
 **User Story:** As a visitor, I want to see the hunt, a lens and a fix in a few clicks, so that I believe the tool works before I open it.
@@ -46,13 +51,14 @@ Priority tags: **[MVP]** must ship; **[STRETCH]** only after every MVP item in s
 5. THE section SHALL NOT simulate a live audit (no timers, fake progress or animated counting that pretend work is happening).
 6. EVERY interaction in the section SHALL work with the keyboard alone, and selecting a ghost SHALL update a polite live region.
 
-### Requirement 4: Section 03, lenses [MVP]
+### Requirement 4: Section 03, lens samples [STRETCH]
 **User Story:** As a visitor, I want to see what each lens simulates, so that I understand why the haunting matters.
 
 #### Acceptance Criteria
 1. THE section SHALL show one sample per built lens (for Color vision, one per simulation type), each under its real filter from spec 02, with a one-sentence plain explanation of what it simulates.
 2. THE section SHALL say that lenses are simulations for empathy and not a diagnosis.
 3. IF a lens is not built in the Tool, THEN THE section SHALL NOT show it.
+4. THE lens samples SHALL come after the extension part of section 03 (Requirement 11).
 
 ### Requirement 5: Section 04, built to be checked [MVP]
 **User Story:** As a technical judge, I want to see how the product is made safe and tested, so that I trust its results.
@@ -100,3 +106,12 @@ Priority tags: **[MVP]** must ship; **[STRETCH]** only after every MVP item in s
 ### Requirement 10: Forced colors on the landing page [STRETCH]
 #### Acceptance Criteria
 1. WHEN `forced-colors: active`, THE Landing page SHALL keep its grid hairlines, the focus ring, the preview frame and the marker outlines visible using system colors.
+
+### Requirement 11: Section 03, the extension first [MVP]
+**User Story:** As a visitor, I want to learn first that A11y Ghost Hunt is a browser extension I can use on my own pages, so that I know what to install and what it will read.
+
+#### Acceptance Criteria
+1. Section 03 SHALL open with the browser extension of spec 07: a heading that names it, at most three plain sentences on what it does (one click on its toolbar button haunts the page in that tab, including `localhost` and pages behind your own login; ghosts appear on the elements and the side panel lists them), and a link to the Tool as the demo that needs no install.
+2. Section 03 SHALL show the Load unpacked steps of spec 07 Requirement 10.5, and SHALL link to a GitHub release only after a human has published one (one constant holds the release URL and is `null` until then); until then it SHALL say that the extension is not released yet and SHALL NOT show a download link.
+3. Section 03 SHALL show spec 07's privacy and permissions statement and its honest limits (spec 07 Requirements 6.3 and 9.1), imported from the same source as the extension.
+4. THE Extension action of the hero (Requirement 2.4) SHALL lead to this part of section 03.

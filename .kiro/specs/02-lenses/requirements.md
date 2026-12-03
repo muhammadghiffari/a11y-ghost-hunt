@@ -5,7 +5,7 @@ Lenses let a developer *experience* a page the way people with different abiliti
 
 Lenses are simulations for building empathy and finding problems. They are not diagnoses and never replace testing with people. This spec also holds the shared color utilities that spec 03 (Exorcism) reuses.
 
-Depends on spec 01 (`AuditFrame`, runner, `Rect`). Priority tags: **[MVP]** / **[STRETCH]**. MVP freeze (see `product.md`): Low vision and Color vision ship in the MVP; Flashlight and Keyboard candles are the first stretch items.
+Depends on spec 01 (`AuditFrame`, runner, `Rect`). Priority tags: **[MVP]** / **[STRETCH]**. Since 2026-12-03 the primary product is the browser extension (spec 07), and every lens is stretch: Requirements 1 to 8 are [STRETCH] and wait for spec 07's gate (`product.md`). Low vision and Color vision stay the first lenses to build, then Flashlight and Keyboard candles. Requirement 9 (color utilities) stays [MVP], because Exorcism (spec 03) uses it.
 
 ## Glossary
 - **Stage**: the area that shows the audited page (iframe) and the ghost markers above it.
@@ -15,17 +15,17 @@ Depends on spec 01 (`AuditFrame`, runner, `Rect`). Priority tags: **[MVP]** / **
 
 ## Requirements
 
-### Requirement 1: Lens bar [MVP]
+### Requirement 1: Lens bar [STRETCH]
 **User Story:** As a developer, I want one place to switch lenses on and off, so that I can compare how the page feels with each.
 
 #### Acceptance Criteria
-1. THE System SHALL provide a Lens bar with one toggle button per built lens (Low vision and Color vision in the MVP; Flashlight and Keyboard candles once their stretch tasks are done), each exposing its state with `aria-pressed`. THE Lens bar SHALL NOT show a toggle for a lens that is not built.
+1. THE System SHALL provide a Lens bar with one toggle button per built lens (Low vision and Color vision first, then Flashlight and Keyboard candles once their tasks are done), each exposing its state with `aria-pressed`. THE Lens bar SHALL NOT show a toggle for a lens that is not built.
 2. THE System SHALL allow several lenses at once, and SHALL apply their effects only to the Stage content, never to the app's own controls, text or ghost markers.
 3. WHILE at least one lens is on, THE System SHALL show a text summary (for example "Lenses on: Low vision, Color vision (deuteranopia)") and a "Reset lenses" button.
 4. THE Lens state SHALL default to all lenses off, and "Reset lenses" SHALL restore exactly the default state.
 5. THE lenses SHALL NOT modify the audited HTML, the ghost list, the Haunting Level or the Report. (Exception: phantom ghosts in Requirement 7, which are opt-in.)
 
-### Requirement 2: Low vision lens [MVP]
+### Requirement 2: Low vision lens [STRETCH]
 **User Story:** As a developer, I want to blur and fade the page, so that I can see which content stops being readable.
 
 #### Acceptance Criteria
@@ -34,7 +34,7 @@ Depends on spec 01 (`AuditFrame`, runner, `Rect`). Priority tags: **[MVP]** / **
 3. THE System SHALL clamp every blur and contrast value to its range, including values that arrive from code or from the URL.
 4. THE System SHALL show the caption "Simulation for empathy, not a diagnosis".
 
-### Requirement 3: Color vision lens [MVP]
+### Requirement 3: Color vision lens [STRETCH]
 **User Story:** As a developer, I want to see the page as someone with color-vision deficiency does, so that I can find information carried by color alone.
 
 #### Acceptance Criteria
