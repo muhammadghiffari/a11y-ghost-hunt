@@ -277,6 +277,195 @@ Concept: a s√©ance chamber. The first screen stays the moonlit graveyard. The S√
 
 No reference images were attached to the brief, so no principle here comes from an image. The principles come from the written brief, the four assets in `public/art` (the ghost's teal glow and the candle's amber light became the two decorative lights) and the vendored skills: `frontend-design` (one plan reviewed against generic defaults; spend the boldness in one place; structure is information), `modern-web-guidance` (`typography`, `fluid-scaling`, `size-aware-styling`, `visual-effects`, `motion`, `browser-ui-theming`, `same-document-transitions`, `accessibility`) and `motion-design` (durations, the press and hover feedback, one orchestrated moment).
 
+# Proposed changes from brand v2 and the landing page (2026-12-03, branch `feat/brand-landing`)
+
+Input: the brief for brand v2 (re-skin the shared tokens, primitives only, toward the author's reference direction: near-black night, hot orange light, teal mist, bold condensed display type) and for the landing page (spec 06), extension-first. No reference file was attached, so the direction in the brief was used; nothing was taken from a reference page. Nothing in `.kiro/specs` or `.kiro/steering` was edited. Each row is a proposal for the author. "Built" means the code already does it.
+
+## Brand v2: "Lantern Night"
+
+### Design plan
+
+- **Subject and job.** A tool that turns each automated accessibility finding into a ghost on the element it haunts. The landing page explains the planned browser extension, lets people try the demo, and shows that the claims are checked.
+- **Palette (primitives).** Night `#05070B` (page), crypt `#0C1118` (panels), slab `#151C26` (raised), moonlit white `#EEF0F3`, ash `#B3BCC8`, smoke `#8C96A4`; lantern orange `#FF4D00` and flame `#FF6A1A` (action, hover); teal mist `#7DE2F0` (highlight, the ghost's light); hairline `#1C2430`, control edge `#5F6B7B`; focus white. Impact colors unchanged.
+- **Type roles.** Display: Barlow Condensed 800 (page title, landing headline) and 700 (section headings, wordmark, names, numbers), set in capitals for the page title, section headings and the wordmark. Text: Geist. Evidence: Geist Mono. Three families; Newsreader is retired.
+- **Principles.** (1) One night: a single dark ground, the painted graveyard at the top, fog and candle light lower down, no boxed sections. (2) Light means action: orange marks what you can press or follow; teal is the ghost's glow; impact keeps its own palette and never relies on color alone. (3) The boldness is spent in one place, the condensed headline over the moonlit scene; everything else is quiet and left-aligned.
+- **Review of the plan against the brief.** A near-black ground with one bright vermilion accent is a known default of generated pages (frontend-design skill, trait 2). The brief pins this direction, so it stays; what keeps it specific is the painted scene, the second light (teal mist from the ghost and the art) and the condensed capitals. Changed after the review: no tracked-out capital eyebrow above headings (headings carry the capitals), no arrows appended to links, numbers only on the install steps (a real sequence), monospace only for evidence (snippets, ratios, commands, "Recorded").
+
+### What "primitives only" means here
+
+The semantic block is unchanged, so `--link` and `--action-bg` both still read `--accent`.
+
+| Where | Proposal | Status | Reason |
+|---|---|---|---|
+| `src/ui/styles/tokens.css`, semantic roles | Bind `--link` to `--accent-2` (teal mist) so links are teal and only actions are orange. Pairs: teal on page 13.45, panel 12.63, raised 11.43. | Not built | The brief asks for teal links and orange actions, and also for primitives only. Both cannot hold while `--link` and `--action-bg` share a primitive, so links are orange (6.06, 5.69, 5.15) and underlined, and buttons are filled. |
+| Same | Add a primitive `--ecto: #7CFFB2` and a role `--state-pass: var(--ecto)` for "fixed" and "pass" states, with pairs on the three surfaces (16.13, 15.15, 13.71) and `--action-fg` on it (16.13). | Not built | Ectoplasm green was `--accent`. Once `--accent` is orange no primitive is green, and no role means "pass". Today "Banished", "Passes" and "fixed" are said in text and shape (labels, a solid edge against a dashed one); none needs a color. |
+| `src/ui/styles/components.css`, `.diff__row--add` | Additions use `--highlight` (teal) instead of `--link`. | Built | With an orange `--link`, additions and removals (`--impact-critical`) were both warm red-orange. The `+` and `-` marks stay the signal. |
+| `steering/design-system.md`, Tokens | Replace the primitive values with the ones above and the font token with `'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', ui-sans-serif, system-ui, sans-serif`; `--tracking-display: 0.005em`, `--tracking-tight: 0.01em`. | Built (tokens.css) | Condensed capitals need a little air, not the serif's negative tracking. |
+
+### Verified contrast, brand v2 (proposed for design-system.md)
+
+Computed 2026-12-03 with the WCAG 2.x formula from `tokens.css`; `tests/ui/tokens.test.ts` checks every row against `tokens.css` within 0.011. Columns: on bg-0, on bg-1, on bg-2.
+
+| Token | on bg-0 | on bg-1 | on bg-2 |
+|---|---|---|---|
+| fg-0 | 17.66 | 16.59 | 15.00 |
+| fg-1 | 10.51 | 9.87 | 8.93 |
+| fg-2 | 6.73 | 6.32 | 5.72 |
+| accent | 6.06 | 5.69 | 5.15 |
+| accent-hover | 7.04 | 6.61 | 5.98 |
+| accent-2 | 13.45 | 12.63 | 11.43 |
+| impact-critical | 7.37 | 6.92 | 6.26 |
+| impact-serious | 10.11 | 9.49 | 8.59 |
+| impact-moderate | 13.75 | 12.92 | 11.69 |
+| impact-minor | 12.41 | 11.66 | 10.55 |
+| focus | 20.16 | 18.94 | 17.13 |
+| line-strong (UI boundary) | 3.72 | 3.49 | 3.16 |
+| line (decorative, exempt) | 1.29 | 1.21 | 1.10 |
+
+Dark text (`--bg-0`) on a filled color: accent 6.06, accent-hover 7.04, accent-2 13.45, critical 7.37, serious 10.11, moderate 13.75, minor 12.41. White on `#FF4D00` is 3.33 and fails AA, so text on orange fills is always `--action-fg` (the night).
+
+### Every color pair that changed (before on main, after brand v2)
+
+| Pair (on bg-0 / bg-1 / bg-2 unless named) | Before | After |
+|---|---|---|
+| `--text-primary` (fg-0) | 16.50 / 15.49 / 14.06 | 17.66 / 16.59 / 15.00 |
+| `--text-secondary` (fg-1) | 9.76 / 9.16 / 8.32 | 10.51 / 9.87 / 8.93 |
+| `--text-muted` (fg-2) | 5.92 / 5.56 / 5.04 | 6.73 / 6.32 / 5.72 |
+| `--link`, `--action-bg` (accent) | 15.76 / 14.79 / 13.43 | 6.06 / 5.69 / 5.15 |
+| `--action-bg-hover` (accent-hover) | 16.66 / 15.64 / 14.20 | 7.04 / 6.61 / 5.98 |
+| `--highlight` (accent-2) | 8.64 / 8.11 / 7.36 | 13.45 / 12.63 / 11.43 |
+| `--impact-critical` | 7.19 / 6.75 / 6.13 | 7.37 / 6.92 / 6.26 |
+| `--impact-serious` | 9.87 / 9.27 / 8.41 | 10.11 / 9.49 / 8.59 |
+| `--impact-moderate` | 13.43 / 12.61 / 11.45 | 13.75 / 12.92 / 11.69 |
+| `--impact-minor` | 12.12 / 11.38 / 10.33 | 12.41 / 11.66 / 10.55 |
+| `--focus-ring` | 19.69 / 18.49 / 16.78 | 20.16 / 18.94 / 17.13 |
+| `--border-control` (line-strong) | 3.65 / 3.42 / 3.11 | 3.72 / 3.49 / 3.16 |
+| `--border-decor` (line, exempt) | 1.44 / 1.35 / 1.22 | 1.29 / 1.21 / 1.10 |
+| `--action-fg` on `--action-bg` / hover | 15.76 / 16.66 | 6.06 / 7.04 |
+| `--action-fg` on critical / serious / moderate / minor | 7.19 / 9.87 / 13.43 / 12.12 | 7.37 / 10.11 / 13.75 / 12.41 |
+| Hero scrim over white, `--text-primary` at 85 / 88 / 92% | 11.10 / 12.40 / 13.85 | 12.22 / 13.46 / 15.10 |
+| Hero scrim over white, `--text-secondary` at 85 / 88 / 92% | 6.57 / 7.33 / 8.19 | 7.27 / 8.01 / 8.99 |
+| Hero scrim over white, `--text-muted` at 85% (not used there) | 3.98 | 4.66 |
+| Fog worst case: muted / secondary / control edge / critical | 5.01 / 8.26 / 3.09 / 6.09 | 5.79 / 9.04 / 3.20 / 6.34 |
+| Ghost light on a panel: muted / control edge | 5.02 / 3.10 | 5.66 / 3.13 |
+| Candle light on a panel: muted / control edge | 5.07 / 3.12 | 5.97 / 3.30 |
+
+Distinguishability (OKLab distance, about 0.02 is just noticeable): orange `#FF4D00` against critical 0.103, serious 0.162, moderate 0.278, minor 0.355; flame `#FF6A1A` against critical 0.098, serious 0.115. The accent did not collide with serious amber, so nothing was shifted. `tests/ui/tokens.test.ts` keeps every action and link color at least 0.08 from every impact color. Teal mist against `--impact-minor` is 0.053: close, see the open row below.
+
+| Where | Proposal | Status | Reason |
+|---|---|---|---|
+| `steering/design-system.md`, Typography | Replace the role table: display Barlow Condensed 800 for the page title and the landing headline, 700 for section headings, the wordmark, demo names, the Haunting Level figure and the verdict; capitals (CSS `text-transform`) on the page title, section headings and the wordmark. Package `@fontsource/barlow-condensed` 5.3.0 (static faces), files `barlow-condensed-latin-700-normal.woff2` and `-800-`. | Built | The direction names Barlow Condensed 700 and 800. Barlow has tabular figures, so the meter digits keep one width (checked in Chromium on 2026-12-03, see the landing measurements). |
+| `steering/tech.md`, Stack | Replace `@fontsource-variable/newsreader` with `@fontsource/barlow-condensed` (OFL-1.1, no install script). | Built (code); `package.json` still lists Newsreader | The brief allows package edits for Barlow only, so the unused Newsreader package is still a dependency. Nothing imports it and no Newsreader file is built. Remove it in a follow-up. |
+| Font payload | Before: Newsreader 58,084 + Geist 29,400 + Geist Mono 23,128 = 110,612 bytes. After: Barlow 700 22,444 + Barlow 800 22,464 + Geist + Geist Mono = 97,436 bytes, 13,176 fewer. | Built | Measured on the package files; the app's privacy e2e measures the served files. |
+| `app/index.html` `theme-color` | Change `#0b0a12` to `#05070b`. | Not built | `app/index.html` was outside the files this brief allowed; the browser bar is one step lighter than the page. |
+| Teal mist against `--impact-minor` | Keep `#7DE2F0` as the brief proposes, or move it greener (for example `#74E8D8`) if the selected-marker halo on a minor marker reads as one color. | Open | Selection is shown by the halo's presence and size, not its hue, and impact is never color alone. |
+
+## The landing page (spec 06), extension-first
+
+Inputs: spec 06 and the brief's DECISIONS. `.kiro/specs/07-browser-extension` is not on main, so the DECISIONS were authoritative: the product is a planned browser extension plus the demo and the CLI on one engine, the page is extension-first, lenses are not built, and there is no backend, account, cookie or sound. No reference file was attached; the DIRECTION in the brief was used, and no code, image or copy was taken from a reference page.
+
+### Where the page differs from spec 06
+
+| Where | Proposal | Status | Reason |
+|---|---|---|---|
+| 06 Introduction and R2 to R6 | Replace the five sections with seven: (1) hero, (2) Haunt any page, (3) The ghosts, (4) Three trials, (5) Install the extension, (6) Open source with the final call to action, (7) footer. | Built | The brief's structure. Section 03 (Lenses) cannot exist: no lens is built and R4.3 forbids showing one. Section 04 (Built to be checked) became the trials, which show the checked code working, and the Open source section, which links the CI runs. |
+| R2.1 | The actions are "Try the demo in your browser" (the tool) and the extension action, both from `extensionStatus`: while 'planned' the demo is the orange action and the extension link reads "Extension: alpha release coming"; at 'alpha' "Get the extension" leads. "See how it works" is dropped. | Built | The brief names these two actions. The orange fill goes to the action a visitor can take today, so no button promises a download that does not exist. |
+| R2.2, R2.3 | The hero visual is the painted graveyard (hero-night, the ghost) under a proven scrim; the recorded screenshot with markers and its text alternative (`heroAltText`) move to section 2. | Built | The brief's hero. Property 2 still holds for the figure's alt text. |
+| R3.2, R3.3, R3.6 | Section 2 shows the recorded screenshot with decorative markers placed by `layoutMarkers`, the numbers, and the recorded Change list. No `GhostMarker` buttons, no `GhostRow`, no `DiffView`, no lens toggle, no ghost selection. | Built | Lenses are not built. GhostRow, GhostMarker and DiffView bring the Ledger's and the Stage's styles and interactions; the brief asked for what the extension does "in plain words" with the snapshot. The trials carry the page's interaction instead. |
+| R3.1 | "How it goes" lists the extension's three steps (open the side panel, see the ghosts, apply the safe fixes and re-audit), in the future tense while planned. | Built | Section 2 is about the extension. |
+| R5.1, R5.2 | The stack and sandbox diagram are not on the page; the Open source section links the repository, the CI runs (a text badge, no image) and `docs/KIRO_USAGE.md`. | Built | A CI badge image would be a request to github.com (R9.5). No counts of any kind are shown (R5.3). |
+| R7.3, task 4.1 | The logo is the shared `GhostMark` and `src/ui/assets/favicon.svg`; no `src/ui/components/Logo.tsx`. `public/favicon.svg` is no longer linked. | Built | `src/ui` components were in scope only for token changes and `public/` was not in the brief's files. The mark is one path, aria-hidden beside the wordmark. |
+| R9.1, task 11.1 | `npm run audit:self` does not exist; the landing page's axe run is in `tests/e2e/landing.spec.ts` (375, 768 and 1280 px, the product's tags, after every reveal, no violations of any impact). | Built | `package.json` scripts were out of scope. |
+| R9.7, task 11.3 | The size report is an e2e measurement (logged and annotated, a warning past 150 KB), not a build step; `build.manifest` was not added. The bundle check reads the built page's script and link tags instead of the manifest. | Built | `vite.config.ts` and `scripts/` were out of scope. |
+| Task 2.2 | The recorder is `tests/e2e/landing-snapshot.spec.ts`, run with `RECORD_LANDING_SNAPSHOT=1`, not `scripts/landing-snapshot.ts` with `npm run snapshot:landing`. It audits in the e2e harness (the app's own pipeline, which keeps rects), runs the auto Exorcism in the page with an esbuild bundle, re-audits, and writes the JSON through Prettier so `npm run lint` accepts it. | Built | Same reason. Move it to `scripts/` and add the npm script when that is in scope. |
+| Task 12 | `docs/KIRO_USAGE.md` is not updated. | Not built | Not in the brief's files. |
+| `src/core/tabOrder.ts` (structure.md) | The tab-order function of trial (b) lives in `src/landing/trials/tabTrial.ts` (`focusOrder`). Move it to `src/core/tabOrder.ts` when spec 02's keyboard lens is built. | Built | `src/core` was out of scope and the file did not exist. |
+| `CREDITS.md` | Add an axe-core section (MPL-2.0, Deque Systems) to the credits file the footer links. | Built | The footer names axe-core's license and links CREDITS.md, which did not mention axe-core. |
+
+### Design-system proposals from the landing page
+
+| Where | Proposal | Status | Reason |
+|---|---|---|---|
+| `steering/design-system.md`, Typography, Landing display | `clamp(3rem, 1.4rem + 5.6vw, 7rem)`, Barlow Condensed 800, capitals, line-height 0.92, no glow. Landing section titles `clamp(2rem, 1.2rem + 2.6vw, 3.5rem)` at 700. | Built | Condensed capitals need a larger size than the serif for the same presence. Both maxima are within 2.5 times their minima. |
+| Same, Motion | Landing: one orchestrated moment (the painted ghost drifts in once, 800 ms, then bobs with the app's `ghost-bob`, paused until it has arrived) and the in-view reveal on each section heading only, never on whole sections or cards. Ambient layers: the fog and the ghost. Under reduced motion or the toggle nothing moves. | Built | The design system's single in-view reveal, kept small (frontend-design: fade-and-rise on every section reads as generated). |
+| Same, Text over images | Below 960 px the hero painting is a band above the copy, with no text on it; from 960 px the copy sits under `--lp-scrim` (88% `--surface-page`), full to 55% of the width. Worst case (scrim over white): `--text-primary` 13.46, `--text-secondary` 8.01, `--action-bg` 4.6. | Built | Proven in `tests/landing/styles.test.ts`, measured from 960 to 1920 px in `tests/e2e/landing.spec.ts`. |
+| Same, Landing | The CI result is a text badge (key and value segments) linking to the workflow runs, never a badge image. | Built | R9.5. |
+| Same, Landing | Preload both display weights (700 and 800) on the landing page; the header is one row with room for a two-line wordmark. | Built | With the display font 600 ms late, CLS at 375 px was 0.226 (the header wrapped in the fallback face); it is 0.027 now, and 0.016 at 1280 px. |
+| `docs/ART_ASSETS.md` | Responsive sizes of `hero-night.webp` (for example 960 and 1600 px wide) and `hero-ghost.webp` (1024 px). | Open | Phones download the 125 KB painting and the 72 KB ghost; resizing the art is for a human. |
+
+### Measured (2026-12-03, production build, `vite build`)
+
+| Measure | Before (main, 379a99c) | After |
+|---|---|---|
+| Landing JS (raw / gzip) | 140,232 / 45,126 bytes (React and a placeholder) | 234,137 / 72,808 bytes |
+| Landing CSS (raw / gzip) | none | 35,992 / 8,539 bytes |
+| App JS (raw / gzip) | 1,017,001 / 296,319 bytes | 1,018,195 / 297,133 bytes |
+| App CSS (raw / gzip) | 42,238 / 8,698 bytes | 42,666 / 9,639 bytes (the CSS shared with the landing page is now its own file) |
+| Fonts loaded by either page | 3 files, 110,612 bytes | 4 files, 97,436 bytes |
+| Landing LCP / CLS, 375 px (e2e, unthrottled, indicative) | not measured | 124 to 224 ms / 0 |
+| Landing LCP / CLS, 1280 px | not measured | 528 to 728 ms / 0 to 0.0064 |
+| Landing CLS with the fonts 600 ms late | not measured | 0.027 (375 px), 0.016 (1280 px) |
+
+The landing JS target of R9.7 (under 150 KB gzip) holds. No axe-core and no runner reach the landing page; the e2e check looks for verbatim slices of both files, with the tool's own scripts as a positive control.
+
+### Phase 2 (Three.js hero)
+
+Not built. Phase 2 was allowed only after Phase 1 was green with CI passing and if time remained. It would add a dependency, a lazy chunk of up to 180 KB gzip, a Pause control and a keyboard-operable camera region, each needing its own tests, on the day before the submission deadline. The static layered scene meets the brief without it.
+
+# Round 2 of the landing page: the owner's reference as the base (2026-12-03, branch `feat/brand-landing`, PR #16)
+
+Input: the owner's reference page (`a11y_ghost_hunt_haunted_3d_web_accessibility_experience (1).html`, attached to the round-2 brief) and the brief itself. The reference is the base for the flow, the layout, the look, the images and the 3D graveyard; the brief lists what must differ. Nothing in `.kiro/specs` or `.kiro/steering` was edited. "Built" means the code does it. Round 1's tables above still hold where this section does not replace a row.
+
+## Owner decisions, recorded
+
+| Where | Decision | Status | Reason |
+|---|---|---|---|
+| `steering/design-system.md`, Motion ("No parallax, scroll-jacking or cursor-following effects") | Exception: the 3D graveyard's camera drifts with the page scroll while the section is in view (distance 15 to 11.5, height 3.9 to 2.7, up to 7 degrees of swing; `graveyard/layout.ts` `cameraPose`, `driftFromRect`). Native scroll is never captured or slowed: no wheel or touch listener, `touch-action: pan-y` on the view. Off under reduced motion (the scene never loads) and while paused. | Built | Owner decision in the round-2 brief, scope B.2. Tested in `tests/e2e/landing-graveyard.spec.ts` (the drift follows the scroll, stands still when paused, a wheel over the canvas scrolls the page). |
+| `steering/design-system.md`, Motion | Slow light only: no light level of the scene changes faster than a full swing per 800 ms (`graveyard/light.ts`, `SWELL_MIN_MS`, `MAX_LIGHT_RATE`); CSS ambient animations are swells of 6 s and 7 s. The reference's storm loop, its full-screen flash, the blood-glass overlay, the blood drips, the screen shake, the lunging head and the chase states are not rewritten. No audio code. | Built | Required difference 1 (WCAG 2.3.1) and 2. Property-tested in `tests/landing/graveyard/light.test.ts`; `tests/landing/graveyard/scene.test.ts` checks that the walking figure and the bats never come within 7 units of the camera. |
+| `steering/tech.md`, Stack | Add `three` 0.187.0 (MIT, runtime, no install script, no dependencies) and `@types/three` 0.187.0 (MIT, dev, types only). The type package pulls in six dev-only packages that are never bundled: fflate 0.8.3, meshoptimizer 1.1.1, @tweenjs/tween.js 23.1.3, @types/webxr 0.5.24, @types/stats.js 0.17.4 (MIT) and @dimforge/rapier3d-compat 0.12.0 (Apache-2.0); none has an install script. | Built | Scope B. Pinned exactly; the lockfile is committed. |
+| `steering/tech.md`, Stack; spec 04 task 1.5 | Remove `@fontsource-variable/newsreader` from both texts. | Built (package removed) | The owner's round-2 cleanup; both texts still name it. |
+| `steering/design-system.md`, Typography, Loading rules ("Preload only the display font on the landing page") | Preload Geist too on the landing page. | Built | The hero's support line is Geist and on the first screen; without the preload the line reflowed when Geist arrived (CLS 0.0041 at 768 px and 0.0113 at 1280 px with nothing delayed). With it: 0.0000 at 375, 768 and 1280 px. |
+
+## Where round 2 differs from spec 06
+
+| Where | Proposal | Status | Reason |
+|---|---|---|---|
+| 06 Introduction, R2 to R6 | The sections are now: (1) hero, (2) the graveyard ("Walk among the spirits"), (3) the ghosts (the cast), (4) three trials, (5) Haunt a page, (6) install the extension, (7) open source with the final call to action, then the footer. | Built | The reference's flow (hero, 3D sanctuary, ghosts, tool, extension with four steps, open source), with the trials kept as their own section as the brief asks. |
+| R2.1 | The hero adds a short line above the headline, three cards linking to the three trials (the reference's floating glass cards) and a link down into the graveyard. The headline, the support line and the two actions are round 1's. | Built | Reference composition. The static `index.html` has the same markup, so the page does not move when the script replaces it (`tests/landing/copy.test.ts`). |
+| R2.2, R2.3 | Unchanged from round 1: the recorded screenshot with markers and its text alternative are in "Haunt a page". | Built | |
+| R3 | "Haunt a page" is the reference's two-panel auditor filled from the snapshot: the page with its markers on one side; the Haunting Level, the ghosts by species and rule with axe-core's WCAG tags, the safe fixes and a link into the demo on the other. No text box, no live audit. | Built | The brief: the reference's pasted-HTML auditor becomes the recorded audit plus a link into the web app; the landing page never runs axe-core. |
+| New: the graveyard | Ten spirits, one per species in SPECIES order, with their glyphs, never renamed. The ten buttons choose a spirit and turn the camera to its grave; the card shows the criterion of the example rule, the defect, the axe-core rules, the Haunted snippet and the real recipe's Banished snippet or the Ledger's guidance. | Built | Brief, "Adapt it to the real features". |
+| New: the 3D view's gate | Loaded by `import()` only when the section is within 900 px of the viewport, WebGL 2 works, the viewport is at least 768 px wide, reduced motion is off (system and toggle), Save-Data is off (header or `prefers-reduced-data`) and Pause was not on before it loaded (`graveyard/gate.ts`). Otherwise the illustrated graveyard, with the reason in one plain sentence. | Built | Scope B.1. Property-tested (`tests/landing/graveyard/gate.test.ts`); the e2e test checks that the chunk is never requested under each condition. |
+| New: the 3D view's controls | The view is a `role="slider"` for the camera's direction (arrows 12 degrees, Page Up and Down 36, Home and End the first and last grave; value text "Facing Faded, 0 degrees"); the canvas inside it is `aria-hidden`; drag turns it; a click on a grave chooses it; visible Pause or Play, Turn left and Turn right. | Built | Scope B.3, B.4. A slider says that the arrow keys change one value, which is what they do. |
+| New: robustness | Draws only while the stage intersects the viewport and the tab is visible, single frames while paused; a lost context switches to the illustration; `dispose()` frees every geometry, material and texture the scene owns, and the renderer; pixel ratio at most 2. | Built | Scope B.5. Disposal is unit-tested in Node (`scene.test.ts`); the e2e test loses the context with `WEBGL_lose_context`. |
+| 06 design.md, Correctness Properties | Add, as optional properties: the gate loads exactly when every condition of B.1 holds; at a spirit's yaw that spirit is the nearest grave at any drift; no light level moves faster than a full swing per 800 ms; nothing in the scene comes within 7 units of the camera. | Proposed | They exist as property tests named in plain words (no `Property N` title, since design.md does not list them yet). |
+| `steering/design-system.md`, Motion ("At most 3 animated layers at once") | Count the 3D view as one layer: its canvas moves many small things inside one box (spirits bob, mist, embers, bats, the walking figure). With the hero in view the moving layers are the fog, the moon's halo and the trial cards; with the graveyard in view, the fog and the 3D view. | Built as described | The rule was written for CSS layers. |
+| `steering/axe-rules-cheatsheet.md`, Doppelganger row | Note that axe-core 4.14 marks `duplicate-id` and `duplicate-id-active` deprecated (tags `deprecated`, `wcag2a-obsolete`, `wcag411`) and maps `duplicate-id-aria` to 4.1.2. The Doppelganger card's example is now `duplicate-id-aria` with a `label for` reference. | Built (landing example) | Each card's criterion is checked against axe-core's own rule metadata in `tests/landing/speciesExamples.test.ts`, which also refuses deprecated rules. |
+| `steering/design-system.md`, Landing | Panels and cards over art use `--lp-glass`, 94% `--surface-panel`; text over a painting sits on `--lp-scrim` (88% `--surface-page`). From 1024 px the hero's scrim is a band over the copy's whole column, so it does not depend on the copy's height. | Built | Worst cases over white are proven in `tests/landing/styles.test.ts` (text 4.5:1 and more, `--link` included, control edges 3:1). |
+| R9.7, task 11.3 | Measure the 3D chunk against a 200 KB gzip budget beside the 150 KB first-load target; both print a warning and do not fail CI, as R9.7 says. Make the chunk budget a failing check if the owner prefers. | Built (warning) | R9.7 forbids failing CI on the JS target. |
+| Fonts and CLS | To remove the last reflow when every font is held back 800 ms, either give the stacks metric-matched fallback faces (`size-adjust`, `ascent-override`; one face per kind of local fallback, narrow and wide) or use `font-display: optional` on the landing page. | Proposed | Both change the shared font stack or `fonts.css` (shared with the tool, R7.1), which the brief keeps as they are. Today the swap reflows the hero text: CLS 0.0362, 0.0556 and 0.0744 at 375, 768 and 1280 px in the sandbox, and 0.1490, 0.2263 and 0.2482 on the CI runner (run on 1feef1a), whose fallback faces are wider. The e2e test logs this case and does not assert it. Fallback faces would also show up in `document.fonts`, which `tests/e2e/shell.spec.ts` (the tool's test) lists exactly, so that test would change with them. |
+
+## Measured (2026-12-03, production build, headless Chromium, indicative)
+
+| Measure | Before (round 1, 8146827) | After (round 2) |
+|---|---|---|
+| Landing JS on first load (raw / gzip) | 234,137 / 72,808 B | 253,712 / 79,043 B (target 150 KB gzip) |
+| 3D chunk, lazy, only when the gate says so (raw / gzip) | none | 560,121 / 139,357 B with base `/`; 139,358 B gzip as served under `/a11y-ghost-hunt/` in the e2e run (budget 200 KB gzip) |
+| Landing CSS (raw / gzip) | 35,992 / 8,539 B | 48,814 / 10,623 B |
+| Images loaded at 375 px, on load / after a full scroll | 337,941 / 337,941 B | 218,772 / 317,083 B |
+| Images loaded at 1280 px, on load / after a full scroll | 453,959 / 453,959 B | 402,680 / 500,991 B (the 3D view's textures included) |
+| Art added to `public/art` | n/a | 486,428 B in 11 files (budget 700 KB) |
+| Font files loaded | 4 files, 97,436 B | 4 files, 97,436 B |
+| CLS at 375 / 768 / 1280 px, nothing delayed | not measured at 768 | 0.0000 / 0.0000 / 0.0000 |
+| CLS with every image 800 ms late | not measured | 0.0000 / 0.0000 / 0.0000 |
+| CLS with every font 800 ms late | 0.027 (375), 0.016 (1280), at 600 ms | 0.0362 / 0.0556 / 0.0744 (sandbox); 0.1490 / 0.2263 / 0.2482 on the CI runner |
+| LCP at 375 / 768 / 1280 px, nothing delayed | 124 to 224 ms (375), 528 to 728 ms (1280) | 348 / 336 / 360 ms (sandbox); 652 / 1880 / 488 ms on the CI runner |
+
+The image rows include the recorded Cursed Bakery screenshot (98,311 B) in both columns. At 1280 px the illustration under the loading 3D view takes the small panorama (38,328 B) and the 3D view the large one (109,038 B); every other image is shared. The three.js chunk fits the 200 KB budget, so the scene is three.js; the Canvas 2D version the brief allowed as a fallback was not needed. All numbers come from `tests/e2e/landing.spec.ts`, `tests/e2e/landing-graveyard.spec.ts` and a scratch measurement of the same build; nothing was throttled, so the timings are indicative only.
+
+## Images
+
+Used, left out and why: `docs/ART_ASSETS.md`, last section. Origin and licence of the owner's images are to be confirmed by the owner.
 # Spec 07 and the extension-first plan (2026-12-03, branch `docs/spec-07-extension`)
 
 Input: the owner's brief of Thu 3 Dec 2026 ("upload-only HTML is useless as the main product"), written in chat with Claude by the owner and the architect, with 13 decisions. Kiro formalised it into spec 07. This brief allowed edits to specs and steering: it added `.kiro/specs/07-browser-extension/`, edited `steering/product.md`, `tech.md` and `structure.md`, and made minimal edits to specs 02 and 06. Nothing else under `.kiro` changed, and no code, manifest, script, dependency or `.gitignore` was added or edited. PR #16 (`feat/brand-landing`) also appends to this file and was open when this section was written, so a conflict at the end of the file is expected when both merge: keep both sections.
