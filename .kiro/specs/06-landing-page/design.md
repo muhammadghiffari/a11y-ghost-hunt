@@ -8,6 +8,7 @@ Design choices that matter:
 - **Same components, recorded data.** The preview renders `GhostMarker`, `GhostRow` and `DiffView` from spec 04 and spec 03 with data from the snapshot. A change in the app changes the preview, and the data is from a real run.
 - **A screenshot, not an iframe of the demo.** The demo page contains violations on purpose. Embedding it would put those violations into the landing page's own axe audit, and it would need a frame. The screenshot is a recorded image, labelled as such; lens filters apply to it exactly as they apply to the Stage iframe.
 - **Freshness is tested.** The snapshot's ghost ids must equal the Cursed Bakery entry of `baseline/demos.json`, so a stale snapshot fails CI instead of drifting silently.
+- **Extension first (2026-12-03, spec 07).** The hero puts the Extension action before the Primary CTA (Requirement 2.4). Section 03 opens with the extension (Requirement 11): what it does, the Load unpacked steps, and the privacy statement and limits imported from `src/extension/privacyText.ts` and `src/extension/limitsText.ts`, which are plain text modules, so no extension code reaches the landing bundle. A release link shows only when its constant holds a URL that a human set after publishing a release. The lens samples (`LensesSection`, stretch) follow once lenses are built.
 
 ```mermaid
 flowchart LR
@@ -89,7 +90,7 @@ export function heroAltText(s: LandingSnapshot): string;
 ```
 
 ### Components (`src/landing/components`, one per file)
-`LandingApp`, `LandingHeader` (logo, wordmark, skip link), `Hero`, `PreviewSection` (steps 1-3, live lens toggles, polite live region), `RecordedLabel` (text "Recorded" in the mono face), `LensesSection`, `CheckedSection` (stack, sandbox diagram with a text equivalent, pipeline stages, links), `FinalCta`, `LandingFooter`. Shared from the tool: `GhostMarker`, `GhostRow`, `DiffView`, `Glyph`, `LensFilters`, `Logo` (new, in `src/ui/components`, used by both pages). Marker positions come from spec 04 `layoutMarkers` with the screenshot's scale.
+`LandingApp`, `LandingHeader` (logo, wordmark, skip link), `Hero`, `PreviewSection` (steps 1-3, live lens toggles, polite live region), `RecordedLabel` (text "Recorded" in the mono face), a component for section 03's extension part (Requirement 11), `LensesSection` (stretch), `CheckedSection` (stack, sandbox diagram with a text equivalent, pipeline stages, links), `FinalCta`, `LandingFooter`. Shared from the tool: `GhostMarker`, `GhostRow`, `DiffView`, `Glyph`, `LensFilters`, `Logo` (new, in `src/ui/components`, used by both pages). Marker positions come from spec 04 `layoutMarkers` with the screenshot's scale.
 
 The hero and preview show the screenshot inside a framed, focusable scroll region (`role="region"`, `tabindex="0"`, named), the same pattern as the Stage (spec 04 Requirement 1.4), so every marker sits at its real position at any width.
 

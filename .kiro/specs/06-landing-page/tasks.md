@@ -1,6 +1,6 @@
 # Implementation Plan: Landing Page
 
-Time box: one working day. Start only after the app's vertical slice works (one demo: audit, ghost, lens, auto Exorcism, re-audit on the live URL; target Tue Dec 1). Depends on spec 04 tasks 1-7 (tokens, fonts, markers, Ledger rows), spec 02 task 3 (lens filters), spec 03 tasks 6-7 (apply, diff), spec 05 tasks 5 and 6.1 (audit host, demo baseline). Cut order (`product.md`): tasks 8 and 9 (sections 03 and 04) are dropped before any other MVP task. `*` = optional property-based test. Commit format: `feat(landing): <what> [06-R<n>]`.
+Time box: one working day. Start only after the app's vertical slice works (one demo: audit, ghost, lens, auto Exorcism, re-audit on the live URL; target Tue Dec 1). Depends on spec 04 tasks 1-7 (tokens, fonts, markers, Ledger rows), spec 02 task 3 (lens filters), spec 03 tasks 6-7 (apply, diff), spec 05 tasks 5 and 6.1 (audit host, demo baseline). Cut order (`product.md`): task 9 (section 04) is dropped before any other MVP task. Task 8.1 (section 03's lens samples) is stretch; tasks 6.2 and 8.2 (the extension first) are MVP and wait for spec 07 task 6 (the privacy and limits texts and the README steps). `*` = optional property-based test. Commit format: `feat(landing): <what> [06-R<n>]`.
 
 - [ ] 1. Entry points
   - [ ] 1.1 Add the root `index.html` (landing) next to `app/index.html` (tool, spec 04 task 1.2), set `build.rollupOptions.input` and `build.manifest` in `vite.config.ts`, and build the Primary CTA href from `import.meta.env.BASE_URL`. No router library.
@@ -37,14 +37,18 @@ Time box: one working day. Start only after the app's vertical slice works (one 
 - [ ] 6. Section 01, hero
   - [ ] 6.1 Write `Hero`: headline, support line, Primary CTA, "See how it works" (scroll only), the snapshot screenshot in a named focusable scroll region with markers from `layoutMarkers`, `RecordedLabel`, and `heroAltText` as the text alternative.
     - _Requirements: 2.1, 2.2, 2.3_
+  - [ ] 6.2 Put the Extension action before the Primary CTA (DOM and visual order), leading to section 03, and say next to the Primary CTA that the Tool is the demo that needs no install.
+    - _Requirements: 2.4, 11.4_
 
 - [ ] 7. Section 02, hunt, investigate, exorcise
   - [ ] 7.1 Write `PreviewSection`: three numbered steps; ghost selection with `GhostRow` and a polite live region; live Low vision and Color vision toggles on the screenshot through `LensFilters` (built lenses only); recorded `DiffView`, change list and level change, each labelled "Recorded". No timers or fake progress.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
 
-- [ ] 8. Section 03, lenses (cut second if time runs out)
-  - [ ] 8.1 Write `LensesSection`: one sample per built lens and per color-vision type, each under its real filter, with a one-sentence explanation and the "simulation, not a diagnosis" caption.
-    - _Requirements: 4.1, 4.2, 4.3_
+- [ ] 8. Section 03, the extension first, then lens samples (do 8.2 first; 8.1 waits for spec 02's lenses)
+  - [ ] 8.1 [STRETCH] Write `LensesSection`: one sample per built lens and per color-vision type, each under its real filter, with a one-sentence explanation and the "simulation, not a diagnosis" caption, after the extension part.
+    - _Requirements: 4.1, 4.2, 4.3, 4.4_
+  - [ ] 8.2 Write the extension part of section 03: heading, what the extension does, the link to the Tool as the no-install demo, the Load unpacked steps, the privacy statement and the limits imported from `src/extension/`, and the release link from one constant that stays `null` (with "not released yet") until a human publishes a release.
+    - _Requirements: 11.1, 11.2, 11.3, 11.4_
 
 - [ ] 9. Section 04, built to be checked (cut second if time runs out)
   - [ ] 9.1 Write `CheckedSection`: stack, the sandbox diagram with a text equivalent, the CI stages in order, links to the repository, the latest self-audit output, the license and the axe-core credit. Facts only; no counts.

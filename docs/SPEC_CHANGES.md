@@ -466,3 +466,64 @@ The image rows include the recorded Cursed Bakery screenshot (98,311 B) in both 
 ## Images
 
 Used, left out and why: `docs/ART_ASSETS.md`, last section. Origin and licence of the owner's images are to be confirmed by the owner.
+# Spec 07 and the extension-first plan (2026-12-03, branch `docs/spec-07-extension`)
+
+Input: the owner's brief of Thu 3 Dec 2026 ("upload-only HTML is useless as the main product"), written in chat with Claude by the owner and the architect, with 13 decisions. Kiro formalised it into spec 07. This brief allowed edits to specs and steering: it added `.kiro/specs/07-browser-extension/`, edited `steering/product.md`, `tech.md` and `structure.md`, and made minimal edits to specs 02 and 06. Nothing else under `.kiro` changed, and no code, manifest, script, dependency or `.gitignore` was added or edited. PR #16 (`feat/brand-landing`) also appends to this file and was open when this section was written, so a conflict at the end of the file is expected when both merge: keep both sections.
+
+## The 13 decisions, as applied
+
+| # | Decision | Where it is specified |
+|---|---|---|
+| 1 | The extension is the primary product; the web app is the zero-install demo and fallback | 07 Introduction; `product.md`, `tech.md`, `structure.md`; 06 Introduction, 06-R2.4, 06-R11 |
+| 2 | No backend in the core path; backend ideas are stretch only | 07-R14 (STRETCH) and task 12; 07-R6.2; the OUT list of `product.md` |
+| 3 | Chromium, Manifest V3, Chrome and Edge; Firefox untested and not claimed | 07 Glossary, the manifest in 07 design.md, 07-R9.1; `tech.md` Stack |
+| 4 | `activeTab`, `scripting`, `sidePanel`; `storage` only if a task needs it; no host permissions, cookies, `webRequest` or remote code; axe-core bundled | 07-R6.1, R2.1, R10.2, Property 1 and the release check; `tech.md` hard rules |
+| 5 | Overlay in a closed shadow root, `aria-hidden`, `pointer-events: none`, never changing the page's tree or behaviour | 07-R3.1, R3.2, R3.5; 07 design.md, `overlay.ts`; `tech.md` |
+| 6 | Side panel: a React page reusing `src/ui`; the audit runs in the page; results by message passing | 07-R4, R2.3 to R2.5; 07 design.md, "Side panel"; Property 3 |
+| 7 | Live mode: opt-in, `MutationObserver`, debounce and minimum interval, paused while hidden, off by default, visible state, stops on navigation or when turned off | 07-R11 (STRETCH); 07 design.md, "Live mode"; Property 13 |
+| 8 | Exorcism on a live page is a preview with undo and Copy fix; never persists, never writes to the site | 07-R12 (STRETCH); Properties 14 and 15 |
+| 9 | Same Report schema; target is origin plus path; no cookies, tokens, form values or page text beyond the schema; nothing leaves the browser | 07-R5, R2.3, R6.2; Properties 2 and 7 |
+| 10 | `npm run build:ext` gives `dist-ext` and a zip, uploaded by CI; README Load unpacked steps; a human publishes releases; no Web Store | 07-R10, tasks 1 and 8; `tech.md` Build and hosting |
+| 11 | MVP: audit of the active tab, overlay, side panel, report export, privacy statement. Stretch: live mode polish, Exorcism preview, lenses, flashlight, backend | 07-R1 to R10 [MVP], R11 to R14 [STRETCH]; 02-R1 to R3 [STRETCH]; 06-R4 [STRETCH]; `product.md` |
+| 12 | Gate at Fri 4 Dec 06:00 WIB (Thu 3 Dec 23:00 UTC): if the core is not green, cut live mode and the preview and ship an alpha | 07 tasks.md, task 4 (a decision point at a fixed time); 07 Introduction; `product.md` Priorities and Cut order |
+| 13 | Deadline Fri 4 Dec 2:00 PM PT (Sat 5 Dec 05:00 WIB); something demo-able after every task | 07 tasks.md header and one Demo line per task |
+
+Two readings the author should check. Decision 11 names "live mode polish" as stretch but does not tag live mode itself, and decision 12 cuts live mode at the gate, so basic live mode is [STRETCH] too (07-R11), the first stretch item after the gate, and its polish is 07-R13. Requirements 7 to 10 of spec 07 (failure handling, accessibility of the extension's own UI, honest limits, build) are [MVP] as the bar the five MVP items must clear to ship, not as extra features.
+
+## Changes made in this pass
+
+| Where | Change | Reason |
+|---|---|---|
+| `specs/07-browser-extension/` | New spec: 14 requirements (78 acceptance criteria), 16 properties, tasks 0 to 12. Task 0 is the spike with four questions and a result table that reads "not measured" until it runs; task 4 is the gate. | The brief's deliverable 1. |
+| `steering/product.md` | The extension first and the web app as the demo; the MVP list in two parts (extension in build order, then the web app as built); lenses moved to the stretch order; the gate replaces the Dec 1 cut line; the cut order no longer drops section 03; a copy rule against "certified"; extension tasks added to the definition of done. | Decisions 1, 2, 11 and 12. |
+| `steering/tech.md` | The extension in the Stack; a block of hard rules for the extension; `build:ext` and `build:ext:e2e`; the extension build and CI artifact under Build and hosting; axe-core copied into the extension. | Decisions 3 to 6, 9 and 10. |
+| `steering/structure.md` | Two surfaces; `src/extension/` and its folders, `scripts/build-ext.mjs`, `dist-ext/`, the new docs; spec 07 in the folder map; one-component-per-file and purity rules for `src/extension`. | Deliverable 2. |
+| `specs/02-lenses/` | Requirements 1 to 3 tagged [STRETCH], with their properties (1 to 6 and 13) and tasks (2, 3, 6, 7, 8, 11); the introduction says why. Requirement 9 (color utilities) stays [MVP]: Exorcism uses it and testing.md requires its Properties 7 and 9. 02-R1.1 says "Low vision and Color vision first" instead of "in the MVP". Nothing deleted. | Decision 11. |
+| `specs/06-landing-page/` | PR #16 was not merged, so only the minimal edit: new criterion 2.4 (the Extension action before the Primary CTA), the Extension action in the glossary, Requirement 4 retitled "lens samples" and [STRETCH] with 4.4, new Requirement 11 (section 03, the extension first), tasks 6.2 and 8.2, and one line saying PR #16 may supersede this. | Deliverable 3. |
+| `docs/KIRO_USAGE.md` | One line on how the spec 07 brief was produced. | Deliverable 5. |
+
+## Proposals (not done; for the author)
+
+| Where | Proposal | Reason |
+|---|---|---|
+| `steering/testing.md` | Add a spec 07 row to the required-property table: Properties 1, 2, 3, 4, 6, 7, 8, 9, 11 and 12. Their tasks already carry no `*`. | `testing.md` was outside this brief, so `check-specs.mjs` does not enforce them yet. |
+| `steering/design-system.md` | Add the overlay's colors: two rings in `--focus` and `--bg-0` (19.69:1 between them, so one of them has 3:1 against any background, as in WCAG technique C40), the label chip as `--text-primary` on `--surface-panel`, and the system font stack in the overlay. | The overlay draws on pages whose colors the tokens do not control. |
+| `specs/05-ci-gate/` R5.1 and R5.3 | Say that the `build` job also runs `npm run build:ext` and uploads the `extension` artifact, and that the `e2e` job runs the `extension` Playwright project; the Firefox install for lens tests in R5.3 waits while lenses are stretch. | 07-R10.3 keeps the six jobs; spec 05 still describes the earlier pipeline. |
+| `.gitignore` | Add `dist-ext/` and `dist-ext.zip` in spec 07 task 1. | Ground rules: `.gitignore` changes need the owner's go-ahead. |
+| `package.json` | Approve or reject `@types/chrome` 0.3.9 as an exact-pinned dev dependency: MIT, no install scripts, depends on `@types/har-format` (1.2.16 today, MIT, no install scripts); npm registry on 2026-12-03. If rejected, task 1 writes `src/extension/chrome.d.ts`. | No new dependency without the owner. |
+| Decision 6, the Séance Table | Spec 07 reuses the Séance Table region, its styles and `HauntButton` in the side panel, not the `SeanceTable` component, whose demo buttons, paste box, file input and width radios do not apply to a live tab. Confirm, or say which parts to reuse. | How decision 6 was read. |
+| Decision 9, snippets | Reports keep axe-core's HTML snippets and selectors. In axe-core 4.14.1 a snippet is built from the element's `outerHTML`, attribute values included (read in the source), so it can carry page text such as a name in a `value` attribute. Spec 07 keeps the schema and says this in the privacy statement and next to the downloads. Redacting `value` attributes, or axe-core's `noHtml` option, would change what the schema's fields hold; not specified. | Decision 9 keeps the schema as it is today. |
+| Spec 07 manifest | `Alt+Shift+G` as the suggested `_execute_action` shortcut. | Starting the extension from the keyboard (07-R8.1); the key itself is a guess. |
+| Spec 06 R3.1 | Step (2), "turn on a lens", cannot appear while no lens is built; R3.3 already hides unbuilt lenses. | Outside "hero and section 03"; PR #16 replaces section 02. |
+| Spec 06 R6.1 | The final call to action repeats only the Primary CTA; it could point at the extension first as well. | Outside this edit's scope. |
+| README | "What it does", step 4, lists four lenses as if they were built; `src/lenses/` is empty. Spec 07 task 6 writes the extension sections and can fix this line. | Noticed; the README was outside this brief. |
+
+## Unverified browser behaviour
+
+Spec 07's design.md lists 40 claims, U1 to U40, each marked "unverified, to be confirmed by the spike". The four spike questions measure U1, U2, U5 (the panel path only), U8, U9, U12 to U16, U22 (in part), U29 to U31 and U39; the optional extras S5 to S7 cover U11, U17 and U18. The others are left to later e2e tests, to the manual checks M1 to M5, or stay written as limits. No browser was started in this pass.
+
+Checked in this pass without a browser: axe-core 4.14.1's source in `node_modules/axe-core/axe.js` (`preload` defaults to true and fetches cross-origin stylesheets with `XMLHttpRequest`; `no-autoplay-audio` is marked `preload` and tagged `wcag2a`, so our tags trigger the preload; `pingWaitTime` defaults to 500 ms and a frame that does not answer is skipped; `frameWaitTime` defaults to 60 s; `frame-tested` reports untested frames as needing review; `elementRef` is not set for nodes from frames; a second `axe.run` during a run throws; snippets come from `outerHTML`), `zlib.crc32` and `zlib.deflateRawSync` in Node 22.23.4, and the npm registry entries of `@types/chrome` and `@types/har-format`.
+
+## Validation
+
+`node scripts/check-specs.mjs`: "check-specs: OK. 7 specs, 70 requirements, 328 acceptance criteria, 87 properties (27 required for MVP), 7 steering files." `npm run verify` (lint, typecheck, unit and property tests) passed: 43 test files, 724 tests. No e2e test was run, since this pass changed no code.

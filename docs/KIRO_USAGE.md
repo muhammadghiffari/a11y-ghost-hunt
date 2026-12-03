@@ -6,6 +6,8 @@
 
 **How the specs were produced** TODO(observed): say plainly what you did (for example "I drafted the five specs in a chat with Claude, then opened them in Kiro, asked Kiro to review requirements for gaps, changed X and Y, and executed the tasks one at a time"). Name any change Kiro suggested that you accepted or rejected.
 
+Spec 07 (browser extension): the brief was written in chat with Claude by the owner and the architect on 2026-12-03, and Kiro formalised it into the spec files in `.kiro/specs/07-browser-extension/`.
+
 ---
 
 ## 1. Kiro IDE, CLI, Web and Crew: what I tried and how they differ
