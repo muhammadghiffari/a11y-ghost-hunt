@@ -27,6 +27,7 @@ const JSDOM_SKIP: Readonly<Record<string, string>> = {
   'aria-hidden-focus': 'jsdom cannot tell axe whether the element is focusable: always incomplete',
   'page-has-heading-one': 'a page-level result that axe always leaves incomplete in jsdom',
   'landmark-one-main': 'a page-level result that axe always leaves incomplete in jsdom',
+  'object-alt': 'axe measures the fallback content to see that the object loaded; jsdom cannot',
 };
 
 /**

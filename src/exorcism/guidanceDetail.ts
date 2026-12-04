@@ -140,6 +140,7 @@ const SC_242 = crit('2.4.2', 'Page Titled', 'A', 'page-titled');
 const SC_244 = crit('2.4.4', 'Link Purpose (In Context)', 'A', 'link-purpose-in-context');
 const SC_258 = crit('2.5.8', 'Target Size (Minimum)', 'AA', 'target-size-minimum');
 const SC_311 = crit('3.1.1', 'Language of Page', 'A', 'language-of-page');
+const SC_312 = crit('3.1.2', 'Language of Parts', 'AA', 'language-of-parts');
 const SC_412 = crit('4.1.2', 'Name, Role, Value', 'A', 'name-role-value');
 
 const SR_NAME_CHECK =
@@ -1637,6 +1638,627 @@ const LINK_IN_TEXT_BLOCK: GuideDetail = {
     'axe needs rendered colors to compare the link with its text, which jsdom does not have.',
 };
 
+// --- The rest of the cheatsheet ---------------------------------------------------------------
+
+const LANG_RULES = ['html-lang-valid', 'valid-lang'] as const;
+
+const LANG_VALID: GuideDetail = {
+  rules: LANG_RULES,
+  summary:
+    'A lang attribute must hold a valid language code, such as en, fr or pt-BR. With an invalid code, screen readers cannot tell which voice to use.',
+  affected:
+    'People who use a screen reader or a braille display, who may hear the text with the wrong pronunciation.',
+  criteria: [SC_311, SC_312],
+  steps: [
+    'Find the lang attribute in the HTML snippet above.',
+    'Look up the code of the language: two or three letters, such as en, fr or nl, optionally followed by a region, such as en-GB or pt-BR.',
+    'Replace the value with that code.',
+    'Remove lang from elements that are in the same language as the page.',
+    'Run the audit again and check that this ghost is gone.',
+  ],
+  examples: [
+    {
+      ruleId: 'html-lang-valid',
+      scope: 'document',
+      bad: {
+        markup:
+          '<!doctype html>\n<html lang="english">\n<head>\n<meta charset="utf-8">\n<title>Menu</title>\n</head>\n<body>\n<main>\n<h1>Menu</h1>\n</main>\n</body>\n</html>',
+        why: '"english" is the name of a language, not its code.',
+      },
+      good: {
+        markup:
+          '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Menu</title>\n</head>\n<body>\n<main>\n<h1>Menu</h1>\n</main>\n</body>\n</html>',
+        why: '"en" is the code for English.',
+      },
+    },
+    {
+      ruleId: 'valid-lang',
+      scope: 'fragment',
+      bad: {
+        markup: '<p>Our <span lang="french">pain de campagne</span> is back.</p>',
+        why: '"french" is the name of a language, not its code.',
+      },
+      good: {
+        markup: '<p>Our <span lang="fr">pain de campagne</span> is back.</p>',
+        why: '"fr" marks the phrase as French.',
+      },
+    },
+  ],
+  mistakes: [
+    'Using an underscore, as in en_US. Language codes use a hyphen: en-US.',
+    'Writing a country code where a language code belongs, such as lang="uk" for English in the United Kingdom (uk is Ukrainian).',
+  ],
+  verify: [
+    {
+      method: 'screen-reader',
+      text: 'Listen to the text with a screen reader. Each part should be spoken in its own language.',
+    },
+  ],
+  automationLimit:
+    'axe checks that the code is valid, not that it matches the language of the text, which only listening shows.',
+  sources: [
+    understanding(SC_311),
+    understanding(SC_312),
+    technique('html/H57', 'H57: Using the language attribute on the html element'),
+    technique(
+      'html/H58',
+      'H58: Using language attributes to identify changes in the human language',
+    ),
+    mdn('HTML/Global_attributes/lang', 'MDN: The lang attribute'),
+    ...LANG_RULES.map(axeRule),
+  ],
+};
+
+const HTML_XML_LANG_MISMATCH: GuideDetail = {
+  rules: ['html-xml-lang-mismatch'],
+  summary:
+    'The lang and xml:lang attributes on the html element name different languages, so tools may pick the wrong one.',
+  affected: 'People who use a screen reader, who may hear the page in the wrong voice.',
+  criteria: [SC_311],
+  steps: [
+    'Find the html element at the top of the page.',
+    'Decide which language the page is in.',
+    'Make lang and xml:lang name that same language, or remove xml:lang, which HTML pages do not need.',
+    'Run the audit again and check that this ghost is gone.',
+  ],
+  examples: [
+    {
+      ruleId: 'html-xml-lang-mismatch',
+      scope: 'document',
+      bad: {
+        markup:
+          '<!doctype html>\n<html lang="en" xml:lang="fr">\n<head>\n<meta charset="utf-8">\n<title>Menu</title>\n</head>\n<body>\n<main>\n<h1>Menu</h1>\n</main>\n</body>\n</html>',
+        why: 'lang says English and xml:lang says French.',
+      },
+      good: {
+        markup:
+          '<!doctype html>\n<html lang="en" xml:lang="en">\n<head>\n<meta charset="utf-8">\n<title>Menu</title>\n</head>\n<body>\n<main>\n<h1>Menu</h1>\n</main>\n</body>\n</html>',
+        why: 'Both attributes name English.',
+      },
+    },
+  ],
+  mistakes: ['Changing lang when the page is translated and leaving xml:lang as it was.'],
+  verify: [
+    {
+      method: 'screen-reader',
+      text: 'Listen to the first paragraph with a screen reader. The voice should speak the language of the page.',
+    },
+  ],
+  automationLimit:
+    'axe checks that the two attributes agree, not that they name the language the page is in, which only listening shows.',
+  sources: [
+    understanding(SC_311),
+    technique('html/H57', 'H57: Using the language attribute on the html element'),
+    axeRule('html-xml-lang-mismatch'),
+  ],
+};
+
+const META_VIEWPORT_LARGE: GuideDetail = {
+  rules: ['meta-viewport-large'],
+  summary:
+    'The viewport meta element limits zoom to less than 5 times. Some people need to zoom further than that to read.',
+  affected: 'People with low vision who zoom in a long way on a phone.',
+  criteria: [],
+  steps: [
+    'Find the meta element with name="viewport" in the head of the page.',
+    'Remove maximum-scale from its content, or set it to 5 or more.',
+    'Keep width=device-width, initial-scale=1.',
+    'Run the audit again and check that this ghost is gone.',
+  ],
+  examples: [
+    {
+      ruleId: 'meta-viewport-large',
+      scope: 'document',
+      bad: {
+        markup:
+          '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2">\n<title>Menu</title>\n</head>\n<body>\n<main>\n<h1>Menu</h1>\n</main>\n</body>\n</html>',
+        why: 'maximum-scale=2 stops zoom at twice the size.',
+      },
+      good: {
+        markup:
+          '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Menu</title>\n</head>\n<body>\n<main>\n<h1>Menu</h1>\n</main>\n</body>\n</html>',
+        why: 'Without maximum-scale, people can zoom as far as the browser allows.',
+      },
+    },
+  ],
+  mistakes: ['Raising maximum-scale to 3 or 4, which still stops short of 5.'],
+  verify: [
+    {
+      method: 'zoom',
+      text: 'On a phone, pinch to zoom as far as you can. The page should zoom to at least five times its size.',
+    },
+  ],
+  automationLimit:
+    'axe reads the viewport setting, not whether the page is usable when zoomed that far, which the zoom check shows.',
+  sources: [
+    understanding(SC_144),
+    mdn('HTML/Viewport_meta_tag', 'MDN: The viewport meta tag'),
+    axeRule('meta-viewport-large'),
+  ],
+};
+
+const ROLE_IMG_ALT: GuideDetail = {
+  rules: ['role-img-alt'],
+  summary:
+    'An element with role="img" is announced as an image, so it needs a name that says what it shows, set with aria-label or aria-labelledby.',
+  affected:
+    'People who use a screen reader, who hear "image" with no description. Text inside a role="img" element is not read.',
+  criteria: [SC_111],
+  steps: [
+    'Find the element with role="img" in the HTML snippet above.',
+    'Decide what it tells the reader, for example "Rated 4 out of 5".',
+    'Add aria-label with those words, or aria-labelledby pointing at visible text that says it.',
+    'If it is only decoration, remove role="img" and add aria-hidden="true" instead.',
+    'Run the audit again and check that this ghost is gone.',
+  ],
+  examples: [
+    {
+      ruleId: 'role-img-alt',
+      scope: 'fragment',
+      bad: {
+        markup: '<span role="img">★★★★☆</span>',
+        why: 'The stars are an image with no name, and their characters are not read.',
+      },
+      good: {
+        markup: '<span role="img" aria-label="Rated 4 out of 5">★★★★☆</span>',
+        why: 'aria-label says what the stars mean.',
+      },
+    },
+  ],
+  mistakes: ['Expecting the text inside the element to be read. role="img" hides it.'],
+  verify: [
+    {
+      method: 'screen-reader',
+      text: 'Move to the element with a screen reader. It should read the name, then "image".',
+    },
+  ],
+  automationLimit:
+    'axe checks that a name exists, not that it matches the image, which only a person reading the page can judge.',
+  sources: [
+    understanding(SC_111),
+    technique('aria/ARIA6', 'ARIA6: Using aria-label to provide labels for objects'),
+    mdn('Accessibility/ARIA/Roles/img_role', 'MDN: ARIA img role'),
+    axeRule('role-img-alt'),
+  ],
+};
+
+const SVG_IMG_ALT: GuideDetail = {
+  rules: ['svg-img-alt'],
+  summary:
+    'An svg with role="img" needs a name that says what it shows: a title element as its first child, or aria-label.',
+  affected: 'People who use a screen reader, who hear "image" with no description.',
+  criteria: [SC_111],
+  steps: [
+    'Find the svg in the HTML snippet above.',
+    'Decide what it tells the reader, for example "Open now".',
+    'Add a title element with those words as the first child of the svg, or add aria-label to the svg.',
+    'If the svg is only decoration, remove role="img" and add aria-hidden="true" instead.',
+    'Run the audit again and check that this ghost is gone.',
+  ],
+  examples: [
+    {
+      ruleId: 'svg-img-alt',
+      scope: 'fragment',
+      bad: {
+        markup:
+          '<svg role="img" width="24" height="24">\n  <circle cx="12" cy="12" r="10"></circle>\n</svg>',
+        why: 'The svg is announced as an image but has no name.',
+      },
+      good: {
+        markup:
+          '<svg role="img" width="24" height="24">\n  <title>Open now</title>\n  <circle cx="12" cy="12" r="10"></circle>\n</svg>',
+        why: 'The title element names the image.',
+      },
+    },
+  ],
+  mistakes: ['Putting the title element last, or in a desc element only.'],
+  verify: [
+    {
+      method: 'screen-reader',
+      text: 'Move to the image with a screen reader. It should read the name, then "image".',
+    },
+  ],
+  automationLimit:
+    'axe checks that a name exists, not that it matches the image, which only a person reading the page can judge.',
+  sources: [
+    understanding(SC_111),
+    mdn('SVG/Element/title', 'MDN: The SVG title element'),
+    axeRule('svg-img-alt'),
+  ],
+};
+
+const OBJECT_ALT: GuideDetail = {
+  rules: ['object-alt'],
+  summary:
+    'An object element, such as an embedded PDF, needs a text alternative: aria-label, aria-labelledby or a title attribute.',
+  affected: 'People who use a screen reader, who do not know what the embedded content is.',
+  criteria: [SC_111],
+  steps: [
+    'Find the object element in the HTML snippet above.',
+    'Add aria-label with what it holds, for example "Menu (PDF)".',
+    'Offer a plain link to the same file too, for people whose browser cannot show it.',
+    'Run the audit again and check that this ghost is gone.',
+  ],
+  examples: [
+    {
+      ruleId: 'object-alt',
+      scope: 'fragment',
+      bad: {
+        markup: '<object data="menu.pdf" type="application/pdf" width="300" height="200"></object>',
+        why: 'The embedded file has no text alternative.',
+      },
+      good: {
+        markup:
+          '<object data="menu.pdf" type="application/pdf" width="300" height="200"\n        aria-label="Menu (PDF)"></object>',
+        why: 'aria-label says what the embedded file is.',
+      },
+    },
+  ],
+  mistakes: ['Relying on the file name in data to describe the content.'],
+  verify: [
+    {
+      method: 'screen-reader',
+      text: 'Move to the embedded content with a screen reader. It should read what the content is.',
+    },
+  ],
+  automationLimit:
+    'axe checks that a text alternative exists, not that the embedded content itself is accessible, so open it and check.',
+  sources: [
+    understanding(SC_111),
+    mdn('HTML/Element/object', 'MDN: The object element'),
+    axeRule('object-alt'),
+  ],
+  browserOnly:
+    'axe measures the fallback content of the object to tell whether it loaded, and jsdom cannot measure it.',
+};
+
+const AREA_ALT: GuideDetail = {
+  rules: ['area-alt'],
+  summary:
+    'Each clickable area of an image map is a link, so it needs alt text that says where it goes.',
+  affected:
+    'People who use a screen reader, who hear "link" with no destination, and people who use voice control.',
+  criteria: [SC_244, SC_412],
+  steps: [
+    'Find the area elements in the HTML snippet above.',
+    'Add alt to each area with its destination, for example alt="Ground floor".',
+    'Keep alt on the img itself too, describing the whole image.',
+    'Consider replacing the image map with ordinary links, which are easier to use on small screens.',
+    'Run the audit again and check that this ghost is gone.',
+  ],
+  examples: [
+    {
+      ruleId: 'area-alt',
+      scope: 'fragment',
+      bad: {
+        markup:
+          '<img src="floors.png" usemap="#floors" alt="Floor plan" width="200" height="100">\n<map name="floors">\n  <area shape="rect" coords="0,0,100,100" href="/ground">\n</map>',
+        why: 'The area is a link without a name.',
+      },
+      good: {
+        markup:
+          '<img src="floors.png" usemap="#floors" alt="Floor plan" width="200" height="100">\n<map name="floors">\n  <area shape="rect" coords="0,0,100,100" href="/ground" alt="Ground floor">\n</map>',
+        why: 'alt names the destination of the area.',
+      },
+    },
+  ],
+  mistakes: ['Describing the shape of the area instead of where it goes.'],
+  verify: [
+    {
+      method: 'screen-reader',
+      text: 'Open the list of links of your screen reader. Each area should appear with its destination.',
+    },
+    {
+      method: 'keyboard',
+      text: 'Press Tab through the image map. Each area should take focus and open with Enter.',
+    },
+  ],
+  automationLimit:
+    'axe checks that each area has a name, not that the name is right, which the list of links shows.',
+  sources: [
+    understanding(SC_244),
+    understanding(SC_412),
+    technique('failures/F65', 'F65: Failure due to omitting the alt attribute'),
+    mdn('HTML/Element/area', 'MDN: The area element'),
+    axeRule('area-alt'),
+  ],
+};
+
+const LANDMARK_UNIQUE: GuideDetail = {
+  rules: ['landmark-unique'],
+  summary:
+    'Two landmarks of the same kind, such as two nav elements, need different names so that people can tell them apart.',
+  affected:
+    'People who use a screen reader, who hear "navigation" twice in the list of landmarks with nothing to tell them which is which.',
+  criteria: [],
+  steps: [
+    'Find the landmarks of the same kind in the HTML snippet above.',
+    'Give each a short name with aria-label, such as aria-label="Main" and aria-label="Footer".',
+    'Leave out the kind in the name: "Main", not "Main navigation", because the screen reader already says "navigation".',
+    'Run the audit again and check that this ghost is gone.',
+  ],
+  examples: [
+    {
+      ruleId: 'landmark-unique',
+      scope: 'fragment',
+      bad: {
+        markup:
+          '<nav>\n  <ul>\n    <li><a href="/menu">Menu</a></li>\n  </ul>\n</nav>\n<nav>\n  <ul>\n    <li><a href="/terms">Terms</a></li>\n  </ul>\n</nav>',
+        why: 'Two nav landmarks have no name, so they sound the same.',
+      },
+      good: {
+        markup:
+          '<nav aria-label="Main">\n  <ul>\n    <li><a href="/menu">Menu</a></li>\n  </ul>\n</nav>\n<nav aria-label="Footer">\n  <ul>\n    <li><a href="/terms">Terms</a></li>\n  </ul>\n</nav>',
+        why: 'Each nav has its own name.',
+      },
+    },
+  ],
+  mistakes: ['Giving both landmarks the same aria-label.'],
+  verify: [
+    {
+      method: 'screen-reader',
+      text: `${LANDMARKS_LIST} Landmarks of the same kind should have different names.`,
+    },
+  ],
+  automationLimit:
+    'axe checks that the names differ, not that they are clear, so read the list of landmarks yourself.',
+  sources: [
+    apg('practices/landmark-regions/', 'ARIA Authoring Practices: Landmark regions'),
+    technique('aria/ARIA11', 'ARIA11: Using ARIA landmarks to identify regions of a page'),
+    axeRule('landmark-unique'),
+  ],
+};
+
+const LANDMARK_NO_DUPLICATE_MAIN: GuideDetail = {
+  rules: ['landmark-no-duplicate-main'],
+  summary:
+    'A page should have only one main landmark. With two, people who jump to the main content may land in the wrong place.',
+  affected: 'People who use a screen reader and jump straight to the main content.',
+  criteria: [],
+  steps: [
+    'Find the main elements of the page.',
+    'Keep one main around all the main content.',
+    'Turn the others into section or div elements inside it.',
+    'Run the audit again and check that this ghost is gone.',
+  ],
+  examples: [
+    {
+      ruleId: 'landmark-no-duplicate-main',
+      scope: 'document',
+      bad: {
+        markup:
+          '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Menu</title>\n</head>\n<body>\n<main>\n<h1>Menu</h1>\n</main>\n<main>\n<h2>Opening hours</h2>\n</main>\n</body>\n</html>',
+        why: 'The page has two main elements.',
+      },
+      good: {
+        markup:
+          '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Menu</title>\n</head>\n<body>\n<main>\n<h1>Menu</h1>\n<section>\n<h2>Opening hours</h2>\n</section>\n</main>\n</body>\n</html>',
+        why: 'One main holds the content, with a section inside it.',
+      },
+    },
+  ],
+  mistakes: ['Using main for every card or article on a page.'],
+  verify: [
+    {
+      method: 'screen-reader',
+      text: `${LANDMARKS_LIST} There should be exactly one main landmark.`,
+    },
+  ],
+  automationLimit:
+    'axe counts the main landmarks, not whether the one you keep holds the right content, so look at what it wraps.',
+  sources: [
+    apg('practices/landmark-regions/', 'ARIA Authoring Practices: Landmark regions'),
+    mdn('HTML/Element/main', 'MDN: The main element'),
+    axeRule('landmark-no-duplicate-main'),
+  ],
+};
+
+const DEFINITION_LIST: GuideDetail = {
+  rules: ['definition-list'],
+  summary:
+    'A dl may contain only dt and dd elements, optionally grouped in div elements. Anything else breaks the pairs of terms and descriptions.',
+  affected:
+    'People who use a screen reader, who may not hear which description belongs to which term.',
+  criteria: [SC_131],
+  steps: [
+    'Look at the direct children of the dl in the HTML snippet above.',
+    'Move anything that is not a dt, a dd or a div around them out of the dl.',
+    'Run the audit again and check that this ghost is gone.',
+  ],
+  examples: [
+    {
+      ruleId: 'definition-list',
+      scope: 'fragment',
+      bad: {
+        markup:
+          '<dl>\n  <dt>Sourdough</dt>\n  <dd>A long, slow rise.</dd>\n  <p>Ask us about rye.</p>\n</dl>',
+        why: 'A paragraph sits directly inside the dl.',
+      },
+      good: {
+        markup:
+          '<dl>\n  <dt>Sourdough</dt>\n  <dd>A long, slow rise.</dd>\n</dl>\n<p>Ask us about rye.</p>',
+        why: 'The paragraph is after the list.',
+      },
+    },
+  ],
+  mistakes: ['Wrapping a dt and its dd in a span or li instead of a div.'],
+  verify: [
+    {
+      method: 'screen-reader',
+      text: 'Move to the list with a screen reader. Each term should be followed by its description.',
+    },
+  ],
+  automationLimit:
+    'axe checks how the list is built, not whether each description matches its term, so read it yourself.',
+  sources: [
+    understanding(SC_131),
+    technique('html/H40', 'H40: Using description lists'),
+    mdn('HTML/Element/dl', 'MDN: The dl element'),
+    axeRule('definition-list'),
+  ],
+};
+
+const DLITEM: GuideDetail = {
+  rules: ['dlitem'],
+  summary: 'A dt or dd element must be inside a dl. On its own it is not part of a list of terms.',
+  affected:
+    'People who use a screen reader, who do not hear that the term and its description belong together.',
+  criteria: [SC_131],
+  steps: [
+    'Find the dt or dd in the HTML snippet above and look at its parent.',
+    'Wrap the terms and descriptions in a dl, or change the parent element into a dl.',
+    'Run the audit again and check that this ghost is gone.',
+  ],
+  examples: [
+    {
+      ruleId: 'dlitem',
+      scope: 'fragment',
+      bad: {
+        markup: '<div>\n  <dt>Sourdough</dt>\n  <dd>A long, slow rise.</dd>\n</div>',
+        why: 'The dt and dd are inside a div, not a dl.',
+      },
+      good: {
+        markup: '<dl>\n  <dt>Sourdough</dt>\n  <dd>A long, slow rise.</dd>\n</dl>',
+        why: 'The dt and dd are inside a dl.',
+      },
+    },
+  ],
+  mistakes: ['Using dt and dd for layout without a dl around them.'],
+  verify: [
+    {
+      method: 'screen-reader',
+      text: 'Move to the terms with a screen reader. It should say that they are in a list.',
+    },
+  ],
+  automationLimit:
+    'axe checks where each dt and dd sits, not whether a description list is the right choice, so read the content yourself.',
+  sources: [
+    understanding(SC_131),
+    technique('html/H40', 'H40: Using description lists'),
+    mdn('HTML/Element/dl', 'MDN: The dl element'),
+    axeRule('dlitem'),
+  ],
+};
+
+const ARIA_USAGE_RULES = [
+  'aria-allowed-attr',
+  'aria-required-attr',
+  'aria-roles',
+  'aria-valid-attr',
+] as const;
+
+const ARIA_USAGE: GuideDetail = {
+  rules: ARIA_USAGE_RULES,
+  summary:
+    'ARIA on this element breaks a rule of the ARIA specification: a misspelled role or attribute, an attribute the role does not allow, or a required attribute that is missing. Assistive technology may then report the element wrongly or not at all.',
+  affected:
+    'People who use a screen reader or other assistive technology, who may hear the wrong role, the wrong state, or nothing.',
+  criteria: [SC_412],
+  steps: [
+    'Find the role and the ARIA attributes in the HTML snippet above.',
+    'Check the spelling against the ARIA attribute and role lists on MDN, for example aria-labelledby, not aria-labeledby.',
+    'Check that the role allows each attribute, for example aria-pressed on a button, not aria-checked.',
+    'Add any attribute the role requires, for example aria-checked on role="checkbox".',
+    'Consider a native element instead, such as input type="checkbox", which needs no ARIA at all.',
+    'Run the audit again and check that this ghost is gone.',
+  ],
+  examples: [
+    {
+      ruleId: 'aria-allowed-attr',
+      scope: 'fragment',
+      bad: {
+        markup: '<button type="button" aria-checked="true">Bold</button>',
+        why: 'A button may not have aria-checked.',
+      },
+      good: {
+        markup: '<button type="button" aria-pressed="true">Bold</button>',
+        why: 'aria-pressed is the state a toggle button uses.',
+      },
+    },
+    {
+      ruleId: 'aria-required-attr',
+      scope: 'fragment',
+      bad: {
+        markup: '<div role="checkbox" tabindex="0">Gluten free</div>',
+        why: 'A checkbox role needs aria-checked to say whether it is checked.',
+      },
+      good: {
+        markup: '<div role="checkbox" tabindex="0" aria-checked="false">Gluten free</div>',
+        why: 'aria-checked gives the checkbox its state.',
+      },
+    },
+    {
+      ruleId: 'aria-roles',
+      scope: 'fragment',
+      bad: {
+        markup: '<ul role="lsit" class="plain">\n  <li>Sourdough</li>\n  <li>Rye</li>\n</ul>',
+        why: '"lsit" is not a role.',
+      },
+      good: {
+        markup: '<ul role="list" class="plain">\n  <li>Sourdough</li>\n  <li>Rye</li>\n</ul>',
+        why: '"list" is a valid role, and keeps list meaning when CSS removes the bullets.',
+      },
+    },
+    {
+      ruleId: 'aria-valid-attr',
+      scope: 'fragment',
+      bad: {
+        markup:
+          '<p id="help-text">Help with ordering</p>\n<button type="button" aria-labeledby="help-text">?</button>',
+        why: 'aria-labeledby is misspelled, so the browser ignores it.',
+      },
+      good: {
+        markup:
+          '<p id="help-text">Help with ordering</p>\n<button type="button" aria-labelledby="help-text">?</button>',
+        why: 'aria-labelledby is spelled with two letters l.',
+      },
+    },
+  ],
+  mistakes: [
+    'Adding ARIA to a native element that already has the right role and state.',
+    'Copying ARIA from another widget without checking that the role allows it.',
+  ],
+  verify: [
+    {
+      method: 'screen-reader',
+      text: 'Move to the element with a screen reader. It should read the right role and state, for example "Gluten free, checkbox, not checked".',
+    },
+    {
+      method: 'keyboard',
+      text: 'If the element can be used, reach it with Tab and check that the keys of its role work.',
+    },
+  ],
+  automationLimit:
+    'axe checks ARIA against the specification, not whether the element behaves the way its role promises, which the checks below cover.',
+  sources: [
+    understanding(SC_412),
+    apg('practices/read-me-first/', 'ARIA Authoring Practices: Read me first'),
+    mdn('Accessibility/ARIA/Attributes', 'MDN: ARIA states and properties'),
+    mdn('Accessibility/ARIA/Roles', 'MDN: ARIA roles'),
+    ...ARIA_USAGE_RULES.map(axeRule),
+  ],
+};
+
 /** Every guide, in the priority order of the request. */
 export const GUIDE_DETAILS_LIST: readonly GuideDetail[] = Object.freeze([
   BUTTON_NAME,
@@ -1664,6 +2286,18 @@ export const GUIDE_DETAILS_LIST: readonly GuideDetail[] = Object.freeze([
   ARIA_HIDDEN_FOCUS,
   META_VIEWPORT,
   LINK_IN_TEXT_BLOCK,
+  LANG_VALID,
+  HTML_XML_LANG_MISMATCH,
+  META_VIEWPORT_LARGE,
+  ROLE_IMG_ALT,
+  SVG_IMG_ALT,
+  OBJECT_ALT,
+  AREA_ALT,
+  LANDMARK_UNIQUE,
+  LANDMARK_NO_DUPLICATE_MAIN,
+  DEFINITION_LIST,
+  DLITEM,
+  ARIA_USAGE,
 ]);
 
 /** The guide of each rule id. A rule id without a guide has no key here. */

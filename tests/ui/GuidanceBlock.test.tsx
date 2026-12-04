@@ -135,8 +135,10 @@ describe('GuidanceBlock with a detailed guide (R4.3)', () => {
 
 describe('GuidanceBlock without a detailed guide (R4.3)', () => {
   it('shows the short guidance and says the guide is not written yet', () => {
-    render(ghostFor('definition-list'));
-    expect(host.querySelector('dl.facts')?.textContent).toContain(GUIDANCE['definition-list']?.why);
+    render(ghostFor('focus-order-semantics'));
+    expect(host.querySelector('dl.facts')?.textContent).toContain(
+      GUIDANCE['focus-order-semantics']?.why,
+    );
     expect(host.querySelector('.guide__none')?.textContent).toBe(NO_DETAIL_TEXT);
     expect(host.querySelector('.guide')).toBeNull();
     expect(host.querySelectorAll('details')).toHaveLength(0);

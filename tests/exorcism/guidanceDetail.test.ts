@@ -48,9 +48,9 @@ const forEachGuide = (name: string, check: (d: GuideDetail) => void) =>
 
 /**
  * One or more sentences that end with a period and start with a capital letter, a color, "axe",
- * or a piece of markup that a sentence may open with (aria-label, tabindex="0").
+ * a quoted value, or a piece of markup that a sentence may open with (aria-label, tabindex="0").
  */
-const SENTENCES = /^(?:[A-Z#]|axe\b|aria-|alt=|lang=|tabindex=|maximum-scale=).*[.]$/s;
+const SENTENCES = /^(?:[A-Z#"]|axe\b|aria-|alt\b|lang\b|tabindex=|maximum-scale=).*[.]$/s;
 
 /** Starting words of an imperative step. A test failure here names the step to rewrite. */
 const IMPERATIVE_START = new Set([
@@ -77,11 +77,14 @@ const IMPERATIVE_START = new Set([
   'Move',
   'Name',
   'Note',
+  'Offer',
   'Open',
   'Put',
   'Remove',
+  'Replace',
   'Run',
   'Search',
+  'Turn',
   'Underline',
   'Update',
   'Use',
@@ -109,6 +112,9 @@ describe('detailed guides: shape (R4.3, R4.6)', () => {
   it('writes guides only for rules axe-core can report as violations with the app tags', () => {
     for (const rule of Object.keys(GUIDE_DETAILS)) {
       expect(runRules.has(rule), `${rule} runs under AXE_TAGS`).toBe(true);
+      // axe leaves experimental rules out of a run by tags unless the tag is asked for.
+      expect(tagsOf(rule), rule).not.toContain('experimental');
+      expect(tagsOf(rule), rule).not.toContain('deprecated');
       expect(auditRules.find((r) => r.id === rule)?.reviewOnFail, `${rule} reviewOnFail`).toBe(
         false,
       );
