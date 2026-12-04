@@ -15,6 +15,8 @@ export interface SceneViewProps {
   onPick: (species: Species) => void;
   onReady: () => void;
   onFailure: (failure: SceneFailure) => void;
+  /** The page's opt-in Effects are on: the camera leans toward a mouse or pen pointer. */
+  lean: boolean;
 }
 
 /**
@@ -44,6 +46,7 @@ export function SceneView(props: SceneViewProps) {
           selected: now.selected,
           yaw: now.yaw,
           paused: now.paused,
+          lean: now.lean,
           onPick: (species) => {
             latest.current.onPick(species);
           },
@@ -81,6 +84,9 @@ export function SceneView(props: SceneViewProps) {
   useEffect(() => {
     handle.current?.setPaused(props.paused);
   }, [props.paused]);
+  useEffect(() => {
+    handle.current?.setLean(props.lean);
+  }, [props.lean]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     const next = yawAfterKey(event.key, props.yaw);

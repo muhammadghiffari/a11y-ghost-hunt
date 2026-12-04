@@ -20,6 +20,8 @@ export interface GraveyardSectionProps {
   onSelect: (species: Species) => void;
   /** The OS setting or the page's Reduce motion toggle. */
   reducedMotion: boolean;
+  /** The page's opt-in Effects are on (never while motion is reduced). */
+  effects?: boolean;
 }
 
 const CARD_ID = 'spirit-card';
@@ -101,7 +103,7 @@ export function GraveyardSection(props: GraveyardSectionProps) {
           data-reason={reason ?? undefined}
           data-paused={scene && paused ? 'true' : undefined}
         >
-          <GraveyardIllustration selected={props.selected} />
+          <GraveyardIllustration selected={props.selected} lantern={props.effects === true} />
           {scene && (
             <SceneView
               selected={props.selected}
@@ -111,6 +113,7 @@ export function GraveyardSection(props: GraveyardSectionProps) {
               onPick={props.onSelect}
               onReady={onReady}
               onFailure={onFailure}
+              lean={props.effects === true}
             />
           )}
         </div>

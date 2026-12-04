@@ -74,3 +74,23 @@ Time box: one working day. Start only after the app's vertical slice works (one 
 - [ ] 13. [STRETCH] Forced colors on the landing page
   - [ ] 13.1 Add the landing rules to `forced-colors.css` and a Playwright run with `forcedColors: 'active'` checking the hairlines, focus ring, frame and marker outlines.
     - _Requirements: 10.1_
+
+- [x] 14. [STRETCH] Opt-in motion, effects and sound (2026-12-04, branch `feat/landing-motion`)
+  - [x] 14.1 The answers, the first-visit question and the header's Effects panel: stored in try/catch, not a modal, Escape closes, reduced motion says why.
+    - _Requirements: 12.1, 12.2, 12.5_
+  - [x] 14.2 The glass header from 1024 by 480 px: 92% night, solid fallback, scroll margin under it, the skip link above it; the contrast proof over white.
+    - _Requirements: 12.3_
+  - [x] 14.3 The Effects runtime as a lazy chunk: the lantern inside the paintings, the spirits, the hover lift, the ring limit, the parallax layers, the 3D lean, smooth scrolling for section links.
+    - _Requirements: 12.4, 12.7_
+  - [x] 14.3.1 Write **Property 3: No layer travels more than 32 px, and a scaled layer never shows its edge**
+    - _Requirements: 12.4_
+  - [x] 14.3.2 Write **Property 4: Click rings never exceed three in any second, however fast the clicks**
+    - _Requirements: 12.4, 12.7_
+  - [x] 14.3.3 Write **Property 5: The pointer lean never brings the camera nearer and turns it at most 3 degrees**
+    - _Requirements: 12.4_
+  - [x] 14.4 The ambient sound as a lazy chunk: Web Audio only, started in the press, faded in, paused while hidden; its level measured in the e2e test.
+    - _Requirements: 12.6, 12.7_
+  - [x] 14.5 Icons from lucide-react on the new controls and the install steps; the install section's line on the demo that needs no install.
+    - _Requirements: 11.1, 12.2_
+  - [x] 14.6 `tests/e2e/landing-effects.spec.ts`, and the record in `docs/SPEC_CHANGES.md`.
+    - _Requirements: 9.1, 9.2, 9.3, 12.1, 12.2, 12.3, 12.4, 12.5, 12.6_

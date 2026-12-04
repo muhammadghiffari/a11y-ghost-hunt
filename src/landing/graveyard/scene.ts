@@ -36,6 +36,7 @@ import {
   STONE_HEIGHT,
   cameraPose,
   gravePosition,
+  type Lean,
 } from './layout';
 import { approach, cloudLight, lanternLevel, seededRandom, spiritGlow } from './light';
 
@@ -81,6 +82,8 @@ export interface FrameState {
   yaw: number;
   /** The scroll drift, 0 to 1, already smoothed. */
   drift: number;
+  /** The opt-in pointer lean, already smoothed; absent means none. */
+  lean?: Lean;
   selected: Species;
   /** Cloud swell start times (light.ts stormSchedule). */
   storm: readonly number[];
@@ -384,7 +387,7 @@ export function buildGraveyard(
 
   function update(frame: FrameState): void {
     const { time, dt } = frame;
-    const pose = cameraPose(frame.yaw, frame.drift);
+    const pose = cameraPose(frame.yaw, frame.drift, frame.lean);
     camera.position.set(pose.position[0], pose.position[1], pose.position[2]);
     camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
 

@@ -136,7 +136,7 @@ The sprite is custom and lives in `src/ui/glyphs/`. It is not part of the icon f
 
 ## Motion
 Animate only `transform` and `opacity`. At most 3 animated layers at once (fog drift, ghost bob, meter fill). Nothing flashes more than 3 times per second. Everything non-essential stops under `prefers-reduced-motion: reduce` and under `html[data-motion="reduced"]` (in-app toggle).
-UI transitions use `--dur-fast` or `--dur-base` with `--ease-out`. The meter keeps `--dur-meter`. The landing page has one in-view reveal: 8px rise and fade over `--dur-reveal`, once, never repeated; under reduced motion it shows the final state at once. No parallax, scroll-jacking or cursor-following effects.
+UI transitions use `--dur-fast` or `--dur-base` with `--ease-out`. The meter keeps `--dur-meter`. The landing page has one in-view reveal: 8px rise and fade over `--dur-reveal`, once, never repeated; under reduced motion it shows the final state at once. No parallax, scroll-jacking or cursor-following effects, with one exception: the landing page's opt-in Effects (spec 06 Requirement 12). They are off until the visitor turns them on and never run under reduced motion. Each is small: a few painting layers shift by at most 32 px, the 3D view leans by at most 3 degrees, a lantern light inside the paintings and three small spirits follow a mouse, and section links use the browser's own smooth scrolling. Nothing scroll-jacks and nothing moves on its own. While they run they are layers beyond the three above.
 
 ## Forced colors [STRETCH, spec 04 R11 and spec 06 R10]
 Support `@media (forced-colors: active)`: use system colors (`CanvasText`, `Canvas`, `Highlight`), borders instead of shadows, keep glyph outlines visible.

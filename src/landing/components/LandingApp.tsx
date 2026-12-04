@@ -7,6 +7,9 @@ import { SkipLink } from '../../ui/components/SkipLink';
 import { useMotionPreference } from '../../ui/state/useMotionPreference';
 import { EXTENSION_COPY, extensionStatus, type ExtensionStatus } from '../extension';
 import { speciesExamples } from '../speciesExamples';
+import { useEffectsAndSound } from '../state/useEffectsAndSound';
+import { EffectsLayer } from './EffectsLayer';
+import { EffectsPrompt } from './EffectsPrompt';
 import { GhostsSection } from './GhostsSection';
 import { GraveyardSection } from './GraveyardSection';
 import { HauntSection } from './HauntSection';
@@ -28,9 +31,14 @@ export interface LandingAppProps {
  * of spirits, the ghosts, the three trials, a recorded haunt, the extension and the source, one
  * continuous night from top to bottom. The selected spirit is shared by the graveyard and the
  * cast of ghosts, which can send a visitor to any spirit's card.
+ *
+ * The opt-in Effects and ambient sound (spec 06 R12) are off until the visitor turns them on:
+ * the first-visit question sits between the header and main, and the Effects' own layer is
+ * mounted only while they run (never while motion is reduced).
  */
 export function LandingApp(props: LandingAppProps) {
   const motion = useMotionPreference();
+  const fx = useEffectsAndSound(motion);
   const copy = EXTENSION_COPY[props.status ?? extensionStatus];
   // The recipes run once, on load, with the browser's own DOMParser (speciesExamples.ts).
   const examples = useMemo(() => speciesExamples(new DOMParser()), []);
@@ -49,14 +57,16 @@ export function LandingApp(props: LandingAppProps) {
       <SkipLink />
       <GlyphSprite />
       <Atmosphere />
-      <LandingHeader motion={motion} />
+      <LandingHeader motion={motion} fx={fx} />
+      {fx.asking && <EffectsPrompt fx={fx} />}
       <main id="main" className="lp-main" tabIndex={-1}>
-        <LandingHero copy={copy} />
+        <LandingHero copy={copy} lantern={fx.effects} />
         <GraveyardSection
           examples={examples}
           selected={selected}
           onSelect={setSelected}
           reducedMotion={motion.reduced}
+          effects={fx.effects}
         />
         <GhostsSection examples={examples} onShow={show} />
         <TrialsSection />
@@ -65,6 +75,7 @@ export function LandingApp(props: LandingAppProps) {
         <SourceSection copy={copy} />
       </main>
       <LandingFooter />
+      {fx.effects && <EffectsLayer />}
     </div>
   );
 }
