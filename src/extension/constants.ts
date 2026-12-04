@@ -1,7 +1,16 @@
 // Constants of the browser extension (spec 07 design.md, "Constants"), with the values written
-// there. The design lists them for src/core/constants.ts; for this branch the owner put them in
-// their own file, so src/core stays as it is. EXTENSION_PERMISSIONS is not here: manifest.ts
-// owns it (spec 07 task 1.2). Pure: no chrome.*, no DOM.
+// there. The design lists them for src/core/constants.ts; the owner put them in their own file,
+// so src/core stays as it is. The e2e build's host permission and name suffix stay in
+// manifest.ts, which only the build reads, so no bundled file has a reason to contain them
+// (design.md, "Release check and build"). Pure: no chrome.*, no DOM.
+
+/** The only permissions the release asks for (07-R6.1); the manifest and the release check use it. */
+export const EXTENSION_PERMISSIONS = ['activeTab', 'scripting', 'sidePanel'] as const;
+
+/** The side panel's page in the build; the service worker opens it for one tab (07-R1.2, R1.3). */
+export const PANEL_PAGE = 'panel.html';
+/** The query parameter that names the panel's tab: `panel.html?tab=<id>` (07 design.md, step 1). */
+export const PANEL_TAB_PARAM = 'tab';
 
 /** The panel's timer for one audit; no accepted result by then is a timeout (07-R2.8). */
 export const EXT_AUDIT_TIMEOUT_MS = 30_000;

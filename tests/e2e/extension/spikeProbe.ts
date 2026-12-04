@@ -4,24 +4,21 @@
 // It is never part of a build: probeCopy() adds it to a copy of a build, for the spike only.
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { OVERLAY_TAG, PANEL_PORT_NAME } from '../../../src/extension/constants';
+import { AXE_RUN_OPTIONS } from '../../../src/extension/content/audit';
 
-// Top frame only, one listener, axe-core with the options of design.md, one marker in a closed
-// shadow root styled only with style.setProperty, removed when the port disconnects. Sub-frames
-// only need axe-core itself. Plain JavaScript, because it is injected as a file.
+// Top frame only, one listener, axe-core with the options of design.md (AXE_RUN_OPTIONS, written
+// in as JSON), one marker in a closed shadow root styled only with style.setProperty, removed
+// when the port disconnects. Sub-frames only need axe-core itself. Plain JavaScript, because it
+// is injected as a file.
 const PROBE_JS = `(function () {
   'use strict';
   if (window !== window.top) return;
   if (globalThis.__ghostHuntSpikeProbe) return;
   globalThis.__ghostHuntSpikeProbe = true;
-  var OVERLAY_TAG = 'ghost-hunt-overlay';
-  var OPTIONS = {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] },
-    resultTypes: ['violations', 'incomplete'],
-    preload: false,
-    elementRef: true,
-    pingWaitTime: 500,
-    frameWaitTime: 10000
-  };
+  var OVERLAY_TAG = ${JSON.stringify(OVERLAY_TAG)};
+  var PORT_NAME = ${JSON.stringify(PANEL_PORT_NAME)};
+  var OPTIONS = ${JSON.stringify(AXE_RUN_OPTIONS)};
   var host = null;
 
   function css(el, props) {
@@ -77,7 +74,7 @@ const PROBE_JS = `(function () {
   }
 
   chrome.runtime.onConnect.addListener(function (port) {
-    if (port.name !== 'ghost-hunt-panel' || !port.sender || port.sender.id !== chrome.runtime.id) return;
+    if (port.name !== PORT_NAME || !port.sender || port.sender.id !== chrome.runtime.id) return;
     var busy = false;
     port.onDisconnect.addListener(clear);
     port.onMessage.addListener(function (message) {

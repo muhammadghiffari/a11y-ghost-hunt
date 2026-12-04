@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { PANEL_TAB_PARAM } from '../../constants';
+import { classifyTab, reportTarget } from '../../tabTarget';
 
 /**
  * The tab this panel belongs to (spec 07 design.md, side panel step 1). The service worker opens
@@ -12,28 +14,24 @@ export type PanelTab =
 
 /** The id in `?tab=`: a positive whole number, else null. */
 export function tabIdFromSearch(search: string): number | null {
-  const raw = new URLSearchParams(search).get('tab');
+  const raw = new URLSearchParams(search).get(PANEL_TAB_PARAM);
   if (raw === null || !/^[1-9]\d{0,15}$/.test(raw)) return null;
   const id = Number(raw);
   return Number.isSafeInteger(id) ? id : null;
 }
 
 /**
- * The page as the Report names it: origin plus path, without query, fragment or user info, or
- * `file://` plus the path (07-R5.2); null for any other scheme or an unreadable address.
- * Stand-in until the integration task: it is replaced by reportTarget of tabTarget.ts (task 2.1).
+ * The page as the Report names it (07-R5.2, `reportTarget`), for the "Page:" line. Only a tab
+ * that `classifyTab` calls auditable or file has one: a restricted page, an unknown address and
+ * an address the browser does not show give null. The line shows the name only; the Report's
+ * width is the Content script's to measure, so the width given here is a placeholder.
  */
-export function pageName(url: string | undefined): string | null {
+export function tabPageName(url: string | undefined): string | null {
   if (url === undefined) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return null;
-  }
-  if (parsed.protocol === 'file:') return `file://${parsed.pathname}`;
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-  return `${parsed.origin}${parsed.pathname}`;
+  const tabClass = classifyTab(url);
+  if (tabClass !== 'auditable' && tabClass !== 'file') return null;
+  const target = reportTarget(url, 1);
+  return target.ok ? target.value.name : null;
 }
 
 export function usePanelTab(search: string = window.location.search): PanelTab {
@@ -47,7 +45,7 @@ export function usePanelTab(search: string = window.location.search): PanelTab {
     let live = true;
     chrome.tabs.get(tabId).then(
       (found) => {
-        if (live) setTab({ status: 'ready', tabId, pageName: pageName(found.url) });
+        if (live) setTab({ status: 'ready', tabId, pageName: tabPageName(found.url) });
       },
       () => {
         // The tab is gone or cannot be read; the panel still belongs to it.
