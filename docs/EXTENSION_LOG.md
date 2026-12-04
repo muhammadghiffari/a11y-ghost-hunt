@@ -116,6 +116,22 @@ The release check after the change:
 - Also seen: `main`'s unminified `content.js` depended on the checkout path. Built in a worktree whose `node_modules` is a symlink to this tree's, it was 744,501 bytes and the zip had another sha256 (`3ffcb029…`), because esbuild writes each module's path in a comment. The minified build gave sha256 `7fabcbb0…` in both places.
 - `npx playwright test --project=extension`: 25 passed with the minified scripts. The audit tests inject the real `content.js`.
 
+## Injection errors (tasks 5.1 and 5.2)
+
+`src/extension/injectionErrors.ts` exports `classifyInjectionError(message, tabClass)`, its texts and `INJECTION_ERROR_PATTERNS`. Nothing calls it yet (proposal 21). The table holds only the messages this log records; nothing new was measured for it.
+
+| The browser's message contains | Code | Measured in |
+|---|---|---|
+| "Cannot access a chrome:// URL" | `RESTRICTED` (the 07-R7.1 text) | S5: `chrome://version/`, with the e2e build and with `<all_urls>` |
+| "Cannot access contents of the page. Extension manifest must request permission to access the respective host." | `NO_GRANT` | S3 (b): the release build on `http://127.0.0.1` with no click; S5: `about:blank`, also with `<all_urls>` |
+
+- A `file` tab always gets `FILE_ACCESS` (07-R7.2), whatever the message.
+- Any other message is `UNKNOWN`: "Ghost Hunt could not run on this page.", at most 300 characters of the browser's message as one sentence (controls and bidi overrides become spaces, a surrogate pair is never cut in half), then "Click the Ghost Hunt button in the toolbar again, or reload the page."
+- The fragments match case and all. A recased or reworded message falls back to `UNKNOWN`, which still shows the browser's words.
+- PDF: not in the table. The browser does not refuse a PDF tab (S5), so injection succeeds and `content.js` answers `NOT_HTML`. The panel then says "Ghost Hunt audits HTML pages only." (07-R7.4, the `audit.spec.ts` PDF test).
+- `TAB_GONE`: in the type and with a text, but no measured message maps to it. The panel learns of a closed tab when `chrome.tabs.get` fails, before it injects.
+- Not measured, so not in the table: the stores, Edge's own pages, a closed tab's `executeScript` message, a `file:` page without file access, and anything under the real Grant (M4).
+
 ## Proposals
 
 Changes the spike suggests. Specs and steering are not edited from this branch; each item is for the owner and the integration task.
@@ -145,6 +161,8 @@ Done on `feat/ext-audit`: proposal 1 (`content/main.ts` answers `NOT_HTML` from 
 Done on `feat/ext-hardening`: proposal 14's minify and proposal 9's "make `content.js` required" (section "Build hardening" above). Not done: `zod/mini` (proposal 19).
 
 19. **zod in `content.js`.** After minifying, `content.js` is 393,008 bytes, and most of it is zod: `messages.ts` imports `{ z } from 'zod'`, which keeps the whole namespace. As a stand-in (not the real `messages.ts`), one small object schema bundled with `SCRIPT_BUILD_OPTIONS` came to 453,957 bytes with `import { z } from 'zod'` and 15,173 bytes with `zod/mini`. Proposal: `messages.ts` (and `RunnerPayloadSchema`, if it is bundled through it) moves to `zod/mini`, and Properties 2 and 3 confirm that nothing else changes. `messages.ts` belongs to the parallel session.
+20. **A reason in the `NO_GRANT` text (07-R7.6).** design.md's Error Handling table gives `NO_GRANT` only "Click the Ghost Hunt button in the toolbar to haunt this page.", a next step with no reason. `injectionErrors.ts` puts the reason first: "Ghost Hunt reads a page only after you click its button in that tab." (the wording of the privacy statement). `TAB_GONE` gets the next step of proposal 11. Proposal: put both texts in the table.
+21. **Where to call `classifyInjectionError` (task 5.3, the panel's files).** In `panel/state/usePanelAudit.ts`, `prepare()`: when the frame-0 retry rejects too, use `classifyInjectionError(messageOf(error), tabClass)` instead of `injectionFailure(messageOf(error), tabClass === 'file')`; and in `haunt()`, the rejection handler of `prepare(gen)` can use `classifyInjectionError(messageOf(error), 'unknown')`. The panel keeps its `retry` flag: no retry for `RESTRICTED` and `TAB_GONE`, a retry for `FILE_ACCESS` and `UNKNOWN`; for `NO_GRANT` a retry repeats the same refusal until the user clicks the toolbar button, so the button may be left out. `panelText.ts`'s `RESTRICTED_FAILURE`, `TAB_GONE_FAILURE` and `injectionFailure` hold the same texts today; they can take them from `injectionErrors.ts`, so there is one copy.
 
 ## Gate decision
 

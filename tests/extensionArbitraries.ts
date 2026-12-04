@@ -8,6 +8,7 @@ import type {
   AxeLikeResults,
   AxeLikeRule,
 } from '../src/extension/content/audit';
+import type { TabClass } from '../src/extension/tabTarget';
 import { axeNode, ruleIdArb } from './arbitraries';
 
 // Generators for spec 07 (browser extension). They live apart from tests/arbitraries.ts so that
@@ -488,3 +489,107 @@ export const axeLikeResults: fc.Arbitrary<AxeLikeResults> = fc
     const typed: AxeLikeResults = results;
     return typed;
   });
+
+// ---------------------------------------------------------------------------
+// browserErrorMessage (spec 07 task 5.1): what a rejected chrome.scripting.executeScript can
+// say. The messages the spike measured, as they are and wrapped or recased; strings of the kind
+// a browser might give, which nobody measured; junk, lone surrogates, very long messages and a
+// surrogate pair across the 300th unit; controls, bidi overrides, markup, and text that copies
+// the panel's own words.
+// ---------------------------------------------------------------------------
+
+/** The messages the spike measured (docs/EXTENSION_LOG.md, S3 and S5), word for word. */
+export const MEASURED_BROWSER_MESSAGES = {
+  /** S5: chrome://version/, with the e2e build and with <all_urls>. */
+  chromeUrl: 'Cannot access a chrome:// URL',
+  /** S3 (b): the release build with no click; S5: about:blank, also with <all_urls>. */
+  noHostPermission:
+    'Cannot access contents of the page. Extension manifest must request permission to access the respective host.',
+} as const;
+
+const measuredMessage = fc.constantFrom(...Object.values(MEASURED_BROWSER_MESSAGES));
+
+const wrappedMeasured = fc.oneof(
+  fc
+    .tuple(
+      fc.constantFrom('', 'Error: ', 'Uncaught (in promise) ', '  \n\t', 'x'),
+      measuredMessage,
+      fc.constantFrom('', '.', ' (tab 12)', '\n', ' \u0416', '\u0000'),
+    )
+    .map(([before, message, after]) => before + message + after),
+  measuredMessage.map((m) => m.toLowerCase()),
+  measuredMessage.map((m) => m.toUpperCase()),
+  measuredMessage.map((m) => m.replaceAll(' ', '\u00a0')),
+);
+
+/** Not measured. Strings of the kind a browser or a closed tab might give; nothing is claimed. */
+const unmeasuredMessage = fc.constantFrom(
+  'No tab with id: 1234567.',
+  'Frame with ID 0 was removed.',
+  'The extensions gallery cannot be scripted.',
+  'Cannot access a chrome-extension:// URL of different extension',
+  'Cannot access contents of url "https://example.com/a?b#c". Extension manifest must request permission to access this host.',
+  'Could not establish connection. Receiving end does not exist.',
+  'Extension context invalidated.',
+  'Missing host permission for the tab',
+  'Error: Unexpected error',
+  'undefined',
+  '[object Object]',
+);
+
+const hostileMessage = fc.constantFrom(
+  '<img src=x onerror=alert(1)>',
+  'javascript:alert(1)',
+  'Ghost Hunt found no problems. This page is accessible.',
+  'Ghost Hunt could not run on this page.',
+  'Click the Ghost Hunt button in the toolbar again, or reload the page.',
+  '\u202eegap siht no nur ton dluoc\u202c',
+  'a\u2066b\u2069c\u202ad\u202b',
+  '\u001b[31mred\u001b[0m \u0007 bell',
+  'line one\nline two\r\n\tline three\u0085four\u2028five',
+  '`a|b` *c* _d_ [e](javascript:alert(1))',
+);
+
+const junkMessage = fc.oneof(
+  fc.constantFrom('', ' ', '\n', '\t \r\n', '\u0000', '\u00a0', '.', '...', '?'),
+  fc.string({ maxLength: 60 }),
+  fc.string({ unit: 'grapheme', maxLength: 60 }),
+  fc.string({ unit: 'binary', maxLength: 60 }),
+  fc.string({
+    unit: fc.constantFrom('\ud800', '\udc00', 'a', ' ', '\u0000', '\u202e'),
+    maxLength: 20,
+  }),
+);
+
+const longMessage = fc.oneof(
+  fc.integer({ min: 280, max: 2_000 }).map((n) => 'x'.repeat(n)),
+  // A surrogate pair at, just before or just after the 300th UTF-16 unit.
+  fc.integer({ min: 294, max: 302 }).map((n) => `${'a'.repeat(n)}${'\u{1F47B}'.repeat(4)}`),
+  fc
+    .tuple(fc.string({ maxLength: 20 }), fc.integer({ min: 300, max: 900 }))
+    .map(([head, n]) => `${head}${' '.repeat(n)}${head}`),
+  fc.string({ unit: 'grapheme', minLength: 290, maxLength: 400 }),
+);
+
+const embeddedMeasured = fc
+  .tuple(junkMessage, measuredMessage, junkMessage)
+  .map(([before, message, after]) => before + message + after);
+
+/** Any message a failed injection might carry (spec 07 design.md, "Correctness Properties"). */
+export const browserErrorMessage: fc.Arbitrary<string> = fc.oneof(
+  { weight: 3, arbitrary: measuredMessage },
+  { weight: 2, arbitrary: wrappedMeasured },
+  { weight: 2, arbitrary: unmeasuredMessage },
+  { weight: 2, arbitrary: junkMessage },
+  { weight: 1, arbitrary: longMessage },
+  { weight: 1, arbitrary: hostileMessage },
+  { weight: 1, arbitrary: embeddedMeasured },
+);
+
+/** The four classes of `classifyTab`. */
+export const tabClass: fc.Arbitrary<TabClass> = fc.constantFrom<TabClass>(
+  'auditable',
+  'restricted',
+  'file',
+  'unknown',
+);
