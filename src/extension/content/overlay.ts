@@ -60,7 +60,10 @@ export interface Overlay {
 }
 
 export interface OverlayOptions {
-  /** Called when a re-measure changes the counts (an element left the page, say). */
+  /**
+   * Called when a re-measure, or the redraw of "Show on page", changes the counts (an element
+   * left the page, say). `setGhosts` and `setFilters` return their counts instead.
+   */
   onCounts?: (counts: OverlayCounts) => void;
 }
 
@@ -396,7 +399,11 @@ export function createOverlay(doc: Document, options: OverlayOptions = {}): Over
         behavior: reducedMotion || systemReduced ? 'instant' : 'smooth',
       });
       selectedId = ghostId;
-      draw();
+      // The redraw measures every marked element again; if one has left the page meanwhile, the
+      // counts change, and the panel hears of it as it does after a re-measure.
+      const before = counts;
+      const after = draw();
+      if (!sameCounts(before, after)) options.onCounts?.(after);
       return true;
     },
     clear,
