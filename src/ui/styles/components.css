@@ -942,6 +942,15 @@
   padding-inline-start: var(--space-6);
 }
 
+/* The base reset removes list markers; the steps are numbered on purpose, the rest bulleted. */
+ol.guide__list {
+  list-style: decimal;
+}
+
+ul.guide__list {
+  list-style: disc;
+}
+
 .guide__section {
   border-top: 1px solid var(--border-decor);
 }
@@ -953,9 +962,12 @@
   cursor: pointer;
 }
 
+/* Margins, not grid: the content of a details element is not laid out as its grid items. */
+.guide__section > * + * {
+  margin-top: var(--space-3);
+}
+
 .guide__section[open] {
-  display: grid;
-  gap: var(--space-3);
   padding-bottom: var(--space-3);
 }
 
