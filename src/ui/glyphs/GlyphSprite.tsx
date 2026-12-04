@@ -18,8 +18,11 @@ const LINE = {
   strokeLinejoin: 'round',
 } as const;
 
-/** The shared silhouette: a domed head and a hem of three scallops, 17 units wide. */
-const GHOST =
+/**
+ * The shared silhouette: a domed head and a hem of three scallops, 17 units wide. Exported so the
+ * extension's Overlay draws the same ghost (spec 07 task 3.4).
+ */
+export const GHOST =
   'M16 3.5C11 3.5 7.5 7.4 7.5 12.4V27.5L10.33 25.25L13.17 27.5L16 25.25L18.83 27.5L21.67 25.25L24.5 27.5V12.4C24.5 7.4 21 3.5 16 3.5Z';
 
 function Eyes(props: { y?: number; left?: number; right?: number; r?: number }) {
