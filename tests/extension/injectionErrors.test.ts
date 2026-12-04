@@ -1,6 +1,6 @@
 // Spec 07 task 5.1: classifyInjectionError and its pattern table (design.md, "Tab and target
 // helpers"; 07-R7.2, R7.3, R7.6). The texts are compared with requirements.md and design.md, and
-// the table with the messages the spike measured (docs/EXTENSION_LOG.md, S3 and S5).
+// the table with the measured messages (docs/EXTENSION_LOG.md: spike S3 and S5, task 5.3).
 import { readFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -39,7 +39,7 @@ function quoted(text: string, pattern: RegExp): string {
   return match[1];
 }
 
-const { chromeUrl, noHostPermission } = MEASURED_BROWSER_MESSAGES;
+const { chromeUrl, noHostPermission, closedTab } = MEASURED_BROWSER_MESSAGES;
 const NOT_FILE: TabClass[] = ['auditable', 'unknown', 'restricted'];
 
 describe('classifyInjectionError', () => {
@@ -53,9 +53,27 @@ describe('classifyInjectionError', () => {
     expect(TAB_GONE_TEXT.startsWith(quoted(design, /`TAB_GONE` \| "([^"]+)"/))).toBe(true);
   });
 
-  it('holds exactly the messages the spike measured, each with where it was measured', () => {
-    expect(INJECTION_ERROR_PATTERNS.map((p) => p.fragment)).toEqual([chromeUrl, noHostPermission]);
-    for (const row of INJECTION_ERROR_PATTERNS) expect(row.measured).toMatch(/^S[35]/);
+  it('holds exactly the measured messages, each with where it was measured', () => {
+    expect(INJECTION_ERROR_PATTERNS.map((p) => p.fragment)).toEqual([
+      chromeUrl,
+      noHostPermission,
+      closedTab,
+    ]);
+    // The spike's S3 and S5, and the closed tab of task 5.3 (docs/EXTENSION_LOG.md).
+    for (const row of INJECTION_ERROR_PATTERNS) expect(row.measured).toMatch(/^(S[35]|task 5\.3)/);
+  });
+
+  it('gives a closed tab TAB_GONE, as executeScript and tabs.get worded it (task 5.3)', () => {
+    for (const message of ['No tab with id: 1691733491', 'No tab with id: 1691733491.']) {
+      for (const tab of NOT_FILE) {
+        expect(classifyInjectionError(message, tab)).toEqual({
+          code: 'TAB_GONE',
+          text: TAB_GONE_TEXT,
+        });
+      }
+    }
+    // Another wording is not the measured one: the fallback shows it.
+    expect(classifyInjectionError('No tab with ID: 5.', 'unknown').code).toBe('UNKNOWN');
   });
 
   it('gives the measured chrome:// message the text of 07-R7.1', () => {
@@ -147,7 +165,9 @@ const NEXT_STEPS = [
   'Open a website and click the button again.',
   'then click the button again.',
   'Click the Ghost Hunt button in the toolbar to haunt this page.',
-  'Click the Ghost Hunt button in the toolbar.',
+  // TAB_GONE's next step (log, proposal 11). Until task 5.3 no message gave TAB_GONE, so this row
+  // was never reached; it read "Click the ..." with a capital, which TAB_GONE_TEXT does not end with.
+  'Open a page and click the Ghost Hunt button in the toolbar.',
   'Click the Ghost Hunt button in the toolbar again, or reload the page.',
 ];
 

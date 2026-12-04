@@ -505,9 +505,19 @@ export const MEASURED_BROWSER_MESSAGES = {
   /** S3 (b): the release build with no click; S5: about:blank, also with <all_urls>. */
   noHostPermission:
     'Cannot access contents of the page. Extension manifest must request permission to access the respective host.',
+  /** Task 5.3: a closed tab; the browser's message goes on with the tab id. */
+  closedTab: 'No tab with id: ',
 } as const;
 
-const measuredMessage = fc.constantFrom(...Object.values(MEASURED_BROWSER_MESSAGES));
+/** A closed tab, as executeScript ("No tab with id: 12") and tabs.get ("...: 12.") said it. */
+const closedTabMessage = fc
+  .tuple(fc.nat(), fc.constantFrom('', '.'))
+  .map(([id, stop]) => `${MEASURED_BROWSER_MESSAGES.closedTab}${String(id)}${stop}`);
+
+const measuredMessage = fc.oneof(
+  fc.constantFrom(...Object.values(MEASURED_BROWSER_MESSAGES)),
+  closedTabMessage,
+);
 
 const wrappedMeasured = fc.oneof(
   fc
@@ -524,7 +534,7 @@ const wrappedMeasured = fc.oneof(
 
 /** Not measured. Strings of the kind a browser or a closed tab might give; nothing is claimed. */
 const unmeasuredMessage = fc.constantFrom(
-  'No tab with id: 1234567.',
+  'No tab with ID: 1234567.',
   'Frame with ID 0 was removed.',
   'The extensions gallery cannot be scripted.',
   'Cannot access a chrome-extension:// URL of different extension',

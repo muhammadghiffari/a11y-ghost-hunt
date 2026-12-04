@@ -385,7 +385,8 @@ function createController(deps: ControllerDeps): Controller {
         await browser.inject(tabId, 'top');
         framesSkipped = true;
       } catch (error) {
-        if (gen === generation) fail(injectionFailure(messageOf(error), tabClass === 'file'));
+        // classifyInjectionError names the reason and the next step (07-R7.2, R7.3, R7.6).
+        if (gen === generation) fail(injectionFailure(messageOf(error), tabClass));
         return false;
       }
     }
@@ -425,7 +426,8 @@ function createController(deps: ControllerDeps): Controller {
           if (ready && gen === generation) run();
         },
         (error: unknown) => {
-          if (gen === generation) fail(injectionFailure(messageOf(error), false));
+          // Not a browser refusal (prepare catches those): the fallback shows the message.
+          if (gen === generation) fail(injectionFailure(messageOf(error), 'unknown'));
         },
       );
     },

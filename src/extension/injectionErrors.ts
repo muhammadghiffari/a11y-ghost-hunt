@@ -1,7 +1,8 @@
 // What the side panel says when chrome.scripting.executeScript rejects (spec 07 design.md, "Tab
 // and target helpers"; 07-R7.2, R7.3, R7.6). Pure: no chrome.*, no DOM. The pattern table holds
-// only messages the spike measured (docs/EXTENSION_LOG.md, S3 and S5). Browser messages are not a
-// stable API, so the fallback names the next step on its own and shows the browser's words.
+// only messages measured in the browser (docs/EXTENSION_LOG.md: spike S3 and S5, task 5.3).
+// Browser messages are not a stable API, so the fallback names the next step on its own and
+// shows the browser's words.
 import { EXT_MESSAGE_MAX } from './constants';
 import type { TabClass } from './tabTarget';
 
@@ -30,8 +31,9 @@ export const NO_GRANT_TEXT =
 
 /**
  * The tab closed. design.md has only "The tab was closed."; the next step is the one the panel
- * already shows (docs/EXTENSION_LOG.md, proposal 11). No measured message maps here yet: the
- * panel learns of a closed tab when chrome.tabs.get fails, before it injects.
+ * already shows (docs/EXTENSION_LOG.md, proposal 11). The panel usually learns of a closed tab
+ * when chrome.tabs.get fails, before it injects; the pattern below covers a tab that closes
+ * between that read and the injection.
  */
 export const TAB_GONE_TEXT =
   'The tab was closed. Open a page and click the Ghost Hunt button in the toolbar.';
@@ -46,7 +48,7 @@ export const UNKNOWN_NEXT_STEP =
 export interface InjectionErrorPattern {
   /** Matched when the browser's message contains it, case and all. */
   readonly fragment: string;
-  readonly code: 'RESTRICTED' | 'NO_GRANT';
+  readonly code: 'RESTRICTED' | 'NO_GRANT' | 'TAB_GONE';
   /** Where the message was measured (docs/EXTENSION_LOG.md). */
   readonly measured: string;
 }
@@ -69,11 +71,19 @@ export const INJECTION_ERROR_PATTERNS: readonly InjectionErrorPattern[] = [
     measured:
       'S3 (b): the release build on http://127.0.0.1 with no click; S5: about:blank, also with <all_urls>',
   },
+  {
+    // executeScript said "No tab with id: <id>" and chrome.tabs.get "No tab with id: <id>.".
+    fragment: 'No tab with id: ',
+    code: 'TAB_GONE',
+    measured:
+      'task 5.3: executeScript (allFrames and frame 0) and tabs.get on a closed tab, e2e build',
+  },
 ];
 
 const FIXED_TEXT: Readonly<Record<InjectionErrorPattern['code'], string>> = {
   RESTRICTED: RESTRICTED_TEXT,
   NO_GRANT: NO_GRANT_TEXT,
+  TAB_GONE: TAB_GONE_TEXT,
 };
 
 /**
