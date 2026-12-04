@@ -558,3 +558,33 @@ Input: the owner's prompt for this branch named the accepted proposals. They com
 | design.md "Correctness Properties" | Make the file-name test of `tests/ui/download.test.ts` a numbered property, for example "Property 17: report file names fit in 255 bytes". | The fast-check tests exist, but the testing steering wants one test per `Property N` of a design.md. |
 
 Validation: `node scripts/check-specs.mjs` prints "check-specs: OK. 7 specs, 70 requirements, 328 acceptance criteria, 87 properties (37 required for MVP), 7 steering files." The README's "five specs" now reads "seven specs".
+
+# Detailed fix guides (2026-12-04, branch `feat/fix-guides`)
+
+Input: the owner's prompt for this branch. Each rule had two sentences of guidance (`src/exorcism/guidance.ts`). This change adds a detailed guide per rule next to them, as data that tests can check. The short text is unchanged and stays the fallback.
+
+| Date | Where | What changed | Why |
+|---|---|---|---|
+| 2026-12-04 | 03 requirements.md, R4.3 to R4.6 (new) | R4.3: what a detailed guide shows and in which order, and the fallback sentence. R4.4: sources only on three https hosts and in the shape of their kind; cited criteria exist in WCAG 2.2, never 4.1.1, and equal axe's tags. R4.5: every example checked with the project's axe-core, in jsdom and in Chromium. R4.6: a guide only for a rule axe can report as a violation, no marketing, and one sentence on what tools miss. | The prompt asked for guides that are "provably right"; each criterion names one thing a test checks. R4.1 and R4.2 are unchanged. |
+| 2026-12-04 | 03 design.md, new section for `guidanceDetail.ts`, `guidanceSources.ts`, `core/wcag22.ts` | The data shape, the lookup, the URL helpers and how `GuidanceBlock` renders a guide. | The design names every module the tasks write. |
+| 2026-12-04 | 03 design.md, Properties 18, 19, 20 (new) | The lookup is total; the fallback is shown exactly when there is no guide; no guide text carries a URL outside its sources. | The prompt's item 3d. They are not in the MVP list of `steering/testing.md`, which this branch may not edit (see the proposal below). |
+| 2026-12-04 | 03 design.md, Testing Strategy | Names the five test files of the guides. | |
+| 2026-12-04 | 03 tasks.md, task 11 (new, after the checkpoint) | Tasks 11.1 to 11.7. | Task 10 stays the checkpoint of the original plan. |
+
+## Decisions made while building
+
+- **Criteria follow axe's tags exactly.** A guide cites the WCAG criteria that axe-core 4.14.1 tags its rules with, no more and no fewer, so a test can check every citation. A best-practice rule (for example `heading-order`, `region`, `tabindex`) cites none, and the guide says that axe lists it as a best practice. Linking a criterion that axe does not tag would be a judgment the tests cannot check.
+- **No guide for `bypass`, `duplicate-id-aria` and `duplicate-id`.** They are on the priority list, but axe-core 4.14.1 never reports them as violations under `AXE_TAGS`: `bypass` and `duplicate-id-aria` have `reviewOnFail: true`, so a failing page is "needs review" (a Shadow, which shows no guidance), and `duplicate-id` (like `duplicate-id-active`) is tagged only `wcag2a-obsolete` and `wcag411`, which `AXE_TAGS` does not run. Their incorrect examples cannot produce a violation, and R4.6 forbids an entry that cannot be proved. Drafts were written, failed the check, and were removed.
+- **Examples are checked in Chromium as well as jsdom.** The prompt asked to skip layout rules in jsdom with a reason. Eight rules are skipped there: `color-contrast`, `target-size`, `scrollable-region-focusable`, `link-in-text-block` (layout or colors), `frame-title` (axe.run throws on jsdom frames), and `aria-hidden-focus`, `page-has-heading-one`, `landmark-one-main` (always incomplete in jsdom). Rather than leave them unproved, `tests/e2e/guide-examples.spec.ts` runs every example in Chromium, and it also requires each correct example to have no violation of any rule.
+- **The correct example must pass, not only avoid a violation.** A correct example that leaves its rule inapplicable proves nothing, so the tests require the rule in axe's passes. The one exception is `tabindex`, whose fix removes the attribute the rule looks at; its guide has a second pair whose correct markup passes.
+- **The WCAG 2.2 table was not fetched.** The sandbox rule for this branch allowed network access to package registries and the Playwright download only, so `https://www.w3.org/TR/WCAG22/` was not read. The table was written from the Recommendation's structure, and `docs/SOURCES.md` says so. Tests check it against what can be checked offline: axe-core's own WCAG tags, the landing page's `WCAG_NAMES`, the slugs, and the count of 86.
+
+## Proposals (not done; for the owner)
+
+| Where | Proposal | Reason |
+|---|---|---|
+| `steering/testing.md` | Add spec 03 Properties 18, 19 and 20 to the required list, or confirm that they stay optional. | This branch may not edit steering. The tasks carry no `*`, so they run either way. |
+| `steering/axe-rules-cheatsheet.md` | Say that `duplicate-id-aria` is tagged 4.1.2 in axe-core 4.14.1 (the table says 4.1.1), and that `bypass`, `duplicate-id-aria`, `duplicate-id` and `duplicate-id-active` never become ghosts with the product's tags. | Found while writing the guides. |
+| `src/ui/components/PlanItemCard.tsx` | Show the guide (or a link to it) for assisted and auto items too, not only for manual and "Applied, still haunted" items. | `button-name`, `image-alt`, `label`, `color-contrast` and the other assisted or auto rules have guides, but today the card shows `GuidanceBlock` only for manual items. This branch was limited to `GuidanceBlock`. |
+| Spec 07, side panel | Decide whether the panel shows guidance. | The prompt expected the panel to get the guide "for free", but `src/extension/panel` does not render `GuidanceBlock` or the Exorcism panel; it shows the Ledger only. |
+| `docs/SOURCES.md` | Have a human or a session with web access fetch the WCAG 2.2 Recommendation and every source URL, compare, and record the date. | See the decision above. |
