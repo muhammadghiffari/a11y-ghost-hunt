@@ -161,3 +161,52 @@ export function finishedText(ghosts: number, level: number): string {
   const count = `${String(ghosts)} ${ghosts === 1 ? 'ghost' : 'ghosts'}`;
   return `Audit finished: ${count}. ${levelSentence(level)}.`;
 }
+
+// --- "Copy fix prompt" (07-R16) ---
+
+/** Each Ledger row's button (07-R16.1). */
+export const COPY_ROW_LABEL = 'Copy fix prompt';
+
+/** The button above the list (07-R16.2). */
+export const COPY_SEVERE_LABEL = 'Copy prompt for the serious and critical ghosts';
+
+/** Next to the copy buttons: the same caution as the report note (07-R16.5). */
+export const PROMPT_NOTE =
+  'The prompt can contain text and addresses from the page. Read it before you share it.';
+
+/** Announced in the status region when the clipboard took the text (07-R16.3). */
+export const COPIED_TEXT = 'Copied';
+
+/** Shown, in an alert, when the clipboard refused the text; the text is shown under it (07-R16.3). */
+export const COPY_FAILED_TEXT =
+  'Copy failed. The browser did not let Ghost Hunt write to the clipboard. Select the prompt below and copy it by hand.';
+
+/** The label of the box that shows a prompt the clipboard refused. */
+export const COPY_BY_HAND_LABEL = 'Fix prompt to copy by hand';
+
+/** "4 serious and critical ghosts", "1 serious and critical ghost". */
+export function severePromptSubject(count: number): string {
+  return `${String(count)} serious and critical ${count === 1 ? 'ghost' : 'ghosts'}`;
+}
+
+/**
+ * Under the button above the list, so the cap is said before the click (07-R16.2): for example
+ * "4 serious and critical ghosts. One prompt holds at most 10." or, past the cap, "14 serious
+ * and critical ghosts. The prompt holds the first 10; one prompt holds at most 10."
+ */
+export function severeCaption(total: number, max: number): string {
+  const lead = `${severePromptSubject(total)}.`;
+  return total > max
+    ? `${lead} The prompt holds the first ${String(max)}; one prompt holds at most ${String(max)}.`
+    : `${lead} One prompt holds at most ${String(max)}.`;
+}
+
+/** The visible line after a copy that worked: what is on the clipboard now. */
+export function copiedLine(subject: string): string {
+  return `Copied the prompt for ${subject}.`;
+}
+
+/** What one row's prompt is about, for copiedLine: "image-alt on #hero". */
+export function rowPromptSubject(ruleId: string, selector: string): string {
+  return `${ruleId} on ${selector}`;
+}

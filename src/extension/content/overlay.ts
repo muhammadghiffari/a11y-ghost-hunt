@@ -1,12 +1,23 @@
-import type { Ghost, Rect } from '../../core/types';
+import type { Ghost, Rect, Species } from '../../core/types';
 // The plain module, not GlyphSprite.tsx: that one would bring React into the content script.
-import { GHOST } from '../../ui/glyphs/ghostPath';
+import {
+  GLYPH_SHAPES,
+  GLYPH_STROKE_WIDTH,
+  GLYPH_VIEWBOX,
+  type GlyphShape,
+} from '../../ui/glyphs/glyphShapes';
 import { NO_FILTERS, type Filters } from '../../ui/state/filters';
 import type { Marker } from '../../ui/state/markers';
-import { OVERLAY_CHIP_COLORS, OVERLAY_RING_COLORS, OVERLAY_TAG } from '../constants';
+import {
+  OVERLAY_CHIP_COLORS,
+  OVERLAY_GLYPH_MIN_LINE_PX,
+  OVERLAY_RING_COLORS,
+  OVERLAY_RING_PX,
+  OVERLAY_TAG,
+} from '../constants';
 import type { ShownMarker } from '../messages';
 import { OVERLAY_FONT_STACK, OVERLAY_IMPACT_COLORS } from './overlayColors';
-import { overlayModel, shownMarker } from './overlayModel';
+import { markerOuterSize, overlayModel, shownMarker, type OverlayModel } from './overlayModel';
 
 // The Overlay (spec 07 design.md, "overlay.ts"; 07-R3): the layer the Content script draws its
 // ghost markers in. One zero-size host element under the page's root element, aria-hidden, with a
@@ -17,18 +28,14 @@ import { overlayModel, shownMarker } from './overlayModel';
 // the page's accessibility tree, focus and event handling stay as they are (07-R3.1, R3.2).
 // What to draw comes from overlayModel (spec 04's layoutMarkers and the Ledger's filters).
 
-/** Width of each of the two rings around a marker (07-R3.4). */
-const RING_PX = 2;
 /** Space between a marker and its label chip. */
 const CHIP_GAP_PX = 4;
 /** The chip's text size (07 design.md: 14 px, the floor of design-system.md). */
 const CHIP_FONT_PX = 14;
 /** The widest a chip gets before its text wraps. */
 const CHIP_MAX_WIDTH_PX = 384;
-/** The ghost silhouette's share of the impact box, as in the web app's markers (stage.css). */
+/** The species glyph's share of the impact box, as in the web app's markers (stage.css). */
 const GLYPH_SHARE = 0.62;
-/** The silhouette's stroke in its 32-unit viewBox, as in GlyphSprite. */
-const GLYPH_STROKE = '1.75';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -39,6 +46,16 @@ export interface OverlayCounts {
   hiddenByCap: number;
   /** Ghosts with no position on the page, including those whose element has left it. */
   unpositioned: number;
+}
+
+/** Where a marker's ringed box is on the page now, as the browser lays it out. */
+export interface MarkerBox {
+  ghostId: string;
+  /** Page-relative CSS px: the box's bounding rectangle plus the window's scroll offsets. */
+  left: number;
+  top: number;
+  width: number;
+  height: number;
 }
 
 export interface Overlay {
@@ -59,6 +76,11 @@ export interface Overlay {
    * lost it to the MAX_MARKERS cap (`capped`), or has none for another reason (`none`).
    */
   markerOf(ghostId: string): ShownMarker;
+  /**
+   * The ringed box of every marker drawn now, measured in the page. The shadow root is closed,
+   * so this is how tests check where markers are (it reads nothing from the page's own elements).
+   */
+  markerBoxes(): MarkerBox[];
   /** "Clear ghosts from the page": removes every marker and stops re-measuring at once. */
   clear(): void;
   /** Clear, and remove the host from the page too (the panel's connection ended). */
@@ -126,14 +148,12 @@ function pageSize(doc: Document): PageSize {
 }
 
 /** A marker's outer box: its size plus both rings on each side. */
-function outerSize(marker: Marker): number {
-  return marker.size + 4 * RING_PX;
-}
+const outerSize = markerOuterSize;
 
 /**
- * Where a marker's outer box goes. The center is layoutMarkers'; the rings add RING_PX * 2 on each
- * side, so the box is clamped again to keep it inside the page's scroll size, where it can never
- * grow the page's scrollable area.
+ * Where a marker's outer box goes. The center is overlayModel's, which keeps the ringed box inside
+ * the page whenever the page is larger than the box; the clamp here also covers a page smaller
+ * than one marker, so the box can never grow the page's scrollable area.
  */
 function markerOrigin(marker: Marker, page: PageSize): { left: number; top: number } {
   const size = outerSize(marker);
@@ -143,32 +163,117 @@ function markerOrigin(marker: Marker, page: PageSize): { left: number; top: numb
   };
 }
 
-function ghostGlyph(doc: Document, boxSize: number): SVGSVGElement {
-  const size = String(Math.round(boxSize * GLYPH_SHARE));
-  const svg = doc.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 32 32');
-  svg.setAttribute('width', size);
-  svg.setAttribute('height', size);
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
+/** An SVG element with presentation attributes, never style text (a page's style-src). */
+function svgElement(
+  doc: Document,
+  name: string,
+  attributes: Readonly<Record<string, string | number>>,
+): SVGElement {
+  const element = doc.createElementNS(SVG_NS, name);
+  for (const [key, value] of Object.entries(attributes)) {
+    element.setAttribute(key, String(value));
+  }
+  return element;
+}
+
+/** The attributes of a stroked glyph line in `color`. */
+function stroked(color: string, width: number): Record<string, string | number> {
+  return {
+    fill: 'none',
+    stroke: color,
+    'stroke-width': width,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+  };
+}
+
+/**
+ * The SVG nodes of a glyph's shapes, in `color` on a box filled with `background`. A `cut` is
+ * drawn as its shapes, then a patch in the background color over them where the cut path is, so
+ * the shapes after it look as they do in the sprite, where the cut is a mask (GlyphSprite.tsx).
+ */
+function glyphNodes(
+  doc: Document,
+  shapes: readonly GlyphShape[],
+  color: string,
+  background: string,
+  thicken: number,
+): SVGElement[] {
+  return shapes.flatMap((shape): SVGElement[] => {
+    switch (shape.kind) {
+      case 'line':
+        return [
+          svgElement(doc, 'path', {
+            d: shape.d,
+            ...stroked(color, (shape.strokeWidth ?? GLYPH_STROKE_WIDTH) * thicken),
+            ...(shape.dash === undefined ? {} : { 'stroke-dasharray': shape.dash }),
+          }),
+        ];
+      case 'solid':
+        return [svgElement(doc, 'path', { d: shape.d, fill: color })];
+      case 'dot':
+        return [svgElement(doc, 'circle', { cx: shape.cx, cy: shape.cy, r: shape.r, fill: color })];
+      case 'box':
+        return [
+          svgElement(doc, 'rect', {
+            x: shape.x,
+            y: shape.y,
+            width: shape.width,
+            height: shape.height,
+            rx: shape.rx,
+            ...stroked(color, GLYPH_STROKE_WIDTH * thicken),
+          }),
+        ];
+      case 'cut':
+        return [
+          ...glyphNodes(doc, shape.shapes, color, background, thicken),
+          svgElement(doc, 'path', {
+            d: shape.d,
+            fill: background,
+            stroke: background,
+            // The gap grows with the lines, so it stays as wide beside them.
+            'stroke-width': shape.width + GLYPH_STROKE_WIDTH * (thicken - 1),
+            'stroke-linejoin': 'round',
+          }),
+        ];
+    }
+  });
+}
+
+/**
+ * The species glyph of the Ledger row (glyphShapes.ts, the shapes GlyphSprite.tsx draws), so a
+ * marker on the page looks like its row: light lines on the marker's dark fill.
+ */
+function speciesGlyph(doc: Document, species: Species, boxSize: number): SVGElement {
+  const size = Math.round(boxSize * GLYPH_SHARE);
+  const svg = svgElement(doc, 'svg', {
+    viewBox: GLYPH_VIEWBOX,
+    width: size,
+    height: size,
+    'aria-hidden': 'true',
+    focusable: 'false',
+  });
   css(svg, { display: 'block', 'pointer-events': 'none' });
-  const path = doc.createElementNS(SVG_NS, 'path');
-  // Presentation attributes, not style text: a page's style-src does not apply to them.
-  path.setAttribute('d', GHOST);
-  path.setAttribute('fill', 'none');
-  path.setAttribute('stroke', OVERLAY_CHIP_COLORS.fg);
-  path.setAttribute('stroke-width', GLYPH_STROKE);
-  path.setAttribute('stroke-linecap', 'round');
-  path.setAttribute('stroke-linejoin', 'round');
-  svg.append(path);
+  // Lines at least OVERLAY_GLYPH_MIN_LINE_PX wide, so the glyph of a small marker stays readable.
+  const units = (OVERLAY_GLYPH_MIN_LINE_PX * 32) / size;
+  const thicken = Math.max(1, units / GLYPH_STROKE_WIDTH);
+  svg.append(
+    ...glyphNodes(
+      doc,
+      GLYPH_SHAPES[species],
+      OVERLAY_CHIP_COLORS.fg,
+      OVERLAY_RING_COLORS[1],
+      thicken,
+    ),
+  );
   return svg;
 }
 
 /**
  * One marker (07-R3.3, R3.4): an outer ring in OVERLAY_RING_COLORS[0] (`--focus`), a ring in
  * OVERLAY_RING_COLORS[1] (`--bg-0`), and the impact box with spec 04's size, border width and
- * border style in the impact color, holding the ghost silhouette. No text: the impact is also in
- * the chip and the Ledger.
+ * border style in the impact color, holding the species glyph of the ghost's Ledger row. No text:
+ * the species and impact are also in the chip and the Ledger.
  */
 function markerBox(doc: Document, marker: Marker, page: PageSize): HTMLElement {
   const { left, top } = markerOrigin(marker, page);
@@ -181,7 +286,7 @@ function markerBox(doc: Document, marker: Marker, page: PageSize): HTMLElement {
     top: '0',
     width: size,
     height: size,
-    border: `${px(RING_PX)} solid ${OVERLAY_RING_COLORS[0]}`,
+    border: `${px(OVERLAY_RING_PX)} solid ${OVERLAY_RING_COLORS[0]}`,
     'border-radius': '50%',
     transform: translate(left, top),
   });
@@ -191,7 +296,7 @@ function markerBox(doc: Document, marker: Marker, page: PageSize): HTMLElement {
     display: 'block',
     width: '100%',
     height: '100%',
-    border: `${px(RING_PX)} solid ${OVERLAY_RING_COLORS[1]}`,
+    border: `${px(OVERLAY_RING_PX)} solid ${OVERLAY_RING_COLORS[1]}`,
     'border-radius': '50%',
   });
   const impact = doc.createElement('div');
@@ -205,7 +310,7 @@ function markerBox(doc: Document, marker: Marker, page: PageSize): HTMLElement {
     'border-radius': '50%',
     background: OVERLAY_RING_COLORS[1],
   });
-  impact.append(ghostGlyph(doc, marker.size));
+  impact.append(speciesGlyph(doc, marker.species, marker.size));
   ring.append(impact);
   outer.append(ring);
   return outer;
@@ -273,6 +378,10 @@ export function createOverlay(doc: Document, options: OverlayOptions = {}): Over
   // The ghosts as last measured and the markers last drawn, for markerOf.
   let drawnGhosts: readonly Ghost[] = [];
   let drawnMarkers: readonly Marker[] = [];
+  // The last layout and what it was made from (draw()).
+  let lastModel: { key: string; model: OverlayModel } | null = null;
+  // The outer box of each marker last drawn, in the order of drawnMarkers.
+  let drawnBoxes: readonly HTMLElement[] = [];
   let frame: number | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let listening = false;
@@ -318,9 +427,17 @@ export function createOverlay(doc: Document, options: OverlayOptions = {}): Over
     if (root === null) return counts;
     const page = pageSize(doc);
     drawnGhosts = measured();
-    const model = overlayModel(drawnGhosts, filters, page, selectedId);
+    // A scroll of the window moves no page-relative rect, so the last model still holds; only a
+    // change of a rect, the page size, the filters or the selection lays the markers out again.
+    const key = JSON.stringify([page, filters, selectedId, drawnGhosts.map((g) => [g.id, g.rect])]);
+    const model =
+      lastModel !== null && lastModel.key === key
+        ? lastModel.model
+        : overlayModel(drawnGhosts, filters, page, selectedId);
+    lastModel = { key, model };
     drawnMarkers = model.markers;
-    root.replaceChildren(...model.markers.map((marker) => markerBox(doc, marker, page)));
+    drawnBoxes = model.markers.map((marker) => markerBox(doc, marker, page));
+    root.replaceChildren(...drawnBoxes);
     const selected = model.markers.find((marker) => marker.ghostId === model.selectedId);
     if (selected !== undefined) chipBox(root, doc, selected, page);
     counts = {
@@ -380,6 +497,8 @@ export function createOverlay(doc: Document, options: OverlayOptions = {}): Over
     selectedId = null;
     drawnGhosts = [];
     drawnMarkers = [];
+    drawnBoxes = [];
+    lastModel = null;
     root?.replaceChildren();
     counts = { drawn: 0, hiddenByCap: 0, unpositioned: 0 };
   }
@@ -389,6 +508,7 @@ export function createOverlay(doc: Document, options: OverlayOptions = {}): Over
       ghosts = [...next];
       elements = new Map(nextElements);
       selectedId = null;
+      lastModel = null;
       ensureHost();
       listen();
       return draw();
@@ -421,6 +541,18 @@ export function createOverlay(doc: Document, options: OverlayOptions = {}): Over
     },
     markerOf(ghostId) {
       return shownMarker(drawnGhosts, filters, drawnMarkers, ghostId);
+    },
+    markerBoxes() {
+      return drawnBoxes.map((box, i) => {
+        const r = box.getBoundingClientRect();
+        return {
+          ghostId: drawnMarkers[i]?.ghostId ?? '',
+          left: r.left + (win?.scrollX ?? 0),
+          top: r.top + (win?.scrollY ?? 0),
+          width: r.width,
+          height: r.height,
+        };
+      });
     },
     clear,
     remove() {
