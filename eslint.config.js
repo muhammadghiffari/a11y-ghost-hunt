@@ -12,6 +12,8 @@ export default tseslint.config(
       'playwright-report/**',
       'test-results/**',
       'reports/**',
+      // The extension build (npm run build:ext): the bundled panel, service worker and content script.
+      'dist-ext/**',
       '.ghost-hunt/**',
       'scripts/**',
       // The runner is plain JS injected into the audited page (spec 01); it gets its own config later.

@@ -12,6 +12,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { expect, test, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { PANEL_PORT_NAME } from '../../../src/extension/constants';
 import { checkReleaseBundle, type BundleFile } from '../../../src/extension/release';
 import {
   CROSS,
@@ -129,7 +130,7 @@ function record(question: string, data: unknown): void {
  */
 async function installDriver(panel: Page): Promise<void> {
   await panel.waitForSelector('h1');
-  await panel.evaluate(() => {
+  await panel.evaluate((portName) => {
     const tabId = Number(new URLSearchParams(location.search).get('tab'));
     const text = (e: unknown): string => (e instanceof Error ? e.message : String(e));
     let port: chrome.runtime.Port | null = null;
@@ -152,7 +153,7 @@ async function installDriver(panel: Page): Promise<void> {
       haunt() {
         return new Promise((resolve) => {
           if (port === null) {
-            port = chrome.tabs.connect(tabId, { name: 'ghost-hunt-panel', frameId: 0 });
+            port = chrome.tabs.connect(tabId, { name: portName, frameId: 0 });
             port.onDisconnect.addListener(() => {
               disconnects += 1;
               port = null;
@@ -186,7 +187,7 @@ async function installDriver(panel: Page): Promise<void> {
       disconnects: () => disconnects,
     };
     Object.defineProperty(window, '__spike', { value: driver, configurable: true });
-  });
+  }, PANEL_PORT_NAME);
 }
 
 function inject(panel: Page, allFrames: boolean): Promise<InjectResult> {

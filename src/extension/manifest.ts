@@ -1,9 +1,10 @@
 // The extension's manifest, typed (spec 07 design.md, "Manifest (release)"). Only the build reads
 // this file: scripts/build-ext.mjs writes the release or the e2e variant as manifest.json, so no
 // bundled file has a reason to contain the e2e host permission. Pure: no chrome.*, no DOM.
+import { EXTENSION_PERMISSIONS } from './constants';
 
-/** The only permissions the release asks for (07-R6.1). Moved to constants.ts by the integration task. */
-export const EXTENSION_PERMISSIONS = ['activeTab', 'scripting', 'sidePanel'] as const;
+// Defined in constants.ts; passed on for release.ts and the build, which read it from here.
+export { EXTENSION_PERMISSIONS };
 
 /**
  * The test server's host. In the e2e build it stands in for the activeTab Grant on that host

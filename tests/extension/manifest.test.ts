@@ -3,9 +3,10 @@
 // Example-based over the one release manifest (design.md, Property 1), written as a property so
 // that a new key or a new permission fails review.
 import { describe, expect, it } from 'vitest';
+import { EXTENSION_PERMISSIONS } from '../../src/extension/constants';
 import {
   E2E_HOST_PERMISSION,
-  EXTENSION_PERMISSIONS,
+  EXTENSION_PERMISSIONS as MANIFEST_PERMISSIONS,
   buildManifest,
 } from '../../src/extension/manifest';
 import { FORBIDDEN_MANIFEST_KEYS } from '../../src/extension/release';
@@ -29,6 +30,8 @@ describe('Property 1: The release manifest asks for exactly the allowed permissi
     expect(new Set(manifest.permissions)).toEqual(new Set(ALLOWED));
     expect(manifest.permissions).toHaveLength(ALLOWED.length);
     expect(new Set(EXTENSION_PERMISSIONS)).toEqual(new Set(ALLOWED));
+    // One list: the one manifest.ts passes on to the release check is the one in constants.ts.
+    expect(MANIFEST_PERMISSIONS).toBe(EXTENSION_PERMISSIONS);
   });
 
   it('has no host permission, content script, exposed resource, outside messaging or policy', () => {
