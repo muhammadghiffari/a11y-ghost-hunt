@@ -6,6 +6,7 @@
 // sends its result but draws nothing, so the page never shows markers the panel does not list.
 // Validates: Requirements 2.6, 3.6, 3.9, 3.11, 4.4, 7.5 (spec 07)
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { MAX_MARKERS } from '../../../src/core/constants';
 import type { Rect } from '../../../src/core/types';
 import {
   CONTENT_MESSAGE_SOURCE,
@@ -244,6 +245,40 @@ describe('content/main.ts drives the Overlay', () => {
     expect(port.last('shown').ok).toBe(true);
     expect(port.last('overlay').drawn).toBe(2);
     expect(drawn()).toBe(2);
+  });
+
+  it('show says whether it drew the marker: drawn, capped past the cap, none when gone (07-R3.8)', async () => {
+    // #a and #b, then MAX_MARKERS more: ghost order is by target, so #x… come after #a and #b.
+    const extra = Array.from({ length: MAX_MARKERS }, (_, i) => `x${String(i).padStart(2, '0')}`);
+    extra.forEach((id, i) => {
+      image(id, { x: 20 + (i % 10) * 80, y: 400 + Math.floor(i / 10) * 80, width: 40, height: 40 });
+    });
+    const port = open();
+    port.receive({ type: 'haunt', runId: R1 });
+    runs[0]?.resolve(results(['a', 'b', ...extra]));
+    await settle();
+    expect(port.last('overlay')).toMatchObject({ drawn: MAX_MARKERS, hiddenByCap: 2 });
+
+    port.receive({ type: 'show', ghostId: 'image-alt::#a', reducedMotion: true });
+    expect(port.last('shown')).toMatchObject({ ok: true, marker: 'drawn' });
+    const last = `image-alt::#${extra.at(-1) ?? ''}`;
+    port.receive({ type: 'show', ghostId: last, reducedMotion: true });
+    expect(port.last('shown')).toMatchObject({ ghostId: last, ok: true, marker: 'capped' });
+    // The element was scrolled to, but no marker and no chip were drawn for it.
+    expect(drawn()).toBe(MAX_MARKERS);
+    const scroll: unknown = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      'scrollIntoView',
+    )?.value;
+    expect(scroll).toHaveBeenCalledTimes(2);
+
+    // Hidden by the filters (the panel's Ledger would not offer it), and gone from the page.
+    port.receive({ type: 'filters', filters: { impact: 'serious', species: 'all' } });
+    port.receive({ type: 'show', ghostId: 'image-alt::#b', reducedMotion: true });
+    expect(port.last('shown')).toMatchObject({ ok: true, marker: 'none' });
+    document.getElementById('b')?.remove();
+    port.receive({ type: 'show', ghostId: 'image-alt::#b', reducedMotion: true });
+    expect(port.last('shown')).toMatchObject({ ok: false, marker: 'none' });
   });
 
   it('a clear while an audit runs (the panel timed out) keeps that audit from drawing', async () => {

@@ -2,20 +2,25 @@
 // Spec 07 task 3.4, the panel's half: how the side panel drives the markers on the page (design.md,
 // "Side panel", step 7) with a fake browser and a fake port: the filters, "Show on page", "Clear
 // ghosts from the page", the page's counts and the cap notice, and what a failed audit asks of
-// the page. Spec 07 task 5.3: the BUSY row of design.md's Error Handling table. The Content
-// script's half runs in the browser (tests/e2e/extension/).
+// the page, and what it says when "Show on page" drew no marker (a ghost past the cap). Spec 07
+// task 5.3: the BUSY row of design.md's Error Handling table. The Content script's half runs in
+// the browser (tests/e2e/extension/).
 // Validates: Requirements 2.8, 3.6, 3.8, 3.9, 3.11, 4.4, 4.5, 7.6
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RunnerPayload } from '../../../../src/core/types';
 import { CONTENT_MESSAGE_SOURCE } from '../../../../src/extension/constants';
-import type { PanelToContent } from '../../../../src/extension/messages';
+import type { PanelToContent, ShownMarker } from '../../../../src/extension/messages';
 import type { PanelBrowser, PanelPort } from '../../../../src/extension/panel/state/panelBrowser';
 import {
   BUSY_FAILURE,
+  CAPPED_TEXT,
   CLEARED_TEXT,
   ELEMENT_GONE_TEXT,
+  NO_MARKER_TEXT,
   TIMEOUT_FAILURE,
   shownText,
 } from '../../../../src/extension/panel/state/panelText';
@@ -126,11 +131,17 @@ const result = (runId: string): unknown => ({
   payload: payload(),
 });
 
-const shown = (runId: string, ghostId: string, ok: boolean): unknown => ({
+const shown = (
+  runId: string,
+  ghostId: string,
+  ok: boolean,
+  marker: ShownMarker = ok ? 'drawn' : 'none',
+): unknown => ({
   ...envelope(runId),
   type: 'shown',
   ghostId,
   ok,
+  marker,
 });
 
 const counts = (runId: string, drawn: number, hiddenByCap: number, unpositioned = 0): unknown => ({
@@ -294,6 +305,56 @@ describe('the panel drives the markers on the page (07 design.md, step 7)', () =
     expect(audit().pageAlert).toBe(ELEMENT_GONE_TEXT);
   });
 
+  it('a ghost past the cap: the row is selected and the panel says it has no marker, never "Shown on the page" (07-R3.8)', async () => {
+    const { port } = await withResult();
+    const id = ghostId('color-contrast');
+    act(() => {
+      audit().showOnPage(id, false);
+    });
+    act(() => {
+      port.emit(shown(port.runId(), id, true, 'capped'));
+    });
+    expect(audit().selectedId).toBe(id);
+    expect(announced.at(-1)).toBe(CAPPED_TEXT);
+    expect(announced.at(-1)).toBe(
+      'The page is scrolled to this ghost. It has no marker, because only the first 60 ghosts get one.',
+    );
+    expect(announced.some((line) => line.startsWith('Shown on the page'))).toBe(false);
+    expect(audit().pageAlert).toBeNull();
+  });
+
+  it('no marker for another reason: the alert says so with a next step, and no row is selected', async () => {
+    const { port } = await withResult();
+    const first = ghostId('image-alt');
+    act(() => {
+      audit().showOnPage(first, false);
+    });
+    act(() => {
+      port.emit(shown(port.runId(), first, true));
+    });
+    expect(audit().selectedId).toBe(first);
+    const before = announced.length;
+    const second = ghostId('color-contrast');
+    act(() => {
+      audit().showOnPage(second, false);
+    });
+    act(() => {
+      port.emit(shown(port.runId(), second, true, 'none'));
+    });
+    expect(audit().pageAlert).toBe(NO_MARKER_TEXT);
+    expect(audit().pageAlert).toBe(
+      'This ghost has no marker on the page now. Haunt again to refresh the list.',
+    );
+    // The page drew no chip, and the last one is gone with the redraw.
+    expect(audit().selectedId).toBeNull();
+    expect(announced.slice(before)).toEqual([]);
+    // The next Show on page empties the alert first.
+    act(() => {
+      audit().showOnPage(first, false);
+    });
+    expect(audit().pageAlert).toBeNull();
+  });
+
   it('shows the page’s marker count, and spec 04’s cap notice when the cap hides some (07-R3.8, R3.11)', async () => {
     const { port } = await withResult();
     expect(audit().marks).toBeNull();
@@ -443,6 +504,14 @@ describe('BUSY after a timeout (design.md, "Error Handling"; spec 07 task 5.3)',
     });
     expect(audit().status).toBe('done');
     expect(audit().result?.ghosts).toHaveLength(2);
+  });
+
+  it('uses the texts of design.md (the BUSY row, and step 7 for Show on page without a marker)', () => {
+    // Vitest runs from the repository root; under jsdom, import.meta.url is not a file URL.
+    const design = readFileSync(resolve('.kiro/specs/07-browser-extension/design.md'), 'utf8');
+    expect(design).toContain(`| \`BUSY\` | "${BUSY_FAILURE.text}" plus "Try the audit again" |`);
+    expect(design).toContain(`announces "${CAPPED_TEXT}"`);
+    expect(design).toContain(`the alert says "${NO_MARKER_TEXT}"`);
   });
 
   it('ignores a BUSY once its audit has ended', async () => {

@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { NO_GRANT_TEXT } from '../../../src/extension/injectionErrors';
 import {
   AUDITING_TEXT,
   INVALID_TAB_TEXT,
@@ -100,15 +101,14 @@ test.describe('spec 07 task 7.1: axe-core in the side panel', () => {
       await notHtml.close();
 
       // Injection refused, with "Try the audit again": the same tab on about:blank, which the e2e
-      // build may not script (spike S5). The tab keeps its id across the navigation.
+      // build may not script (spike S5). The tab keeps its id across the navigation. Since task
+      // 5.3 the browser's words are classified: no access, with the reason and the toolbar step.
       await tab.goto('about:blank');
       const refused = await openPanel(ext, tabId, { viewport: PANEL_SIZE });
       await expect(refused.getByRole('button', { name: RETRY_LABEL })).toBeVisible({
         timeout: 20_000,
       });
-      await expect(refused.getByRole('alert')).toContainText(
-        'Ghost Hunt could not run on this page.',
-      );
+      await expect(refused.getByRole('alert')).toHaveText(NO_GRANT_TEXT);
       alerts['refused'] = await refused.getByRole('alert').innerText();
       states['refused'] = await panelAxe(refused);
       await refused.close();

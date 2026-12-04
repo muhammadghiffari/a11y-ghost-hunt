@@ -4,7 +4,10 @@
 // document.getAnimations() while the panel goes through the moments that move without
 // reduction: the results reveal, hovering buttons, a filter, and a Haunt with its busy ring. The
 // same steps with full motion are the positive control: the recorder sees motion there.
-// "Show on page" jumps is not tested here: the panel does not send "show" yet (another branch).
+// The last clause of 07-R8.4 is tested at the end: under the panel's Reduce motion (its toggle,
+// or the system setting seen by the panel), "Show on page" makes the page jump. A scroll recorder
+// in the tab logs scrollY at every scroll event, so an animated scroll shows its steps between
+// the start and the end; full motion is the positive control.
 // Validates: Requirements 8.4
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -193,4 +196,117 @@ test.describe('spec 07 task 7.3: reduced motion in the side panel', () => {
       await ext.context.close();
     }
   });
+});
+
+const URL_FAR = `${HOST_A}/show-far.html`;
+// One image near the top and one far below. The page asks for smooth scrolling itself, and the
+// tab's own media are not emulated, so a jump can only come from the panel's choice.
+const FAR_PAGE = `<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>Show far</title>
+  <style>
+    html { scroll-behavior: smooth; }
+    body { margin: 0; height: 3200px; background: #777777; }
+    h1 { margin: 16px; color: #000; }
+    img { position: absolute; display: block; }
+    #near { left: 100px; top: 200px; }
+    #far { left: 400px; top: 2400px; }
+  </style></head>
+  <body><main><h1>Show far</h1>
+    <img id="near" width="40" height="40"><img id="far" width="40" height="40">
+  </main></body>
+</html>`;
+
+type ShowMode = 'toggle' | 'system' | 'full';
+
+/** Logs scrollY at every scroll event of the tab's document. Runs in the tab. */
+function recordScroll(): void {
+  const log: number[] = [];
+  Object.defineProperty(window, '__scrollLog', { value: log, configurable: true });
+  document.addEventListener(
+    'scroll',
+    () => {
+      log.push(Math.round(scrollY));
+    },
+    { capture: true, passive: true },
+  );
+}
+
+test.describe('spec 07 task 7.3: "Show on page" under the panel’s Reduce motion', () => {
+  for (const mode of ['toggle', 'system', 'full'] as const satisfies readonly ShowMode[]) {
+    const title =
+      mode === 'full'
+        ? 'positive control: with full motion the page scrolls there in steps'
+        : `with ${mode === 'toggle' ? 'the panel’s toggle' : 'prefers-reduced-motion in the panel'}, the page jumps with no step between`;
+    test(title, async () => {
+      const ext = await launchE2e();
+      try {
+        await servePages(ext.context, { [URL_FAR]: { body: FAR_PAGE } });
+        const tab = await openTab(ext.context, URL_FAR);
+        const panel = await openPanel(ext, await tabIdOf(ext.worker, URL_FAR), {
+          reducedMotion: mode === 'system' ? 'reduce' : 'no-preference',
+        });
+        await finished(panel);
+        if (mode === 'toggle') {
+          const toggle = panel.getByRole('button', { name: 'Reduce motion' });
+          await toggle.focus();
+          await panel.keyboard.press('Enter');
+          await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+        }
+        const motion = await panel.evaluate(() => document.documentElement.dataset['motion']);
+        const target = await tab.evaluate(() => {
+          const r = document.getElementById('far')?.getBoundingClientRect();
+          if (r === undefined) throw new Error('no #far');
+          return Math.round(r.top + scrollY + r.height / 2 - innerHeight / 2);
+        });
+        const tabMotion = await tab.evaluate(
+          () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+        );
+
+        // The tab in front, so its frames (and a smooth scroll's steps) run; the panel keeps
+        // keyboard input. "Show on page" for #far, by keyboard.
+        await tab.evaluate(recordScroll);
+        await tab.bringToFront();
+        const far = panel
+          .getByRole('list', { name: 'Ghosts' })
+          .getByRole('listitem')
+          .filter({ has: panel.locator('code', { hasText: /^#far$/ }) })
+          .getByRole('button', { name: 'Show on page' });
+        await far.focus();
+        await panel.keyboard.press('Enter');
+        await expect.poll(() => tab.evaluate(() => Math.round(scrollY))).toBe(target);
+        // A few more frames, in case the scroll had more steps to report.
+        await tab.evaluate(
+          () =>
+            new Promise<void>((done) => {
+              let n = 0;
+              const next = (): void => {
+                n += 1;
+                if (n >= 10) done();
+                else requestAnimationFrame(next);
+              };
+              requestAnimationFrame(next);
+            }),
+        );
+        const log = await tab.evaluate(
+          () => (window as unknown as { __scrollLog: number[] }).__scrollLog,
+        );
+        const between = log.filter((y) => y > 0 && y < target);
+        record(`show motion ${mode}`, { motion, tabMotion, target, log, between: between.length });
+
+        expect(tabMotion).toBe(false);
+        expect(log.length).toBeGreaterThan(0);
+        expect(log.at(-1)).toBe(target);
+        if (mode === 'full') {
+          expect(motion).toBe('full');
+          expect(between.length).toBeGreaterThan(0);
+        } else {
+          expect(motion).toBe('reduced');
+          expect(between).toEqual([]);
+        }
+      } finally {
+        await ext.context.close();
+      }
+    });
+  }
 });

@@ -1,6 +1,7 @@
 import type { Ghost } from '../../core/types';
 import { applyFilters, type Filters } from '../../ui/state/filters';
-import { layoutMarkers, type Marker } from '../../ui/state/markers';
+import { hasPagePosition, layoutMarkers, type Marker } from '../../ui/state/markers';
+import type { ShownMarker } from '../messages';
 
 // What the Overlay draws, as data (07 design.md, "overlayModel.ts"). Pure: no chrome.*, no DOM.
 // overlay.ts (another task) turns it into boxes in the closed shadow root.
@@ -34,4 +35,21 @@ export function overlayModel(
   const selected =
     selectedId !== null && layout.markers.some((m) => m.ghostId === selectedId) ? selectedId : null;
   return { ...layout, selectedId: selected };
+}
+
+/**
+ * What "Show on page" drew for `ghostId`, given the ghosts, filters and markers of the drawing
+ * on the page (07-R4.5, R3.8): `drawn` when it has a marker; `capped` when it passes the filters
+ * and has a page position but no marker, which only the MAX_MARKERS cap does (layoutMarkers
+ * draws every positioned ghost until the cap); `none` otherwise.
+ */
+export function shownMarker(
+  ghosts: readonly Ghost[],
+  filters: Filters,
+  markers: readonly Pick<Marker, 'ghostId'>[],
+  ghostId: string,
+): ShownMarker {
+  if (markers.some((m) => m.ghostId === ghostId)) return 'drawn';
+  const ghost = applyFilters(ghosts, filters).find((g) => g.id === ghostId);
+  return ghost !== undefined && hasPagePosition(ghost) ? 'capped' : 'none';
 }

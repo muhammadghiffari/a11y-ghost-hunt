@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Spec 07 task 2.9: the side panel's audit flow, with a fake browser and a fake port (design.md,
 // "Testing Strategy"): the tab, injection, the port, the Run id, the timeout and a page change.
-// Validates: Requirements 1.2, 1.4, 1.5, 2.4, 2.5, 2.7, 2.8, 2.9, 7.1
+// Spec 07 task 5.3: the failures of design.md's Error Handling table.
+// Validates: Requirements 1.2, 1.4, 1.5, 2.4, 2.5, 2.7, 2.8, 2.9, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6
 import fc from 'fast-check';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -11,10 +12,20 @@ import { CONTENT_MESSAGE_SOURCE } from '../../../../src/extension/constants';
 import type { PanelToContent } from '../../../../src/extension/messages';
 import type { PanelBrowser, PanelPort } from '../../../../src/extension/panel/state/panelBrowser';
 import {
+  FILE_ACCESS_TEXT,
+  NO_GRANT_TEXT,
+  RESTRICTED_TEXT,
+  TAB_GONE_TEXT,
+  UNKNOWN_LEAD,
+  UNKNOWN_NEXT_STEP,
+} from '../../../../src/extension/injectionErrors';
+import {
   AUDITING_TEXT,
   FRAMES_NOTICE,
+  NOT_HTML_FAILURE,
   PAGE_CHANGED_TEXT,
   RESTRICTED_FAILURE,
+  TAB_GONE_FAILURE,
   TIMEOUT_FAILURE,
   finishedText,
 } from '../../../../src/extension/panel/state/panelText';
@@ -24,7 +35,7 @@ import {
   type UsePanelAuditOptions,
 } from '../../../../src/extension/panel/state/usePanelAudit';
 import { classifyTab } from '../../../../src/extension/tabTarget';
-import { pageUrl } from '../../../extensionArbitraries';
+import { MEASURED_BROWSER_MESSAGES, pageUrl } from '../../../extensionArbitraries';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -73,6 +84,8 @@ class FakeBrowser implements PanelBrowser {
   url: string | undefined | Error = PAGE;
   /** Which injections reject: none, every one, or the allFrames one only. */
   failInject: 'none' | 'all' | 'allFrames' = 'none';
+  /** The browser's message when an injection rejects. */
+  injectError = 'Cannot access this frame';
   readonly injections: Array<'all' | 'top'> = [];
   readonly ports: FakePort[] = [];
   tabUrl(): Promise<string | undefined> {
@@ -82,7 +95,7 @@ class FakeBrowser implements PanelBrowser {
     this.injections.push(frames);
     const fails =
       this.failInject === 'all' || (this.failInject === 'allFrames' && frames === 'all');
-    return fails ? Promise.reject(new Error('Cannot access this frame')) : Promise.resolve();
+    return fails ? Promise.reject(new Error(this.injectError)) : Promise.resolve();
   }
   connect(): PanelPort {
     const port = new FakePort();
@@ -364,5 +377,114 @@ describe('usePanelAudit', () => {
     });
     expect(browser.port().closed).toBe(true);
     root = createRoot(container);
+  });
+});
+
+// Spec 07 task 5.3: every row of design.md's Error Handling table that injection or the page can
+// give, through classifyInjectionError for the browser's messages (07-R7.1 to R7.6).
+describe('usePanelAudit: failures (spec 07 task 5.3)', () => {
+  const { chromeUrl, noHostPermission } = MEASURED_BROWSER_MESSAGES;
+
+  /** Mounts with every injection rejecting with `message`, for a tab showing `url`. */
+  async function refused(message: string, url: string | undefined): Promise<FakeBrowser> {
+    const browser = new FakeBrowser();
+    browser.url = url;
+    browser.failInject = 'all';
+    browser.injectError = message;
+    await mount(browser);
+    return browser;
+  }
+
+  it('a chrome:// refusal (the URL hidden from the panel) gets the 07-R7.1 text and no retry', async () => {
+    const browser = await refused(chromeUrl, undefined);
+    expect(browser.injections).toEqual(['all', 'top']);
+    expect(audit().status).toBe('error');
+    expect(audit().failure).toEqual({ code: 'RESTRICTED', text: RESTRICTED_TEXT, retry: false });
+    expect(audit().failure).toEqual(RESTRICTED_FAILURE);
+    expect(browser.ports).toHaveLength(0);
+    expect(audit().busy).toBe(false);
+  });
+
+  it('no access to the tab gets the reason, the toolbar step and a retry that injects again', async () => {
+    const browser = await refused(noHostPermission, undefined);
+    expect(audit().failure).toEqual({ code: 'NO_GRANT', text: NO_GRANT_TEXT, retry: true });
+    // The user clicked the toolbar button meanwhile (the Grant now covers the tab): retry works.
+    browser.failInject = 'none';
+    browser.url = PAGE;
+    act(() => {
+      audit().haunt();
+    });
+    await settle();
+    expect(browser.injections).toEqual(['all', 'top', 'all']);
+    expect(audit().status).toBe('auditing');
+    expect(audit().failure).toBeNull();
+  });
+
+  it('a tab that closes during injection gets TAB_GONE and no retry', async () => {
+    await refused('No tab with id: 7', PAGE);
+    expect(audit().failure).toEqual({ code: 'TAB_GONE', text: TAB_GONE_TEXT, retry: false });
+  });
+
+  it('a closed tab found by reading it gets TAB_GONE and nothing is injected', async () => {
+    const browser = new FakeBrowser();
+    browser.url = new Error('No tab with id: 7.');
+    await mount(browser);
+    expect(audit().failure).toEqual(TAB_GONE_FAILURE);
+    expect(audit().failure?.retry).toBe(false);
+    expect(browser.injections).toEqual([]);
+  });
+
+  it('a file: tab gets the file-access text of 07-R7.2, whatever the browser said', async () => {
+    await refused(noHostPermission, 'file:///home/me/page.html');
+    expect(audit().failure).toEqual({ code: 'FILE_ACCESS', text: FILE_ACCESS_TEXT, retry: true });
+  });
+
+  it('any other message gets the fallback with the browser’s words and a retry (07-R7.3)', async () => {
+    await refused('Frame with ID 0 is showing error page', PAGE);
+    expect(audit().failure).toEqual({
+      code: 'UNKNOWN',
+      text: `${UNKNOWN_LEAD} Frame with ID 0 is showing error page. ${UNKNOWN_NEXT_STEP}`,
+      retry: true,
+    });
+  });
+
+  it('NOT_HTML from the page (a PDF, an SVG) gets the 07-R7.4 text and no retry', async () => {
+    const browser = new FakeBrowser();
+    await mount(browser);
+    const port = browser.port();
+    act(() => {
+      port.emit({
+        source: CONTENT_MESSAGE_SOURCE,
+        runId: port.runId(),
+        type: 'error',
+        code: 'NOT_HTML',
+        message: 'The document in this tab is not an HTML page.',
+      });
+    });
+    expect(audit().failure).toEqual(NOT_HTML_FAILURE);
+    expect(audit().failure?.retry).toBe(false);
+    expect(audit().result).toBeNull();
+  });
+
+  it('AXE_FAILED gets "The audit failed: " with the message, a retry, and asks the page to clear (07-R7.5)', async () => {
+    const browser = new FakeBrowser();
+    await mount(browser);
+    const port = browser.port();
+    act(() => {
+      port.emit({
+        source: CONTENT_MESSAGE_SOURCE,
+        runId: port.runId(),
+        type: 'error',
+        code: 'AXE_FAILED',
+        message: 'axe exploded',
+      });
+    });
+    expect(audit().failure).toEqual({
+      code: 'AXE_FAILED',
+      text: 'The audit failed: axe exploded.',
+      retry: true,
+    });
+    expect(audit().result).toBeNull();
+    expect(port.posted.at(-1)).toEqual({ type: 'clear' });
   });
 });

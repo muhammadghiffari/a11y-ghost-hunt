@@ -174,6 +174,77 @@ A recorder in the panel logs every `transitionrun`, `transitionstart` and `anima
 
 `docs/MANUAL_EXTENSION_CHECK.md` holds M1 to M5 of design.md, M1 first, in Chrome and in Edge, with the build, Load unpacked steps and what to write down, and empty records. `docs/MANUAL_A11Y_CHECK.md` has a new "Side panel" section for the screen reader pass of 07-R8.7, with its own empty record. Nobody has run either yet. The checks serve the demo pages with `npx vite preview --outDir src/demo --port 5199 --strictPort`; Vite's `preview()` API with the same options (and the project's `vite.config.ts`) served the three demo pages with status 200, byte for byte as in `src/demo/` (measured in the sandbox, which does not allow a long-running server command).
 
+## Request recorder (task 6.5): U25 measured
+
+**U25 ("with `preload: false`, an audit makes no network request"): measured, in the setup below.** The test is `tests/e2e/extension/requests.spec.ts`, written on `feat/ext-wire` (PR #23) and run there in the sandbox and in CI run 47269270089 (commit d2ad926). It was run again on Fri 4 Dec 2026 about 10:40 UTC on `feat/ext-final`, in the sandbox: 1 passed. The values below are copied from that run's `[requests]` line. Browser and flags as in the spike (Chrome for Testing 159.0.8154.6, headless, `channel: 'chromium'`, the two sandbox flags), the e2e build, the panel opened as a page (`panel.html?tab=<id>`).
+
+What the test did:
+
+- Two recorders ran side by side: the context's `request` events (pages and, in Playwright 1.65.1, service workers) and one `context.route` on every `http(s)` and `ws(s)` URL. The tab and the panel also logged `websocket` events.
+- The fixture `http://127.0.0.1:41731/requests.html` links a cross-origin stylesheet, `http://localhost:41733/requests.css`, served with `Cache-Control: no-store`, so a second fetch of it would reach the route.
+- The measured phases were: opening the panel (injection, the audit and the markers), "Show on page", a filter change ("Critical"), "Clear ghosts from the page", and both downloads.
+
+What was observed:
+
+- Before the panel opened, the tab loaded the page (`document`) and its stylesheet (`stylesheet`), once each.
+- In the measured phases there were 0 network request events, 0 routed requests, 0 WebSockets and no favicon request. The only loads were 6 `chrome-extension:` files of the panel itself. The downloads were `http-127.0.0.1-41731-requests-report.json` and `http-127.0.0.1-41731-requests-report.md`.
+- Positive controls, after the measured phases. Each was seen by both recorders, from the right context:
+  - a `fetch` from the service worker returned 204 (attributed to "service worker");
+  - a `fetch` from the panel returned 204 ("panel");
+  - a `fetch` run in the extension's isolated world of the tab, injected by the test with `func`, returned 204 ("tab");
+  - axe-core run again in the tab with `AXE_RUN_OPTIONS` but `preload: true` found 2 violations and fetched the stylesheet again ("tab").
+- So the recorders do see the extension's requests, and `preload: false` is what kept the audit from fetching the stylesheet.
+
+What was not observed, so it is not claimed:
+
+- the real side panel container, the release build and the real Grant (the e2e build's host permission stood in for the click);
+- requests the browser makes for itself outside any page or worker, and DNS prefetch or preconnect, which raise no request event;
+- pages unlike the fixture: frames with their own resources, and media that the `preload`-marked rule `no-autoplay-audio` would load;
+- Edge.
+
+## Failure states, keyboard, motion and the marker cap (feat/ext-final)
+
+Fri 4 Dec 2026, about 10:00 to 10:45 UTC, branch `feat/ext-final` (from `main` at 4deed4e), by Kiro in the cloud sandbox. Same browser and flags as the spike, the e2e build, the panel opened as a page. Values are copied from the `[failures ...]`, `[panel keyboard]`, `[panel show motion ...]` and `[markers cap show]` lines.
+
+### Task 5.3: the panel's failure states (`tests/e2e/extension/failures.spec.ts`)
+
+The panel now calls `classifyInjectionError` (proposal 21). "Try the audit again" is offered for `FILE_ACCESS`, `NO_GRANT` and `UNKNOWN`, and not for `RESTRICTED` or `TAB_GONE`.
+
+| State | How the test made it | What the browser said | What the panel showed |
+|---|---|---|---|
+| No access | The tab on `http://localhost:41733/no-access.html`, a host the e2e build has no permission for | "Cannot access contents of the page. Extension manifest must request permission to access the respective host." | The `NO_GRANT` text, with the retry focused. A retry gave the same answer. After the tab went to a page on `127.0.0.1`, a retry audited it (1 ghost). |
+| `chrome://version/` | The tab navigated there | "Cannot access a chrome:// URL" | The 07-R7.1 text, no retry, Haunt ready |
+| `about:blank` | The tab navigated there | The same words as "no access" | The `NO_GRANT` text, with a retry. The e2e build cannot see this tab's address, so the panel cannot call it restricted before it injects. With the real Grant the panel should see `about:blank` and give the 07-R7.1 text without injecting; that is not measured (U34, M4). |
+| Tab closed | The test closed the tab after an audit, then pressed Haunt | `tabs.get`: "No tab with id: 615727675."; `executeScript` (all frames and frame 0): "No tab with id: 615727675" | First the page-changed text (the port closed), then on Haunt the `TAB_GONE` text, no retry |
+| Error page | `route.abort('connectionrefused')`; `page.goto` failed with `net::ERR_CONNECTION_REFUSED` | "Frame with ID 0 is showing error page" (all frames and frame 0) | The fallback: "Ghost Hunt could not run on this page. Frame with ID 0 is showing error page. Click the Ghost Hunt button in the toolbar again, or reload the page." with the retry focused |
+| Timeout, late result, BUSY | The tab's own script blocked its main thread for 45 s; the test pressed Haunt, waited for the timeout, then pressed "Try the audit again" | none | The timeout text 30,063 ms after Haunt, with the retry focused. The retry was pressed at 30,119 ms. The BUSY text came at 42,494 ms, when the page was free, and had a retry. Five seconds later there was still no Ledger and the alert still showed BUSY, so the first audit's late result was ignored. A last retry audited the page: 13 ghosts. |
+
+- New pattern, measured here: "No tab with id: " gives `TAB_GONE`. It covers a tab that closes between the panel's read and its injection. The test asserts that `classifyInjectionError` maps all three closed-tab messages it saw to `TAB_GONE`.
+- The block was meant to last 34 s at first. In a throwaway run, the page's `Date.now()` at the start of the loop was 3,002 ms before the test's `Date.now()` right after `evaluate` returned. So a 34 s block ended only 31 s after the click, and the retry at 30.1 s beat the end of the block by under a second. The test now blocks for 45 s.
+- Not produced here: `FILE_ACCESS` (the e2e build cannot see a `file:` tab's address, which that text depends on), `AXE_FAILED` (no page can make axe-core fail from outside the isolated world), PDF and SVG (`NOT_HTML`, already in `audit.spec.ts`). Unit tests cover all three with a fake browser and a fake port.
+
+### Task 7.2: keyboard only (`tests/e2e/extension/panelKeyboard.spec.ts`)
+
+- Without a pointer, the test went through the panel: skip link to `#main`, Haunt, then the "Critical" filter (3 of 13), back to "All", the third row's "Show on page", Shift+Tab back to "Clear ghosts from the page", and "Download JSON". The report had 13 ghosts and was named `http-127.0.0.1-41731-cursed-bakery-report.json`. Then Tab went on to "Read the limits", and Shift+Tab went back to the skip link.
+- There were 78 focus stops, on `A`, `BUTTON`, `SELECT` and `SUMMARY` elements. Every one had the ring `solid 3px 3px`, and none was on `<body>`.
+- The tab logged no `focus`, `blur`, `focusin` or `focusout` event, and its focused element was still its "Menu" link at the end. The panel logged no `pointerdown`, `pointerup`, `mousedown`, `mouseup` or `mousemove` event.
+- Positive controls afterwards: focusing a link in the tab gave 4 entries in its focus log, and a mouse move and click in the panel gave 5 pointer entries.
+- `src/extension/panel` was already under the `jsx-a11y` rules. A planted `<img>` without `alt` in `panel/components` failed `eslint` with `jsx-a11y/alt-text`; the file was then removed.
+
+### Task 7.3: "Show on page" under Reduce motion (`tests/e2e/extension/panelMotion.spec.ts`)
+
+- The fixture asks for `scroll-behavior: smooth`, and the tab's own media were not emulated (`matchMedia` reduced: `false`). The tab logged `scrollY` at every scroll event, and was in front while it scrolled.
+- With the panel's toggle on, and with `prefers-reduced-motion: reduce` emulated in the panel only, the log was `[2060]`: one scroll event, at the target.
+- Positive control, full motion: 45 scroll events from 2 to 2060.
+- Each case passed 3 times in a row.
+
+### "Show on page" past the cap (`tests/e2e/extension/markers.spec.ts`)
+
+- The 70-ghost grid. The last Ledger row, `#g9` (ghost order is by target), is past the cap of 60.
+- Its "Show on page" announced "The page is scrolled to this ghost. It has no marker, because only the first 60 ghosts get one." and gave the row `aria-current`. The four sample pixels at its spot were the fixture's gray `119,119,119`.
+- Control: `#g0` announced "Shown on the page: Nameless: image-alt (Critical)", and its marker was in the pixels.
+- "Shown on the page" was announced once in all, for `#g0`. The panel still said "60 ghosts marked on the page." throughout.
+
 ## Proposals
 
 Changes the spike suggests. Specs and steering are not edited from this branch; each item is for the owner and the integration task.
@@ -205,6 +276,29 @@ Done on `feat/ext-hardening`: proposal 14's minify and proposal 9's "make `conte
 19. **zod in `content.js`.** After minifying, `content.js` is 393,008 bytes, and most of it is zod: `messages.ts` imports `{ z } from 'zod'`, which keeps the whole namespace. As a stand-in (not the real `messages.ts`), one small object schema bundled with `SCRIPT_BUILD_OPTIONS` came to 453,957 bytes with `import { z } from 'zod'` and 15,173 bytes with `zod/mini`. Proposal: `messages.ts` (and `RunnerPayloadSchema`, if it is bundled through it) moves to `zod/mini`, and Properties 2 and 3 confirm that nothing else changes. `messages.ts` belongs to the parallel session.
 20. **A reason in the `NO_GRANT` text (07-R7.6).** design.md's Error Handling table gives `NO_GRANT` only "Click the Ghost Hunt button in the toolbar to haunt this page.", a next step with no reason. `injectionErrors.ts` puts the reason first: "Ghost Hunt reads a page only after you click its button in that tab." (the wording of the privacy statement). `TAB_GONE` gets the next step of proposal 11. Proposal: put both texts in the table.
 21. **Where to call `classifyInjectionError` (task 5.3, the panel's files).** In `panel/state/usePanelAudit.ts`, `prepare()`: when the frame-0 retry rejects too, use `classifyInjectionError(messageOf(error), tabClass)` instead of `injectionFailure(messageOf(error), tabClass === 'file')`; and in `haunt()`, the rejection handler of `prepare(gen)` can use `classifyInjectionError(messageOf(error), 'unknown')`. The panel keeps its `retry` flag: no retry for `RESTRICTED` and `TAB_GONE`, a retry for `FILE_ACCESS` and `UNKNOWN`; for `NO_GRANT` a retry repeats the same refusal until the user clicks the toolbar button, so the button may be left out. `panelText.ts`'s `RESTRICTED_FAILURE`, `TAB_GONE_FAILURE` and `injectionFailure` hold the same texts today; they can take them from `injectionErrors.ts`, so there is one copy.
+
+Done on `feat/ext-final` (Fri 4 Dec 2026):
+
+- In the code:
+  - Proposal 21: the panel calls `classifyInjectionError`, and `panelText.ts` takes its texts from `injectionErrors.ts`. `NO_GRANT` also gets a retry, because a retry works once a click on the toolbar button has given the Grant.
+  - PR #23's proposal 3: `shown` carries `marker`.
+  - The last step of proposal 8: the lint script's `--ignore-pattern` is gone.
+  - The unused `panel/state/usePanelTab.ts` (PR #23, noticed) is deleted.
+- Folded into the spec files on the same day, each with a dated entry in `docs/SPEC_CHANGES.md`:
+  - PR #19's colour numbers (design.md, and 07-R3.4 and R3.6);
+  - proposal 12 (the BUSY row);
+  - the `TAB_GONE` half of proposal 11;
+  - proposal 20;
+  - PR #23's proposal 3 (design.md "Messages" and step 7).
+- Proposal 13 was checked: `messages.ts` still has no ping message, so there was nothing to fold.
+- Still open:
+  - proposal 6 (the `testing.md` count; `.kiro/steering` is outside that branch);
+  - the `NOT_HTML` half of proposal 11;
+  - proposals 10 and 19;
+  - PR #23's proposal 2 (a failed audit posts `clear`; built, but not in the spec).
+
+22. **`about:blank` with the real Grant (U34, M4).** In the e2e build the panel cannot see `about:blank`'s address, and the browser refuses it with the same words as a page without access (S5). So the panel says the `NO_GRANT` text there and offers a retry that cannot work. With the real click the panel should see the address and give the 07-R7.1 text without injecting. Proposal: M4 records what the panel says on `about:blank` after a real click.
+23. **A tab that closes while the panel is open.** The port's disconnect shows the page-changed text ("This tab shows a new page. ..."), which is wrong for a closed tab. Only the next Haunt says "The tab was closed. ...". A tab's real side panel may close with its tab (U5, not measured). Proposal: on a disconnect, the panel reads the tab once with `chrome.tabs.get` and shows `TAB_GONE` when it is gone. Not built: it is not an injection failure.
 
 ## Gate decision
 

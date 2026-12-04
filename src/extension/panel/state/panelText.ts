@@ -1,5 +1,13 @@
+import { MAX_MARKERS } from '../../../core/constants';
 import { levelSentence } from '../../../core/level';
 import { EXT_AUDIT_TIMEOUT_MS, EXT_MESSAGE_MAX } from '../../constants';
+import {
+  RESTRICTED_TEXT,
+  TAB_GONE_TEXT,
+  classifyInjectionError,
+  type InjectionFailure,
+} from '../../injectionErrors';
+import type { TabClass } from '../../tabTarget';
 
 // What the side panel says (spec 07 requirements, design.md "Error Handling"), in one place.
 // Every failure states the reason and a next step (07-R7.6); the panel shows it in its one
@@ -40,21 +48,27 @@ export function shownText(label: string): string {
   return `Shown on the page: ${label}`;
 }
 
+/**
+ * Announced instead of shownText when "Show on page" scrolled to a ghost past the cap, which has
+ * no marker and no chip (07-R3.8). The web app's words for its Stage (App.tsx), for the page.
+ */
+export const CAPPED_TEXT = `The page is scrolled to this ghost. It has no marker, because only the first ${String(MAX_MARKERS)} ghosts get one.`;
+
+/**
+ * "Show on page" found the element but could not mark it: it has no position on the page now
+ * (hidden or empty since the audit), or the page's filters hide it. Shown in the alert region.
+ */
+export const NO_MARKER_TEXT =
+  'This ghost has no marker on the page now. Haunt again to refresh the list.';
+
 /** 07-R3.11: how many markers the page drew, for example "12 ghosts marked on the page." */
 export function markedText(drawn: number): string {
   if (drawn === 0) return 'No ghosts marked on the page.';
   return `${String(drawn)} ${drawn === 1 ? 'ghost' : 'ghosts'} marked on the page.`;
 }
 
-export type PanelFailureCode =
-  | 'RESTRICTED'
-  | 'TAB_GONE'
-  | 'FILE_ACCESS'
-  | 'INJECTION_FAILED'
-  | 'NOT_HTML'
-  | 'AXE_FAILED'
-  | 'BUSY'
-  | 'TIMEOUT';
+/** design.md's Error Handling codes: the injection failures of injectionErrors.ts, then the rest. */
+export type PanelFailureCode = InjectionFailure | 'NOT_HTML' | 'AXE_FAILED' | 'BUSY' | 'TIMEOUT';
 
 export interface PanelFailure {
   code: PanelFailureCode;
@@ -71,22 +85,33 @@ function sentence(message: string): string {
   return /[.!?]$/.test(cut) ? cut : `${cut}.`;
 }
 
-function joined(...parts: string[]): string {
-  return parts.filter((part) => part !== '').join(' ');
-}
-
-/** 07-R7.1: a Restricted page; nothing is injected. */
-export const RESTRICTED_FAILURE: PanelFailure = {
-  code: 'RESTRICTED',
-  text: "Ghost Hunt can't run on this page. Chrome and Edge keep extensions off their own pages and off the extension stores. Open a website and click the button again.",
-  retry: false,
+/**
+ * Whether "Try the audit again" is offered after an injection failure (07-R7.6). Not where the
+ * same page always gives the same answer: a browser page (RESTRICTED) or a closed tab. Offered
+ * where something outside the panel can change the answer: the file-access setting
+ * (FILE_ACCESS), a click on the toolbar button, which gives the Grant (NO_GRANT; whether that
+ * click also reloads an open panel is not measured, M1), or a reload (UNKNOWN).
+ */
+const INJECTION_RETRY: Readonly<Record<InjectionFailure, boolean>> = {
+  RESTRICTED: false,
+  TAB_GONE: false,
+  FILE_ACCESS: true,
+  NO_GRANT: true,
+  UNKNOWN: true,
 };
 
-/** 07 design.md, "Error Handling": the tab is gone. */
+/** 07-R7.1: a Restricted page; nothing is injected. The text is injectionErrors.ts's. */
+export const RESTRICTED_FAILURE: PanelFailure = {
+  code: 'RESTRICTED',
+  text: RESTRICTED_TEXT,
+  retry: INJECTION_RETRY.RESTRICTED,
+};
+
+/** 07 design.md, "Error Handling": the tab is gone (chrome.tabs.get rejected). */
 export const TAB_GONE_FAILURE: PanelFailure = {
   code: 'TAB_GONE',
-  text: 'The tab was closed. Open a page and click the Ghost Hunt button in the toolbar.',
-  retry: false,
+  text: TAB_GONE_TEXT,
+  retry: INJECTION_RETRY.TAB_GONE,
 };
 
 /** 07-R7.4. The content type decides (docs/EXTENSION_LOG.md, proposal 1), so a PDF gets this. */
@@ -121,27 +146,14 @@ export function axeFailedFailure(message: string): PanelFailure {
 }
 
 /**
- * 07-R7.2 and R7.3: injection failed. A `file:` tab needs the file-access setting; any other tab
- * gets the browser's message and the next step. (The pattern table of task 5.1,
- * `classifyInjectionError`, can name more reasons; this is its fallback.)
+ * 07-R7.1 to R7.3, R7.6: injection into a tab of class `tab` failed with the browser's `message`.
+ * classifyInjectionError names the reason and the next step (a `file:` tab needs the file-access
+ * setting; measured messages get their fixed text; anything else shows the browser's words), and
+ * INJECTION_RETRY decides whether "Try the audit again" is offered.
  */
-export function injectionFailure(message: string, isFile: boolean): PanelFailure {
-  if (isFile) {
-    return {
-      code: 'FILE_ACCESS',
-      text: "To haunt files on your computer, turn on 'Allow access to file URLs' for Ghost Hunt in chrome://extensions, then click the button again.",
-      retry: true,
-    };
-  }
-  return {
-    code: 'INJECTION_FAILED',
-    text: joined(
-      'Ghost Hunt could not run on this page.',
-      sentence(message),
-      'Click the Ghost Hunt button in the toolbar again, or reload the page.',
-    ),
-    retry: true,
-  };
+export function injectionFailure(message: string, tab: TabClass): PanelFailure {
+  const { code, text } = classifyInjectionError(message, tab);
+  return { code, text, retry: INJECTION_RETRY[code] };
 }
 
 /** 07-R2.7: "Audit finished: 12 ghosts. Haunting level 62 of 100: Haunted." */

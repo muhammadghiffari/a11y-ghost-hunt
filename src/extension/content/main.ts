@@ -269,7 +269,8 @@ async function haunt(port: chrome.runtime.Port, runId: string, overlay: Overlay)
 
 /**
  * "Show on page" (07-R3.6): scrolls the ghost's element into view and draws its chip, without
- * touching focus, and answers `shown`; `ok: false` when the element is no longer in the page.
+ * touching focus, and answers `shown`; `ok: false` when the element is no longer in the page,
+ * and `marker` says whether the ghost has a marker and chip, or which reason it has none.
  * After "Clear ghosts from the page" the last audit's markers are drawn again first.
  */
 function show(
@@ -283,7 +284,16 @@ function show(
     sendCounts(port, overlay.setGhosts(session.ghosts, session.elements));
   }
   const ok = overlay.show(ghostId, reducedMotion);
-  post(port, { source: CONTENT_MESSAGE_SOURCE, runId: session.runId, type: 'shown', ghostId, ok });
+  // Whether the chip is really there: a ghost past the cap scrolls into view with no marker.
+  const marker = ok ? overlay.markerOf(ghostId) : 'none';
+  post(port, {
+    source: CONTENT_MESSAGE_SOURCE,
+    runId: session.runId,
+    type: 'shown',
+    ghostId,
+    ok,
+    marker,
+  });
 }
 
 /**

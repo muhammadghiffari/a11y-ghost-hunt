@@ -17,10 +17,12 @@ import { chromeBrowser, type PanelBrowser, type PanelPort } from './panelBrowser
 import {
   AUDITING_TEXT,
   BUSY_FAILURE,
+  CAPPED_TEXT,
   CLEARED_TEXT,
   ELEMENT_GONE_TEXT,
   FRAMES_NOTICE,
   NOT_HTML_FAILURE,
+  NO_MARKER_TEXT,
   PAGE_CHANGED_TEXT,
   RESTRICTED_FAILURE,
   TAB_GONE_FAILURE,
@@ -67,7 +69,10 @@ export interface PanelAudit {
   /** Counts accepted results, so the Ledger mounts once per audit. */
   resultId: number;
   failure: PanelFailure | null;
-  /** "This element is no longer on the page. ..." after a "Show on page" the page refused. */
+  /**
+   * After a "Show on page" the page could not mark: "This element is no longer on the page. ..."
+   * or "This ghost has no marker on the page now. ..." (07-R3.6, R7.6).
+   */
   pageAlert: string | null;
   /** The frames notice (07-R2.9) and spec 04's "Showing 60 of N" cap notice (07-R3.8). */
   notices: string[];
@@ -107,7 +112,8 @@ interface State {
   filters: Filters;
   selectedId: string | null;
   marks: PageMarks | null;
-  elementGone: boolean;
+  /** What the page answered to the last "Show on page", when it could not mark the ghost. */
+  pageAlert: string | null;
 }
 
 type Action =
@@ -122,6 +128,7 @@ type Action =
   | { type: 'showRequested' }
   | { type: 'shown'; ghostId: string }
   | { type: 'elementGone' }
+  | { type: 'unmarked' }
   | { type: 'cleared' };
 
 /** What belongs to the markers of one result; every new audit, failure or page starts here. */
@@ -129,8 +136,8 @@ const NO_PAGE_STATE = {
   filters: NO_FILTERS,
   selectedId: null,
   marks: null,
-  elementGone: false,
-} as const satisfies Pick<State, 'filters' | 'selectedId' | 'marks' | 'elementGone'>;
+  pageAlert: null,
+} as const satisfies Pick<State, 'filters' | 'selectedId' | 'marks' | 'pageAlert'>;
 
 function initialState(tabId: number | null): State {
   return {
@@ -190,20 +197,23 @@ function reducer(state: State, action: Action): State {
         ...NO_PAGE_STATE,
       };
     case 'filters':
-      return withResult(state, () => ({ ...state, filters: action.filters, elementGone: false }));
+      return withResult(state, () => ({ ...state, filters: action.filters, pageAlert: null }));
     case 'marks':
       return withResult(state, () => ({ ...state, marks: action.marks }));
     case 'showRequested':
       // The alert empties first, so the same refusal twice is a new alert both times.
-      return { ...state, elementGone: false };
+      return { ...state, pageAlert: null };
     case 'shown':
       return withResult(state, () => ({ ...state, selectedId: action.ghostId }));
     case 'elementGone':
       // The row stays as it is (design.md, "Error Handling").
-      return withResult(state, () => ({ ...state, elementGone: true }));
+      return withResult(state, () => ({ ...state, pageAlert: ELEMENT_GONE_TEXT }));
+    case 'unmarked':
+      // The page drew no chip for it, and the last one is gone: no row is the one on the page.
+      return withResult(state, () => ({ ...state, selectedId: null, pageAlert: NO_MARKER_TEXT }));
     case 'cleared':
       // No marker, so no chip: nothing on the page is selected any more.
-      return { ...state, selectedId: null, elementGone: false };
+      return { ...state, selectedId: null, pageAlert: null };
   }
 }
 
@@ -299,7 +309,12 @@ function createController(deps: ControllerDeps): Controller {
     announce(finishedText(ghosts.length, report.level));
   };
 
-  /** "Show on page" answered: select and announce, or say the element is gone (07-R3.6, R4.5). */
+  /**
+   * "Show on page" answered (07-R3.6, R3.8, R4.5). With its marker: select the row and announce
+   * "Shown on the page: <label>". Past the cap: the page scrolled to it but drew no marker, so the
+   * row is selected and the panel says why there is no marker, never "Shown on the page". The
+   * element gone, or no marker for another reason: the alert says so.
+   */
   const onShown = (message: Extract<ContentToPanel, { type: 'shown' }>): void => {
     const ghost = onScreen?.find((g) => g.id === message.ghostId);
     if (ghost === undefined) return;
@@ -307,8 +322,12 @@ function createController(deps: ControllerDeps): Controller {
       dispatch({ type: 'elementGone' });
       return;
     }
+    if (message.marker === 'none') {
+      dispatch({ type: 'unmarked' });
+      return;
+    }
     dispatch({ type: 'shown', ghostId: ghost.id });
-    announce(shownText(markerLabel(ghost)));
+    announce(message.marker === 'drawn' ? shownText(markerLabel(ghost)) : CAPPED_TEXT);
   };
 
   // Step 5: every port message goes through acceptContentMessage; anything else is dropped.
@@ -385,7 +404,8 @@ function createController(deps: ControllerDeps): Controller {
         await browser.inject(tabId, 'top');
         framesSkipped = true;
       } catch (error) {
-        if (gen === generation) fail(injectionFailure(messageOf(error), tabClass === 'file'));
+        // classifyInjectionError names the reason and the next step (07-R7.2, R7.3, R7.6).
+        if (gen === generation) fail(injectionFailure(messageOf(error), tabClass));
         return false;
       }
     }
@@ -425,7 +445,8 @@ function createController(deps: ControllerDeps): Controller {
           if (ready && gen === generation) run();
         },
         (error: unknown) => {
-          if (gen === generation) fail(injectionFailure(messageOf(error), false));
+          // Not a browser refusal (prepare catches those): the fallback shows the message.
+          if (gen === generation) fail(injectionFailure(messageOf(error), 'unknown'));
         },
       );
     },
@@ -507,7 +528,7 @@ export function usePanelAudit(tabId: number | null, options: UsePanelAuditOption
     result: state.result,
     resultId: state.resultId,
     failure: state.failure,
-    pageAlert: state.elementGone ? ELEMENT_GONE_TEXT : null,
+    pageAlert: state.pageAlert,
     notices,
     busy: state.status === 'injecting' || state.status === 'auditing',
     filters: state.filters,
