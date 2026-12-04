@@ -76,6 +76,11 @@ export const OVERLAY_CHIP_COLORS = { fg: '#EEF0F3', bg: '#0C1118' } as const;
 
 // --- Not in design.md's list. Proposed in the pull request for spec 07's "Constants". ---
 
+/** The most ghosts one "Copy fix prompt" text holds (07-R16.2). */
+export const FIX_PROMPT_MAX_GHOSTS = 10;
+/** The longest a fix prompt gets, in UTF-16 code units (07-R16.4, Property 18). */
+export const FIX_PROMPT_MAX_CHARS = 30_000;
+
 /** Width of each of the two rings around a marker, in CSS px (07-R3.4). */
 export const OVERLAY_RING_PX = 2;
 

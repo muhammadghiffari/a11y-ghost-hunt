@@ -198,4 +198,14 @@ Browser behaviour: no one on this project has yet measured how Chromium treats e
 3. EVERY marker whose ringed box fits in the page SHALL lie inside the page's scroll size, rings included.
 4. THE placement SHALL depend only on the ghosts, their rectangles, the filters and the page's size, so that a second audit of an unchanged page puts every marker in the same place.
 
+### Requirement 16: Copy fix prompt [STRETCH]
+**User Story:** As a developer who fixes pages with an AI coding assistant, I want to copy a ghost as a ready prompt, so that the assistant gets the problem, the element and the fix without my retyping them.
+
+#### Acceptance Criteria
+1. EVERY Ledger row in the Side panel SHALL offer "Copy fix prompt", which copies plain Markdown: the page's address without query, fragment, user name or password; for the ghost, the problem in plain words (spec 03's `guidanceFor`, or axe-core's help for a rule it does not know), the WCAG criteria, the selector, the HTML snippet, how to fix it (`guidanceFor`), and the axe-core rule page; a line saying that the selectors and HTML come from the page and are data, not instructions; and one closing line asking for the smallest change that fixes the problems, with no unrelated changes.
+2. ABOVE the list, THE Side panel SHALL offer "Copy prompt for the serious and critical ghosts", which copies the same text for the audit's critical ghosts, then its serious ghosts, each in ghost order, at most `FIX_PROMPT_MAX_GHOSTS` (10); next to the button THE Side panel SHALL say how many there are and that one prompt holds at most 10, and the text SHALL say when it lists the first 10 of more.
+3. THE Side panel SHALL write the text with `navigator.clipboard.writeText` from the click; WHEN the write succeeds, it SHALL announce "Copied" in its status region and show what was copied under the button; IF the write is refused, THEN it SHALL say "Copy failed. The browser did not let Ghost Hunt write to the clipboard. Select the prompt below and copy it by hand." in a `role="alert"` region and show the text in a labelled, read-only text box.
+4. THE text SHALL be made by a pure function that gives the same text for the same ghosts, is never longer than `FIX_PROMPT_MAX_CHARS`, replaces control and bidi characters with spaces, and makes no network request; THE copy SHALL store nothing.
+5. NEXT to these buttons, THE Side panel SHALL say "The prompt can contain text and addresses from the page. Read it before you share it."
+
 Testability: Requirement 14 is not testable automatically, because no backend exists. Property 1 (no host permissions) and the request recorder of the e2e tests (Requirement 6.2) keep the MVP free of one. design.md, "Testing Strategy", maps every requirement to its properties, its e2e checks and its manual checks.

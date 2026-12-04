@@ -191,3 +191,15 @@ Depends on spec 01 (core, `RunnerPayloadSchema`, `mapResults`, `buildReport`), s
   - [x] 13.5 e2e (`markerShapes.spec.ts`): ten species at the minor size give ten different pictures; a list of six small links and a row of five 10 px dots give no overlapping markers, all inside the page, in the same places on a second audit. Record the overlap numbers before and after in `docs/EXTENSION_LOG.md`.
     - _Requirements: 15.1, 15.2, 15.3, 15.4_
   - Demo: the owner's two cases look like the Ledger, one marker per ghost, none on top of another. Verify: `npm run verify && npm run build:ext && npx playwright test --project=extension`.
+
+- [x] 14. [STRETCH] Copy fix prompt (the owner's request of 2026-12-04)
+  - [x] 14.1 Write `src/extension/fixPrompt.ts` (`fixPromptText`, `severeGhosts`, `promptAddress`) and its unit tests.
+    - _Requirements: 16.1, 16.2, 16.4_
+  - [x] 14.2 Write property test for the prompt.
+    - **Property 18: The fix prompt names the page without its query and stays under the cap**
+    - **Validates: Requirements 16.1, 16.2, 16.4**
+  - [x] 14.3 The panel: `useCopyPrompt`, `CopyPromptButton` in each row and `SeverePromptControls` above the list, through optional props of `Ledger` and `GhostRow`; "Copied" in the status region; the refusal in an alert with the text shown; the note of 16.5. Unit tests with a fake clipboard.
+    - _Requirements: 16.1, 16.2, 16.3, 16.5_
+  - [x] 14.4 e2e: both buttons write the clipboard (read back by pasting), no request while copying, the refusal state; the panel's axe, 320 px, 200% text and keyboard-only specs cover the new controls.
+    - _Requirements: 16.3, 8.2, 8.3, 4.6_
+  - Demo: copy a ghost's prompt from the panel and paste it into an assistant. Verify: `npm run verify && npm run build:ext && npx playwright test --project=extension`.

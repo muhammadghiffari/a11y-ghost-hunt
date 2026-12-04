@@ -341,3 +341,17 @@ Fri 4 Dec 2026, about 14:00 to 14:20 UTC, by Kiro in the cloud sandbox. Same bro
 - In Node, 60 markers that all want one spot took 5 to 18 ms per layout (pages 200 by 200, 1366 by 4000 and 320 by 640), after the candidate search was bounded; the first version took 11 to 52 ms. Pages of spread-out markers cost almost nothing, because a marker with a free spot is not searched.
 - `overlay.ts` now reuses the last layout while the measured rectangles, the page size, the filters and the selection are the same, so a scroll of the window lays nothing out again. Scrolling an inner container still does, because its elements' rectangles move.
 - `content.js`: 405,346 bytes on `main`, 409,562 bytes here (the glyph shapes and the spread). The string `react` appears 0 times in it.
+
+## Copy fix prompt (task 14): U19 measured in the panel page
+
+Fri 4 Dec 2026, about 14:40 UTC, branch `feat/ext-useful`, by Kiro in the cloud sandbox. Same browser and flags as the spike, the e2e build, the panel opened as a page. Values from the `[copy ...]` lines of `tests/e2e/extension/copyPrompt.spec.ts`.
+
+**U19 ("`navigator.clipboard.writeText` works in the side panel after a click, without the `clipboardWrite` permission"): measured for the panel page opened as a tab; not for the real side panel.**
+
+- The tab was `http://127.0.0.1:41731/shop/cart.html?session=qtoken7f3a#ftoken91c2`, with an image without `alt` and a button without a name.
+- Before the click, `navigator.permissions.query({ name: 'clipboard-write' })` in the panel said `granted`. The manifest has no `clipboardWrite` permission.
+- A Playwright click on a row's "Copy fix prompt" wrote the clipboard: the test pasted it (Ctrl+V) into a text box in another tab of the same browser and got the 21-line prompt, starting "# Accessibility fix for `http://127.0.0.1:41731/shop/cart.html`". The serious-and-critical button gave a prompt with two sections, "Buttons must have discernible text (Critical)" and "Images must have alternative text (Critical)". Neither token of the address was in either text.
+- The status region showed "Copied" twice. The context saw no request from any page or worker between the click and the panel's "Copied the prompt for ..." line.
+- The refusal state was made by the test, not by the browser: an init script in the extension's pages replaced `Clipboard.prototype.writeText` with one that rejects with `NotAllowedError`. The panel then showed the alert "Copy failed. The browser did not let Ghost Hunt write to the clipboard. Select the prompt below and copy it by hand." and the prompt in a read-only text box, and announced nothing. When the browser itself refuses (a real side panel without focus, a policy) was not measured.
+- Accessibility of the new controls, in the existing specs: axe-core found nothing of any impact in the panel's copied and refused states (`panelAxe.spec.ts`); at 320 CSS px and at 200% text with the refusal shown, nothing scrolled sideways or was cut off (`panelReflowShortcut.spec.ts`); the keyboard-only flow reached both copy buttons, pressed them with Enter, heard "Copied" twice and kept focus on each button (`panelKeyboard.spec.ts`).
+- Not measured: the real side panel container, Edge, and paste into an AI assistant.

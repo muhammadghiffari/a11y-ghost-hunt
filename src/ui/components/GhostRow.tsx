@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Ghost } from '../../core/types';
 import { Glyph } from '../glyphs/Glyph';
 import { impactName, targetText, wcagText } from '../state/ledgerText';
@@ -11,6 +12,8 @@ export interface GhostRowProps {
   selected: boolean;
   /** Scrolls the Stage to this ghost's marker. Only offered when the ghost has a page position. */
   onShowOnPage: () => void;
+  /** More controls after "Show on page"; the extension's side panel adds "Copy fix prompt". */
+  actions?: ReactNode;
 }
 
 /**
@@ -77,6 +80,7 @@ export function GhostRow(props: GhostRowProps) {
             Show on page
           </button>
         )}
+        {props.actions}
       </div>
     </li>
   );

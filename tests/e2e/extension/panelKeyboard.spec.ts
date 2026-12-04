@@ -1,18 +1,22 @@
 // Spec 07 task 7.2: the side panel with the keyboard only (07-R8.2). The real panel
 // (panel.html?tab=<id> opened as a page, design.md "Testing the click") audits the Cursed Bakery
 // served on 127.0.0.1, and the test uses no pointer in the panel: the skip link, Haunt, a filter,
-// a walk through the Ledger, "Show on page", "Clear ghosts from the page" and a report download,
-// then Tab to the end and Shift+Tab back to the start, so there is no keyboard trap. Every stop
+// a walk through the Ledger, "Show on page", both "Copy fix prompt" buttons, "Clear ghosts from
+// the page" and a report download, then Tab to the end and Shift+Tab back to the start, so there
+// is no keyboard trap. Every stop
 // shows spec 04's 3 px focus ring. The tab records every focus event of its own document: none
 // fires, so focus never goes into the page. The panel records pointer events: none fires.
 // The line "[panel keyboard]" prints what was measured.
-// Validates: Requirements 8.2, 8.6 (spec 07)
+// Validates: Requirements 8.2, 8.6, 16.3 (spec 07)
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   CLEAR_LABEL,
   CLEARED_TEXT,
+  COPIED_TEXT,
+  COPY_ROW_LABEL,
+  COPY_SEVERE_LABEL,
   markedText,
 } from '../../../src/extension/panel/state/panelText';
 import { HOST_A, servePages } from './browser';
@@ -152,6 +156,22 @@ test.describe('spec 07 task 7.2: the side panel by keyboard only', () => {
       await expect(third).toHaveAttribute('aria-current', 'true');
       await expect.poll(announced).toContainEqual(expect.stringMatching(/^Shown on the page: /));
       await expect(show).toBeFocused();
+
+      // The row's "Copy fix prompt", next after "Show on page", then the serious-and-critical
+      // prompt above the list (07-R16): each announces "Copied", and focus stays on the button.
+      const copyRow = third.getByRole('button', { name: COPY_ROW_LABEL });
+      await pressTo(panel, copyRow, stops);
+      await panel.keyboard.press('Enter');
+      await expect(third.locator('.panel-copy__done')).toBeVisible();
+      await expect(copyRow).toBeFocused();
+      const copySevere = ledger.getByRole('button', { name: COPY_SEVERE_LABEL });
+      await pressTo(panel, copySevere, stops, 'Shift+Tab');
+      await panel.keyboard.press('Enter');
+      await expect(ledger.locator('.panel-copy > .panel-copy__done')).toBeVisible();
+      await expect(copySevere).toBeFocused();
+      await expect
+        .poll(async () => (await announced()).filter((t) => t === COPIED_TEXT).length)
+        .toBe(2);
 
       // Clear is above the Ledger: Shift+Tab back to it.
       const clear = panel.getByRole('button', { name: CLEAR_LABEL });

@@ -57,6 +57,7 @@ src/extension/
   tabTarget.ts         classifyTab, reportTarget (pure)
   injectionErrors.ts   classifyInjectionError (pure)
   release.ts           checkReleaseBundle (pure)
+  fixPrompt.ts         fixPromptText, severeGhosts, promptAddress: the "Copy fix prompt" text (pure, R16)
   privacyText.ts       the privacy and permissions statement, written once
   limitsText.ts        the honest limits, written once
   content/
@@ -70,7 +71,7 @@ src/extension/
   panel/
     panel.html, main.tsx
     components/        PanelApp, PanelSeance, PrivacySection, LimitsSection (one component per file)
-    state/             usePanelAudit, copyFix [STRETCH], liveText [STRETCH]
+    state/             usePanelAudit, useCopyPrompt (R16), copyFix [STRETCH], liveText [STRETCH]
 scripts/build-ext.mjs  release and e2e builds, notices, zip, release check
 ```
 The modules at the top of `src/extension/` are pure: no `chrome.*`, no DOM, so they are tested like `src/core`. Browser APIs appear only in `background.ts`, `content/` and `panel/`. Tunable numbers go to `src/core/constants.ts` (tech steering).
@@ -254,8 +255,19 @@ export function copyFixText(ghost: Ghost, changes: readonly Change[]): string;
 ```
 `previewOnPage` builds the item with spec 03's `planExorcism([ghost], document)` on the live document, resolves the element with `resolveSingle` (spec 03 Requirement 6.4) and runs the built recipe on it; `Change.selector` is the structural path. `undoOnPage` walks the changes backwards and sets each `before` value (`null` removes the attribute; a title change with `before: null` removes the added `<title>`). It restores the set of attribute names and values (Property 14), not their order, which can differ after an undo. Nothing is serialized, saved, submitted or sent. `copyFixText` is plain text, one line per Change, for example `main > p.price: set style to "color: #5c4033 !important" (was "font-weight: 600")`, with line breaks inside values replaced by spaces. The clipboard write happens in the panel (unverified, to be confirmed by the spike, U19).
 
+### Copy fix prompt [STRETCH] (`fixPrompt.ts`, `panel/state/useCopyPrompt.ts`; added 2026-12-04)
+```ts
+export function fixPromptText(href: string, ghosts: readonly Ghost[], options?: { outOf?: number }): string;
+export function severeGhosts(ghosts: readonly Ghost[]): { chosen: Ghost[]; total: number };
+export function promptAddress(href: string): string;
+```
+- `promptAddress`: `reportTarget`'s name when the address parses with an origin, otherwise everything before the first `?` or `#`; one line, at most 300 characters.
+- `fixPromptText`: a heading with the address in inline code; what the list is, and "It lists the first 10 of N" when `outOf` is larger; `FIX_PROMPT_DATA_NOTE`; per ghost (at most `FIX_PROMPT_MAX_GHOSTS`) a `##` heading with axe-core's help and the impact, then Problem (`guidanceFor().why`), WCAG (`wcagText`), Selector (inline code), HTML (a fenced `html` block), How to fix (`guidanceFor().how`) and the axe rule id and page; then `FIX_PROMPT_CLOSING`. Each field is cut to its own maximum with "…", control and bidi characters become spaces, and a fence or inline code span is one backtick longer than the longest run inside it, so page text cannot close it early. A section that would take the text past `FIX_PROMPT_MAX_CHARS` is left out with a line that says so.
+- `severeGhosts`: critical, then serious, each in ghost order; the first 10 and the total.
+- Panel: `PanelApp` passes `Ledger` two optional props (07-R4.1 allows optional props in `src/ui`): `beforeList` renders `SeverePromptControls` (the note, the button, the caption, its feedback), and `rowActions` adds `CopyPromptButton` to each `GhostRow` (through `GhostRow`'s optional `actions`), described by the row's heading as "Show on page" is. The address is the Report target's name. `useCopyPrompt` calls `navigator.clipboard.writeText` inside the click (U19), announces `COPIED_TEXT` on success, and keeps one outcome (audit, button, ok, text) so the button that copied shows it; a later copy wins over an earlier one still pending. No storage, no message to the page, no request.
+
 ### Constants (`src/core/constants.ts`)
-`EXT_AUDIT_TIMEOUT_MS = 30_000`, `EXT_PING_WAIT_MS = 500` (axe-core's default, written out), `EXT_FRAME_WAIT_MS = 10_000` (axe-core's default is 60 s, longer than the whole timeout), `LIVE_DEBOUNCE_MS = 1_000` and `LIVE_MIN_INTERVAL_MS = 5_000` [STRETCH]; `OVERLAY_TAG = 'ghost-hunt-overlay'`, `PANEL_PORT_NAME = 'ghost-hunt-panel'`, `CONTENT_MESSAGE_SOURCE = 'ghost-hunt-content'`, `EXTENSION_PERMISSIONS`, `RESTRICTED_SCHEMES`, `RESTRICTED_STORES`, `OVERLAY_RING_COLORS = ['#FFFFFF', '#05070B']` (20.16:1 with each other), `OVERLAY_CHIP_COLORS = { fg: '#EEF0F3', bg: '#0C1118' }` (16.59:1); for Requirement 15 (added 2026-12-04, in `src/extension/constants.ts`): `OVERLAY_RING_PX = 2` (moved from `overlay.ts`), `OVERLAY_MARKER_GAP_PX = 2` and `OVERLAY_GLYPH_MIN_LINE_PX = 1.25`. The times are starting values, to be tuned with measurements on large pages. The colors equal the brand v2 tokens in `tokens.css` (`--focus`, `--bg-0`, `--text-primary` and `--surface-panel`; PR #16 made `--bg-0` darker, which kept Property 6 true); a unit test reads `tokens.css` and fails when they drift. (Changed on 2026-12-04 from `#0B0A12`, 19.69:1 and `#EDE9F7` on `#14121F`, 15.49:1: `docs/SPEC_CHANGES.md`.)
+`EXT_AUDIT_TIMEOUT_MS = 30_000`, `EXT_PING_WAIT_MS = 500` (axe-core's default, written out), `EXT_FRAME_WAIT_MS = 10_000` (axe-core's default is 60 s, longer than the whole timeout), `LIVE_DEBOUNCE_MS = 1_000` and `LIVE_MIN_INTERVAL_MS = 5_000` [STRETCH]; `OVERLAY_TAG = 'ghost-hunt-overlay'`, `PANEL_PORT_NAME = 'ghost-hunt-panel'`, `CONTENT_MESSAGE_SOURCE = 'ghost-hunt-content'`, `EXTENSION_PERMISSIONS`, `RESTRICTED_SCHEMES`, `RESTRICTED_STORES`, `OVERLAY_RING_COLORS = ['#FFFFFF', '#05070B']` (20.16:1 with each other), `OVERLAY_CHIP_COLORS = { fg: '#EEF0F3', bg: '#0C1118' }` (16.59:1); for Requirement 15 (added 2026-12-04, in `src/extension/constants.ts`): `OVERLAY_RING_PX = 2` (moved from `overlay.ts`), `OVERLAY_MARKER_GAP_PX = 2` and `OVERLAY_GLYPH_MIN_LINE_PX = 1.25`; for Requirement 16: `FIX_PROMPT_MAX_GHOSTS = 10` and `FIX_PROMPT_MAX_CHARS = 30_000`. The times are starting values, to be tuned with measurements on large pages. The colors equal the brand v2 tokens in `tokens.css` (`--focus`, `--bg-0`, `--text-primary` and `--surface-panel`; PR #16 made `--bg-0` darker, which kept Property 6 true); a unit test reads `tokens.css` and fails when they drift. (Changed on 2026-12-04 from `#0B0A12`, 19.69:1 and `#EDE9F7` on `#14121F`, 15.49:1: `docs/SPEC_CHANGES.md`.)
 
 ## Data Models
 `PanelToContent`, `ContentToPanel`, `TabClass`, `OverlayModel`, `LiveState` and `BundleFile` above. Reports are spec 01's `Report`, unchanged; for a live page `target` is `{ name: 'https://example.com/shop/cart', width: 1366 }`.
@@ -339,6 +351,10 @@ Example-based over two real builds: `checkReleaseBundle` returns no problem for 
 [STRETCH property.] *For any* markers from `layoutMarkers` and page size, `spreadMarkers` keeps the markers, their order and every field but the center; puts every center on a whole pixel; puts every ringed box that fits in the page inside it; gives the same result for equal input in new objects (so a second audit of the same page gives the same places); and, when the page has room, leaves at least `OVERLAY_MARKER_GAP_PX` between every two ringed boxes. "The page has room" means: for each marker, the whole-pixel centers that keep its box in the page outnumber the centers the earlier markers can block, `(outer_i + outer_j + 2 * gap - 1)^2` for each earlier marker j. That is a sufficient condition, and the property is also run on 60 to 120 ghosts on one spot of a big page, where it always holds.
 **Validates: Requirements 15.2, 15.3, 15.4**
 
+### Property 18: The fix prompt names the page without its query and stays under the cap
+[STRETCH property.] *For any* page address (with queries, fragments and user info, other schemes and junk), ghosts (fields of any length and content, backtick runs included) and count chosen from, `fixPromptText` returns at most `FIX_PROMPT_MAX_CHARS` code units; the same text for equal input; text that ends with `FIX_PROMPT_CLOSING`; at most `FIX_PROMPT_MAX_GHOSTS` ghost sections; no control or bidi character and no lone surrogate; a first line holding `promptAddress(href)`, which is `reportTarget`'s name for an address with an origin; and none of the address's query or fragment.
+**Validates: Requirements 16.1, 16.2, 16.4**
+
 ## Error Handling
 | Situation | Code | What the user sees | Behavior |
 |---|---|---|---|
@@ -356,6 +372,7 @@ Example-based over two real builds: `checkReleaseBundle` returns no problem for 
 | Port disconnects (page replaced, reload) | n/a | Requirement 1.5 text | Results cleared |
 | "Show on page" for a removed element | n/a | "This element is no longer on the page. Haunt again to refresh the list." | Row stays |
 | Message from another port, stale Run id or bad schema | `IGNORED` | nothing | Dropped silently |
+| [STRETCH] "Copy fix prompt" refused by the clipboard (07-R16.3) | n/a | "Copy failed. The browser did not let Ghost Hunt write to the clipboard. Select the prompt below and copy it by hand." with the prompt in a read-only text box | Nothing else changes; a later copy can work |
 | [STRETCH] Clipboard write refused | n/a | "Copy failed. Select the fix text and copy it by hand." with the text shown | Text stays visible |
 | [STRETCH] Preview target no longer unique | n/a | the spec 03 reason, for example "Selector matches 3 elements, so no automatic edit" | Nothing changed |
 Errors are values (`Result`), never thrown across the pure modules. Error text goes to the panel's `role="alert"` region.
@@ -383,7 +400,7 @@ Nobody on this project has measured these in a browser yet. Each one is unverifi
 | U16 | A port from `chrome.tabs.connect(tabId, { frameId: 0 })` reaches the top frame's Content script, both ways, and no page script or other extension can post on it | S1 | none |
 | U17 | The port disconnects in the Content script when the side panel closes and when the page is replaced | S7 (extra, panel page as a tab) | M2 |
 | U18 | A Blob download through `<a download>` works from the side panel page | S6 (extra, panel page as a tab) | M2 |
-| U19 | `navigator.clipboard.writeText` works in the side panel after a click, without the `clipboardWrite` permission | not measured | task 10 |
+| U19 | `navigator.clipboard.writeText` works in the side panel after a click, without the `clipboardWrite` permission | not measured | task 14 e2e, panel page as a tab (`docs/EXTENSION_LOG.md`); the real side panel: M2 |
 | U20 | A `MutationObserver` in the isolated world sees the page's DOM changes | not measured | task 9 |
 | U21 | `visibilitychange`, `document.visibilityState` and `pagehide` in the Content script follow the tab | not measured | task 9 |
 | U22 | The aria-hidden host with a closed shadow root under `<html>` leaves Playwright's aria snapshot and axe-core's results unchanged | S2 (partly) | task 3 e2e |
@@ -407,7 +424,7 @@ Nobody on this project has measured these in a browser yet. Each one is unverifi
 | U40 | The README's Load unpacked steps match the current Chrome and Edge extension pages | not measured | M5 |
 
 ## Testing Strategy
-- **Property tests** (fast-check, default `numRuns` 200; 1000 for Properties 2 and 3, the trust and privacy boundary; `FC_NUM_RUNS` replaces every count as in spec 01): Properties 2 to 7, 9, 10 and, with their stretch code, 13 to 17. Properties 1, 8, 11 and 12 are example-based tests over real files.
+- **Property tests** (fast-check, default `numRuns` 200; 1000 for Properties 2 and 3, the trust and privacy boundary; `FC_NUM_RUNS` replaces every count as in spec 01): Properties 2 to 7, 9, 10 and, with their stretch code, 13 to 18. Properties 1, 8, 11 and 12 are example-based tests over real files.
 - **Unit tests**: `reportTarget` cases (`http://user:pw@localhost:3000/a/b?x=1#y` gives `http://localhost:3000/a/b`), `classifyTab` table (each scheme and store, an IPv6 host, `about:blank`), the overlay colors against `tokens.css`, `PanelSeance` and the panel states rendered with `createRoot` and `act` as `tests/ui` does (no new testing library) and a fake port, the zip writer (entries, CRC, fixed timestamps, two builds byte-identical).
 - **E2E** (`tests/e2e/extension/`, a Playwright project `extension` with a persistent context and the e2e build; the existing `chromium` project ignores the folder): the spike test; haunting a fixture (the Cursed Bakery demo served on `127.0.0.1`) gives `image-alt` and `color-contrast` ghosts in the panel; the page's aria snapshot is the same before and after the markers are drawn, and a second audit gives the same ids; "Show on page" scrolls without moving focus; a page that serves its content only with a session cookie set by the test is audited and the Extension makes no request (Requirement 1.6); the request recorder sees no request from the Extension during haunt, show, filter and download; strict-CSP, frames and shadow-root fixtures; restricted and not-HTML states; panel self-audit in four states; keyboard-only flow; reduced motion.
 - **Manual** (`docs/MANUAL_EXTENSION_CHECK.md`, written by task 7, run and recorded by a human): M1 toolbar click and shortcut, Grant, panel opens, audit runs, URL shown; M2 tab switching, closing the panel removes the markers, a download from the real side panel; M3 navigation needs a new click; M4 `chrome://extensions`, the Web Store, a PDF, a `file:` page with and without file access; M5 Edge, and the README install steps as written. Plus the screen reader pass of Requirement 8.7.
@@ -429,3 +446,4 @@ Nobody on this project has measured these in a browser yet. Each one is unverifi
 | 13 Live polish [STRETCH] | 16 | e2e: live summary text |
 | 14 Backend [STRETCH] | none | not testable automatically: no backend exists; Property 1 and the request recorder keep the MVP free of one |
 | 15 Markers you can tell apart [STRETCH] | 5, 17 | e2e (`markerShapes.spec.ts`): ten species give ten different glyph pictures at the minor size; a list of six small links and a row of five 10 px dots give markers that do not overlap, inside the page, in the same places on a second audit |
+| 16 Copy fix prompt [STRETCH] | 18 | unit: the panel's buttons, "Copied", the refusal and its text box, with a fake clipboard; e2e (`copyPrompt.spec.ts`): both buttons, read back by pasting into another tab, no request; the refusal state; panel axe, 320 px, 200% text and keyboard-only flow include the copy controls |
