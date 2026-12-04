@@ -68,7 +68,7 @@ Not measured by this spike: U10, U19 to U21, U23 to U28, U32, U33, U35 to U37, U
 
 ## Audit of a real tab (tasks 2.6 and 2.9)
 
-Fri 4 Dec 2026, about 01:20 to 01:40 UTC, branch `feat/ext-audit` (on top of `feat/ext-skeleton`), by Kiro in the cloud sandbox. Same browser and flags as the spike. `npx playwright test --project=extension` ran `extension-setup`, the 10 spike tests and the 7 tests of `tests/e2e/extension/audit.spec.ts`: 17 passed (20.8 s). In these tests the real panel (`panel.html?tab=<id>` opened as a page of the context) injects `axe.min.js` and the real `content.js` and shows the Ledger; nothing stands in for the content script. The values below are copied from the `[audit ...]` lines.
+Fri 4 Dec 2026, about 01:20 to 01:40 UTC, branch `feat/ext-audit` (on top of `feat/ext-skeleton`), by Kiro in the cloud sandbox. Same browser and flags as the spike. `npx playwright test --project=extension` ran `extension-setup`, the 10 spike tests and the 6 tests of `tests/e2e/extension/audit.spec.ts`: 17 passed (20.8 s). `npm run test:e2e` (all projects) afterwards: 208 passed, 20 skipped (the `SAVE_SCREENSHOTS`-gated media tests of `main`), 3.1 min. In these tests the real panel (`panel.html?tab=<id>` opened as a page of the context) injects `axe.min.js` and the real `content.js` and shows the Ledger; nothing stands in for the content script. The values below are copied from the `[audit ...]` lines.
 
 | Test | What was measured |
 |---|---|
