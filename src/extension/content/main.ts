@@ -1,20 +1,28 @@
 // The Content script's entry (spec 07 design.md, "main.ts"). The side panel injects it as
 // content.js right after axe.min.js, with chrome.scripting.executeScript({ files }), into every
 // frame it can reach. It runs in the extension's isolated world of the page: it listens for the
-// panel's port, audits the page with axe-core once at a time, and answers with the payload the
-// Report needs (Property 2). The element map stays here, for the Overlay and "Show on page"
-// (spec 07 task 3.4); nothing in this file makes a network request or reads page storage.
+// panel's port, audits the page with axe-core once at a time, answers with the payload the Report
+// needs (Property 2), and draws the ghosts in the Overlay. The panel drives the Overlay with
+// `filters`, `show` and `clear`; the Content script answers with `shown` and the `overlay` counts.
+// Nothing in this file makes a network request or reads page storage.
 // First, so zod never tries eval in the page's isolated world, where it is blocked as well
 // (measured: "EvalError ... 'unsafe-eval' is not an allowed source"); see zodConfig.ts.
 import '../panel/zodConfig';
-import type { Rect } from '../../core/types';
+import { mapResults } from '../../core/ghosts';
+import type { Ghost } from '../../core/types';
+import { NO_FILTERS } from '../../ui/state/filters';
 import {
   CONTENT_MESSAGE_SOURCE,
   EXT_MESSAGE_MAX,
   OVERLAY_TAG,
   PANEL_PORT_NAME,
 } from '../constants';
-import { PanelToContentSchema, type ContentErrorCode, type ContentToPanel } from '../messages';
+import {
+  PanelToContentSchema,
+  type ContentErrorCode,
+  type ContentToPanel,
+  type PanelToContent,
+} from '../messages';
 import { reportTarget } from '../tabTarget';
 import {
   AXE_CONTEXT,
@@ -24,6 +32,14 @@ import {
   type AuditOutput,
   type AxeLikeRule,
 } from './audit';
+import {
+  createOverlay,
+  measureElement,
+  removeOnDisconnect,
+  type DisconnectSource,
+  type Overlay,
+  type OverlayCounts,
+} from './overlay';
 
 /** What this script uses of the axe-core that axe.min.js defines in the same isolated world. */
 interface InjectedAxe {
@@ -47,12 +63,51 @@ const BUSY_MESSAGE = 'An audit of this page is already running.';
 const NO_AXE_MESSAGE = 'axe-core is not loaded in this page.';
 const NO_ADDRESS_MESSAGE = 'The address of this page could not be read.';
 
-/** What the script keeps between messages: the panel's port, and the last audit's elements. */
-const session: { port: chrome.runtime.Port | null; elements: AuditOutput['elements'] } = {
+const NO_COUNTS: OverlayCounts = { drawn: 0, hiddenByCap: 0, unpositioned: 0 };
+
+/** What the script keeps between messages, for the panel's current port. */
+interface Session {
+  /** The panel's port. A newer port replaces an older one, whose messages are then ignored. */
+  port: chrome.runtime.Port | null;
+  /** The Run id of the last `haunt` on the port; every answer on it carries this id. */
+  runId: string;
+  /**
+   * The Run id of the audit whose markers may still be drawn when it ends: the last `haunt`'s,
+   * until a newer `haunt` or a `clear` comes. The panel ignores the result of any other audit.
+   */
+  pending: string | null;
+  /** The last drawn audit's ghosts and elements, so "Show on page" can draw them after a Clear. */
+  ghosts: readonly Ghost[];
+  elements: AuditOutput['elements'];
+  /** True from a `clear` until the markers are drawn again. */
+  cleared: boolean;
+  /** The counts last sent for `runId`; unchanged counts are not sent again. */
+  sent: OverlayCounts | null;
+}
+
+const session: Session = {
   port: null,
+  runId: '',
+  pending: null,
+  ghosts: [],
   elements: new Map(),
+  cleared: false,
+  sent: null,
 };
+/** The port that connected last. Only its disconnect removes the Overlay (design.md, step 8). */
+let latestPort: chrome.runtime.Port | null = null;
 const busy = createBusyFlag();
+
+/** A session for `port` (or none) that has not audited yet. */
+function resetSession(port: chrome.runtime.Port | null): void {
+  session.port = port;
+  session.runId = '';
+  session.pending = null;
+  session.ghosts = [];
+  session.elements = new Map();
+  session.cleared = false;
+  session.sent = null;
+}
 
 /**
  * An HTML document: an HTML content type and an HTML `<html>` root (07-R7.4). The browser lets
@@ -76,17 +131,6 @@ function injectedAxe(): InjectedAxe | null {
   return typeof run === 'function' && typeof version === 'string'
     ? (candidate as InjectedAxe)
     : null;
-}
-
-/** The element's box in page px: its viewport rectangle plus the scroll offset. */
-function measure(element: Element): Rect {
-  const r = element.getBoundingClientRect();
-  return {
-    x: r.left + window.scrollX,
-    y: r.top + window.scrollY,
-    width: r.width,
-    height: r.height,
-  };
 }
 
 /** The page's height as runner.js measures it: the larger of the root's and the body's. */
@@ -117,6 +161,25 @@ function postError(
   post(port, { source: CONTENT_MESSAGE_SOURCE, runId, type: 'error', code, message });
 }
 
+const sameCounts = (a: OverlayCounts, b: OverlayCounts): boolean =>
+  a.drawn === b.drawn && a.hiddenByCap === b.hiddenByCap && a.unpositioned === b.unpositioned;
+
+/**
+ * The `overlay` message (07-R3.11): how many markers are on the page, how many the cap left out
+ * and how many ghosts have no position. Sent on the session's port when the counts change, and
+ * always after a new audit is drawn (`force`), since the panel starts each audit without them.
+ */
+function sendCounts(port: chrome.runtime.Port, counts: OverlayCounts, force = false): void {
+  if (session.port !== port || session.runId === '') return;
+  if (!force && session.sent !== null && sameCounts(session.sent, counts)) return;
+  session.sent = { ...counts };
+  post(port, { source: CONTENT_MESSAGE_SOURCE, runId: session.runId, type: 'overlay', ...counts });
+}
+
+/** True while the audit `runId` started on `port` may still draw its markers. */
+const mayDraw = (port: chrome.runtime.Port, runId: string): boolean =>
+  session.port === port && session.pending === runId;
+
 /** One audit: axe-core with the options of design.md, then the payload and the Report target. */
 async function audit(): Promise<{ target: { name: string; width: number }; output: AuditOutput }> {
   const axe = injectedAxe();
@@ -131,34 +194,68 @@ async function audit(): Promise<{ target: { name: string; width: number }; outpu
       violations: results.violations,
       incomplete: results.incomplete,
     },
-    measure,
+    // The Overlay measures with the same function when it re-measures (07-R3.7).
+    measureElement,
   );
   return { target: target.value, output };
 }
 
 /**
+ * A new audit's markers replace the earlier ones (07-R3.9), with no filter and no selection, as
+ * the panel's Ledger starts each audit. The ghosts come from spec 01's mapResults on the payload
+ * that is sent, so the ids are the ones the panel lists (07-R2.5, Property 4).
+ */
+function drawAudit(overlay: Overlay, output: AuditOutput): OverlayCounts {
+  const { ghosts } = mapResults(output.payload);
+  session.ghosts = ghosts;
+  session.elements = output.elements;
+  session.cleared = false;
+  // Clear first, so the old markers go without measuring their elements again; then no filter.
+  overlay.clear();
+  overlay.setFilters({ ...NO_FILTERS });
+  return overlay.setGhosts(ghosts, output.elements);
+}
+
+/**
  * Answers one `haunt` on the port it came on: NOT_HTML for a document that is not HTML, BUSY
  * while another audit runs (07-R2.6), AXE_FAILED when axe-core fails (07-R7.5), else the result.
+ * Only the latest request's audit draws markers: one that a newer `haunt` or a `clear` overtook
+ * (the panel timed out or answered BUSY) still sends its result, which the panel ignores, and
+ * leaves the page as it is.
  */
-async function haunt(port: chrome.runtime.Port, runId: string): Promise<void> {
+async function haunt(port: chrome.runtime.Port, runId: string, overlay: Overlay): Promise<void> {
+  session.runId = runId;
+  session.pending = null;
+  session.sent = null;
   if (!isHtmlDocument(document)) {
     postError(port, runId, 'NOT_HTML', NOT_HTML_MESSAGE);
     return;
   }
   let outcome: Awaited<ReturnType<typeof audit>>;
   try {
-    const ran = await busy.run(audit);
+    const ran = await busy.run(() => {
+      session.pending = runId;
+      return audit();
+    });
     if (!ran.ok) {
       postError(port, runId, 'BUSY', BUSY_MESSAGE);
       return;
     }
     outcome = ran.value;
   } catch (error) {
-    if (session.port === port) session.elements = new Map();
+    if (mayDraw(port, runId)) {
+      // 07-R7.5: the ghosts in the panel and the markers on the page are cleared.
+      session.pending = null;
+      session.ghosts = [];
+      session.elements = new Map();
+      overlay.clear();
+    }
     postError(port, runId, 'AXE_FAILED', errorText(error));
     return;
   }
-  if (session.port === port) session.elements = outcome.output.elements;
+  const draws = mayDraw(port, runId);
+  const counts = draws ? drawAudit(overlay, outcome.output) : null;
+  if (draws) session.pending = null;
   post(port, {
     source: CONTENT_MESSAGE_SOURCE,
     runId,
@@ -166,27 +263,93 @@ async function haunt(port: chrome.runtime.Port, runId: string): Promise<void> {
     target: outcome.target,
     payload: outcome.output.payload,
   });
+  // 07-R3.11: after drawing, the count of markers.
+  if (counts !== null) sendCounts(port, counts, true);
+}
+
+/**
+ * "Show on page" (07-R3.6): scrolls the ghost's element into view and draws its chip, without
+ * touching focus, and answers `shown`; `ok: false` when the element is no longer in the page.
+ * After "Clear ghosts from the page" the last audit's markers are drawn again first.
+ */
+function show(
+  port: chrome.runtime.Port,
+  ghostId: string,
+  reducedMotion: boolean,
+  overlay: Overlay,
+): void {
+  if (session.cleared && session.ghosts.length > 0) {
+    session.cleared = false;
+    sendCounts(port, overlay.setGhosts(session.ghosts, session.elements));
+  }
+  const ok = overlay.show(ghostId, reducedMotion);
+  post(port, { source: CONTENT_MESSAGE_SOURCE, runId: session.runId, type: 'shown', ghostId, ok });
+}
+
+/**
+ * "Clear ghosts from the page" (07-R3.9): every marker goes at once. The panel also sends it when
+ * it gives up on an audit (a timeout), so an audit still running draws nothing when it ends.
+ */
+function clear(port: chrome.runtime.Port, overlay: Overlay): void {
+  session.pending = null;
+  session.cleared = true;
+  overlay.clear();
+  sendCounts(port, NO_COUNTS);
+}
+
+function onMessage(port: chrome.runtime.Port, message: PanelToContent, overlay: Overlay): void {
+  switch (message.type) {
+    case 'haunt':
+      void haunt(port, message.runId, overlay);
+      return;
+    case 'filters':
+      // 07-R4.4: the Ledger's filters apply to the markers too.
+      sendCounts(port, overlay.setFilters(message.filters));
+      return;
+    case 'show':
+      show(port, message.ghostId, message.reducedMotion, overlay);
+      return;
+    case 'clear':
+      clear(port, overlay);
+      return;
+  }
+}
+
+/**
+ * The disconnect of `port`, heard only while no newer panel port has connected: a newer port has
+ * taken the Overlay over, so the older one's close must not remove it.
+ */
+function whileLatest(port: chrome.runtime.Port): DisconnectSource {
+  return {
+    onDisconnect: {
+      addListener(listener) {
+        port.onDisconnect.addListener(() => {
+          if (latestPort === port) listener();
+        });
+      },
+    },
+  };
 }
 
 /**
  * The panel's port: the name PANEL_PORT_NAME, opened by this extension. A newer port replaces an
  * older one, whose messages are then ignored. Messages that fail PanelToContentSchema are ignored.
+ * When the port disconnects (the panel closed), the Overlay host goes too (07-R3.9, spike S7).
  */
-function onConnect(port: chrome.runtime.Port): void {
+function onConnect(port: chrome.runtime.Port, overlay: Overlay): void {
   if (port.name !== PANEL_PORT_NAME || port.sender?.id !== chrome.runtime.id) return;
-  session.port = port;
-  session.elements = new Map();
+  latestPort = port;
+  // The new panel audits at once; the old markers stay until its result replaces them (07-R3.9).
+  resetSession(port);
+  removeOnDisconnect(overlay, whileLatest(port));
   port.onMessage.addListener((data: unknown) => {
     if (session.port !== port) return;
     const parsed = PanelToContentSchema.safeParse(data);
     if (!parsed.success) return;
-    if (parsed.data.type === 'haunt') void haunt(port, parsed.data.runId);
-    // 'filters', 'show' and 'clear' drive the Overlay (spec 07 task 3.4).
+    onMessage(port, parsed.data, overlay);
   });
   port.onDisconnect.addListener(() => {
-    if (session.port !== port) return;
-    session.port = null;
-    session.elements = new Map();
+    if (session.port === port) resetSession(null);
   });
 }
 
@@ -194,11 +357,23 @@ function start(): void {
   // Sub-frames only need axe-core, which answers the top frame's frame ping itself (spike S4).
   if (window !== window.top) return;
   const scope = globalThis as Record<string, unknown>;
+  // A second injection into the same world (the panel injects again after a disconnect) keeps
+  // the first instance, its listener and its Overlay.
   if (scope[GUARD] === true) return;
   scope[GUARD] = true;
-  // An Overlay host left by an earlier instance of the extension (07 design.md, "main.ts").
+  // A host this instance did not make was left by an earlier instance of the extension (07
+  // design.md, "main.ts"). Its closed shadow root is out of this instance's reach, so it goes
+  // before anything else; the Overlay also replaces any host it finds when it first draws.
   for (const leftover of document.querySelectorAll(OVERLAY_TAG)) leftover.remove();
-  chrome.runtime.onConnect.addListener(onConnect);
+  const overlay = createOverlay(document, {
+    // A re-measure changed the counts (an element left the page, say).
+    onCounts: (counts) => {
+      if (session.port !== null) sendCounts(session.port, counts);
+    },
+  });
+  chrome.runtime.onConnect.addListener((port) => {
+    onConnect(port, overlay);
+  });
 }
 
 start();

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { SPECIES } from '../../core/constants';
 import type { Species } from '../../core/types';
+import { GHOST } from './ghostPath';
 import { glyphId } from './glyphId';
 
 /**
@@ -19,11 +20,11 @@ const LINE = {
 } as const;
 
 /**
- * The shared silhouette: a domed head and a hem of three scallops, 17 units wide. Exported so the
- * extension's Overlay draws the same ghost (spec 07 task 3.4).
+ * The shared silhouette lives in ghostPath.ts, a plain module the extension's Overlay imports
+ * without React (spec 07 task 3.4). Re-exported here for the modules that still import it from
+ * this file.
  */
-export const GHOST =
-  'M16 3.5C11 3.5 7.5 7.4 7.5 12.4V27.5L10.33 25.25L13.17 27.5L16 25.25L18.83 27.5L21.67 25.25L24.5 27.5V12.4C24.5 7.4 21 3.5 16 3.5Z';
+export { GHOST };
 
 function Eyes(props: { y?: number; left?: number; right?: number; r?: number }) {
   const { y = 13, left = 12.75, right = 19.25, r = 1.6 } = props;

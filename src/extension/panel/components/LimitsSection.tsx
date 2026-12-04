@@ -4,7 +4,7 @@ import { LIMITS } from '../../limitsText';
 /**
  * "What Ghost Hunt can't do" for the side panel's footer (spec 07 R4.2, R9.1): every line of
  * LIMITS, as React text only. Built like PrivacySection: the heading outside, the list in a
- * disclosure. Not wired into PanelApp here: the panel's owner adds it to the footer.
+ * disclosure. PanelApp renders it in the panel's footer, after PrivacySection.
  */
 export function LimitsSection() {
   const headingId = useId();
