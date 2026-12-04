@@ -86,6 +86,36 @@ Also measured, with throwaway tests that are not committed:
 
 Not measured: the real toolbar click and Grant, the real side panel container, and whether Haunt again works under the Grant (U6). Every test above used the e2e host permission.
 
+## Build hardening (proposals 9 and 14)
+
+Fri 4 Dec 2026, about 04:10 to 04:30 UTC, branch `feat/ext-hardening` (from `main` at 0cd33b9), by Kiro in the cloud sandbox. Node 22.23.4, esbuild 0.28.2, Vite 8.4.0.
+
+- `scripts/build-ext.mjs` bundles `background.js` and `content.js` with `SCRIPT_BUILD_OPTIONS` from `src/extension/release.ts`: `minify: true` and `define: { 'process.env.NODE_ENV': '"production"' }`, plus the e2e flag as before. The panel was already a minified production build (Vite, with `NODE_ENV=production` set at the top of the script).
+- `content.js` is required. With `src/extension/content/main.ts` deleted (in a scratch worktree, not in this tree), the build printed "build-ext: src/extension/content/main.ts is missing, so there is no content.js to build (spec 07 task 2.6)", exited 1 and wrote no zip.
+- Each build prints the raw and gzip sizes (`node:zlib` `gzipSync`, level 9) of `content.js`, `background.js`, `panel.html`, every file in `assets/` and, for the release, the zip.
+
+Release build, in bytes, raw / gzip level 9. "Before" is `main` at 0cd33b9, built in this tree with its own `build-ext.mjs`.
+
+| File | Before | After |
+|---|---|---|
+| `content.js` | 742,696 / 121,196 | 393,008 / 95,212 |
+| `background.js` | 399 / 264 | 205 / 173 |
+| `panel.html` | 561 / 341 | unchanged |
+| `assets/panel-DmPgAKEY.js` | 267,619 / 82,336 | unchanged |
+| `assets/panel-B69jV_-_.css` | 33,704 / 7,136 | unchanged |
+| the four font files | 97,436 raw in all | unchanged |
+| `dist-ext.zip` | 503,277, sha256 `f92c146b…` | 477,202, sha256 `7fabcbb0…` |
+
+`content.js` is still mostly zod (proposal 19).
+
+The release check after the change:
+
+- It passes on the release build. Property 12 (`tests/extension/releaseBuilds.test.ts`) still finds the host permission and the "(e2e)" name in the e2e build, the two builds' other files are byte-identical, and two release builds give byte-identical zips.
+- It can still fail after minifying. A unit test bundles code holding `onMessageExternal`, `onConnectExternal`, the e2e host (imported from `manifest.ts`) and a `__GHOST_HUNT_E2E__` read that the define does not reach, with `SCRIPT_BUILD_OPTIONS`; `checkReleaseBundle` reports all four. In a scratch worktree, a planted `chrome.runtime.onMessageExternal.addListener(() => true)` in `background.ts` made `node scripts/build-ext.mjs` exit 1 with "background.js contains onMessageExternal" and no zip.
+- React's development build cannot ship. A unit test bundles `react/jsx-runtime` and `react-dom/client` with `SCRIPT_BUILD_OPTIONS` and finds no "Each child in a list should have a unique" (a warning only React's development builds contain); with `NODE_ENV` "development" the text is there (positive control). A build test checks every script of the release build for that text, for `process.env.NODE_ENV` and for esbuild's unminified module comments. Setting `minify: false` and an empty define by hand failed 4 tests.
+- Also seen: `main`'s unminified `content.js` depended on the checkout path. Built in a worktree whose `node_modules` is a symlink to this tree's, it was 744,501 bytes and the zip had another sha256 (`3ffcb029…`), because esbuild writes each module's path in a comment. The minified build gave sha256 `7fabcbb0…` in both places.
+- `npx playwright test --project=extension`: 25 passed with the minified scripts. The audit tests inject the real `content.js`.
+
 ## Proposals
 
 Changes the spike suggests. Specs and steering are not edited from this branch; each item is for the owner and the integration task.
@@ -111,6 +141,10 @@ Done on `feat/ext-audit`: proposal 1 (`content/main.ts` answers `NOT_HTML` from 
 16. **Shared components (07-R4.1).** Two optional props were added in `src/ui`, with no change for the web app: `Ledger` takes `downloadNote` (rendered after the download buttons, for proposal 10), and `HauntButton` takes `disabled` (sets `aria-disabled="true"`, so the button keeps focus while an audit runs, 07-R2.7).
 17. **Left for task 3.4.** "Show on page" in the panel does nothing yet, a filter change is not sent to the page, and there is no "Clear ghosts from the page" or marker count: they need the Overlay. The content script keeps the element map for them and ignores `filters`, `show` and `clear` until then.
 18. **Injection failures before task 5.1.** Until `classifyInjectionError` exists, the panel says "Ghost Hunt could not run on this page." with the browser's message and "Click the Ghost Hunt button in the toolbar again, or reload the page.", or the file-access text of R7.2 for a `file:` tab (`panel/state/panelText.ts`). A port that disconnects at once (no content script listening) is shown as a page change; this case was not observed.
+
+Done on `feat/ext-hardening`: proposal 14's minify and proposal 9's "make `content.js` required" (section "Build hardening" above). Not done: `zod/mini` (proposal 19).
+
+19. **zod in `content.js`.** After minifying, `content.js` is 393,008 bytes, and most of it is zod: `messages.ts` imports `{ z } from 'zod'`, which keeps the whole namespace. As a stand-in (not the real `messages.ts`), one small object schema bundled with `SCRIPT_BUILD_OPTIONS` came to 453,957 bytes with `import { z } from 'zod'` and 15,173 bytes with `zod/mini`. Proposal: `messages.ts` (and `RunnerPayloadSchema`, if it is bundled through it) moves to `zod/mini`, and Properties 2 and 3 confirm that nothing else changes. `messages.ts` belongs to the parallel session.
 
 ## Gate decision
 

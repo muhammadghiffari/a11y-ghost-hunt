@@ -9,10 +9,14 @@
 //
 // The e2e build is the release build plus the test host's permission and " (e2e)" in its name
 // (src/extension/manifest.ts). Every other file is the same, byte for byte (Property 12).
+// background.js and content.js are minified production builds (SCRIPT_BUILD_OPTIONS in
+// release.ts), and the build fails without src/extension/content/main.ts. Each build prints the
+// raw and gzip sizes of the scripts, the panel's files and the zip.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { build as esbuild } from 'esbuild';
 
 // Before Vite loads: a production build (React's production bundle) whoever calls this script,
@@ -59,9 +63,15 @@ const tools = await esbuild({
   write: false,
   logLevel: 'warning',
 });
-const { buildManifest, checkReleaseBundle, zipFiles } = await import(
+const { SCRIPT_BUILD_OPTIONS, buildManifest, checkReleaseBundle, zipFiles } = await import(
   `data:text/javascript;base64,${Buffer.from(tools.outputFiles[0].contents).toString('base64')}`
 );
+
+// content.js is required: an extension without it cannot audit, so there is nothing to ship.
+const contentEntry = join(root, 'src', 'extension', 'content', 'main.ts');
+if (!existsSync(contentEntry)) {
+  fail(`${rel(contentEntry)} is missing, so there is no content.js to build (spec 07 task 2.6)`);
+}
 
 // ---- clean ----
 rmSync(out, { recursive: true, force: true });
@@ -88,17 +98,15 @@ const panelOutput = await viteBuild({
 });
 
 // ---- 2. the service worker and the content script, with esbuild ----
-// __GHOST_HUNT_E2E__ is 'true' only in the e2e build. No code reads it (spike S3: the host
-// permission is enough), and the release check fails a file that still names it.
+// SCRIPT_BUILD_OPTIONS (release.ts): minified, with process.env.NODE_ENV "production", so React's
+// development build never ships. __GHOST_HUNT_E2E__ is 'true' only in the e2e build. No code
+// reads it (spike S3: the host permission is enough), and the release check fails a file that
+// still names it.
 const scriptOptions = {
-  bundle: true,
-  platform: 'browser',
-  target: 'chrome116',
-  charset: 'utf8',
-  legalComments: 'none',
+  ...SCRIPT_BUILD_OPTIONS,
   logLevel: 'warning',
   metafile: true,
-  define: { __GHOST_HUNT_E2E__: e2e ? 'true' : 'false' },
+  define: { ...SCRIPT_BUILD_OPTIONS.define, __GHOST_HUNT_E2E__: e2e ? 'true' : 'false' },
 };
 const scripts = [
   await esbuild({
@@ -107,20 +115,13 @@ const scripts = [
     outfile: join(out, 'background.js'),
     format: 'esm',
   }),
+  await esbuild({
+    ...scriptOptions,
+    entryPoints: [contentEntry],
+    outfile: join(out, 'content.js'),
+    format: 'iife',
+  }),
 ];
-const contentEntry = join(root, 'src', 'extension', 'content', 'main.ts');
-if (existsSync(contentEntry)) {
-  scripts.push(
-    await esbuild({
-      ...scriptOptions,
-      entryPoints: [contentEntry],
-      outfile: join(out, 'content.js'),
-      format: 'iife',
-    }),
-  );
-} else {
-  console.log('build-ext: no src/extension/content/main.ts yet (spec 07 task 2.6), so no content.js');
-}
 
 // ---- 3. axe-core, NOTICES.txt and LICENSE ----
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -211,7 +212,26 @@ function listFiles(dir, prefix = '') {
 }
 const files = listFiles(out);
 
+// ---- sizes: the scripts, the panel's files and the zip, raw and gzip -9 (printed only) ----
+const sizeRows = [
+  'content.js',
+  'background.js',
+  'panel.html',
+  ...files.filter((path) => path.startsWith('assets/')),
+].map((path) => ({ name: path, data: readFileSync(join(out, path)) }));
+
+function printSizes(rows) {
+  const width = Math.max(...rows.map((row) => row.name.length));
+  const lines = rows.map(({ name, data }) => {
+    const raw = String(data.length).padStart(9);
+    const gzip = String(gzipSync(data, { level: 9 }).length).padStart(9);
+    return `  ${name.padEnd(width)} ${raw} ${gzip}`;
+  });
+  console.log([`build-ext: sizes in bytes (raw, gzip -9)`, ...lines].join('\n'));
+}
+
 if (zipPath === null) {
+  printSizes(sizeRows);
   console.log(`build-ext: e2e build in ${rel(out)}/ (${files.length} files, not zipped)`);
 } else {
   const problems = checkReleaseBundle(
@@ -225,6 +245,7 @@ if (zipPath === null) {
   if (!zipped.ok) fail(`could not zip the build: ${JSON.stringify(zipped.error)}`);
   writeFileSync(zipPath, zipped.value);
   const sha256 = createHash('sha256').update(zipped.value).digest('hex');
+  printSizes([...sizeRows, { name: rel(zipPath), data: Buffer.from(zipped.value) }]);
   console.log(
     `build-ext: release build in ${rel(out)}/ (${files.length} files); release check passed; ` +
       `${rel(zipPath)} is ${zipped.value.length} bytes, sha256 ${sha256}`,
