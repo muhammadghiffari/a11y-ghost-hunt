@@ -53,6 +53,7 @@ export type PanelFailureCode =
   | 'INJECTION_FAILED'
   | 'NOT_HTML'
   | 'AXE_FAILED'
+  | 'BUSY'
   | 'TIMEOUT';
 
 export interface PanelFailure {
@@ -93,6 +94,18 @@ export const NOT_HTML_FAILURE: PanelFailure = {
   code: 'NOT_HTML',
   text: 'Ghost Hunt audits HTML pages only. Open a web page in this tab and click the Ghost Hunt button again.',
   retry: false,
+};
+
+/**
+ * design.md "Error Handling", BUSY: the page answered that an audit is still running. The Haunt
+ * button is disabled during the panel's own audit, so this comes after a timeout, when "Try the
+ * audit again" reaches a page whose axe-core has not finished yet (docs/EXTENSION_LOG.md,
+ * proposal 12). Said at once, with the next step (07-R7.6).
+ */
+export const BUSY_FAILURE: PanelFailure = {
+  code: 'BUSY',
+  text: 'The page is still finishing the last audit. Try again in a moment.',
+  retry: true,
 };
 
 /** 07-R2.8: no accepted result within EXT_AUDIT_TIMEOUT_MS. */

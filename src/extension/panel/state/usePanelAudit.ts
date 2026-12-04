@@ -16,6 +16,7 @@ import { classifyTab } from '../../tabTarget';
 import { chromeBrowser, type PanelBrowser, type PanelPort } from './panelBrowser';
 import {
   AUDITING_TEXT,
+  BUSY_FAILURE,
   CLEARED_TEXT,
   ELEMENT_GONE_TEXT,
   FRAMES_NOTICE,
@@ -318,9 +319,17 @@ function createController(deps: ControllerDeps): Controller {
     if (message.type === 'result') {
       if (active) onResult(message);
     } else if (message.type === 'error') {
-      // BUSY: the Content script dropped the request; nothing new (design.md, Error Handling).
-      if (!active || message.code === 'BUSY') return;
-      fail(message.code === 'NOT_HTML' ? NOT_HTML_FAILURE : axeFailedFailure(message.message));
+      if (!active) return;
+      // BUSY: the page is still running an earlier audit (one this panel gave up on after its
+      // timeout) and dropped this request, so no result is coming: say so now, with a retry,
+      // instead of waiting for a second timeout (design.md, "Error Handling").
+      fail(
+        message.code === 'BUSY'
+          ? BUSY_FAILURE
+          : message.code === 'NOT_HTML'
+            ? NOT_HTML_FAILURE
+            : axeFailedFailure(message.message),
+      );
     } else if (!active && onScreen !== null) {
       // Step 7: the page's answers, only while the result they belong to is on screen.
       if (message.type === 'overlay') {

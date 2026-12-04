@@ -2,8 +2,9 @@
 // Spec 07 task 3.4, the panel's half: how the side panel drives the markers on the page (design.md,
 // "Side panel", step 7) with a fake browser and a fake port: the filters, "Show on page", "Clear
 // ghosts from the page", the page's counts and the cap notice, and what a failed audit asks of
-// the page. The Content script's half runs in the browser (tests/e2e/extension/).
-// Validates: Requirements 2.8, 3.6, 3.8, 3.9, 3.11, 4.4, 4.5
+// the page. Spec 07 task 5.3: the BUSY row of design.md's Error Handling table. The Content
+// script's half runs in the browser (tests/e2e/extension/).
+// Validates: Requirements 2.8, 3.6, 3.8, 3.9, 3.11, 4.4, 4.5, 7.6
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -12,6 +13,7 @@ import { CONTENT_MESSAGE_SOURCE } from '../../../../src/extension/constants';
 import type { PanelToContent } from '../../../../src/extension/messages';
 import type { PanelBrowser, PanelPort } from '../../../../src/extension/panel/state/panelBrowser';
 import {
+  BUSY_FAILURE,
   CLEARED_TEXT,
   ELEMENT_GONE_TEXT,
   TIMEOUT_FAILURE,
@@ -385,5 +387,70 @@ describe('the panel drives the markers on the page (07 design.md, step 7)', () =
     await settle(60);
     expect(audit().failure).toEqual(TIMEOUT_FAILURE);
     expect(browser.port().sinceHaunt()).toEqual([{ type: 'clear' }]);
+  });
+});
+
+describe('BUSY after a timeout (design.md, "Error Handling"; spec 07 task 5.3)', () => {
+  const busy = (runId: string): unknown => ({
+    ...envelope(runId),
+    type: 'error',
+    code: 'BUSY',
+    message: 'An audit of this page is already running.',
+  });
+
+  it('says at once that the page is still finishing, with a retry, and hears the next audit', async () => {
+    const browser = new FakeBrowser();
+    act(() => {
+      root.render(<Probe options={{ browser, timeoutMs: 20, announce: () => {} }} />);
+    });
+    await settle(60);
+    expect(audit().failure).toEqual(TIMEOUT_FAILURE);
+    const port = browser.port();
+    const stale = port.runId();
+
+    // "Try the audit again" while axe-core still runs in the page: the page answers BUSY.
+    act(() => {
+      audit().haunt();
+    });
+    const retried = port.runId();
+    expect(retried).not.toBe(stale);
+    act(() => {
+      port.emit(busy(retried));
+    });
+    expect(audit().status).toBe('error');
+    expect(audit().failure).toEqual(BUSY_FAILURE);
+    expect(audit().failure?.text).toBe(
+      'The page is still finishing the last audit. Try again in a moment.',
+    );
+    expect(audit().failure?.retry).toBe(true);
+    expect(audit().busy).toBe(false);
+    // As for any failed audit, the page is asked to show no marker.
+    expect(port.sinceHaunt()).toEqual([{ type: 'clear' }]);
+
+    // The earlier audit ends in the page; neither its result nor a late one counts now.
+    act(() => {
+      port.emit(result(stale));
+      port.emit(result(retried));
+    });
+    expect(audit().result).toBeNull();
+
+    // Once the page is free, the retry's result is heard.
+    act(() => {
+      audit().haunt();
+    });
+    act(() => {
+      port.emit(result(port.runId()));
+    });
+    expect(audit().status).toBe('done');
+    expect(audit().result?.ghosts).toHaveLength(2);
+  });
+
+  it('ignores a BUSY once its audit has ended', async () => {
+    const { port } = await withResult();
+    act(() => {
+      port.emit(busy(port.runId()));
+    });
+    expect(audit().status).toBe('done');
+    expect(audit().failure).toBeNull();
   });
 });
