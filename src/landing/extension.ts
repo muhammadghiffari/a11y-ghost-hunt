@@ -30,7 +30,11 @@ export interface ExtensionCopy {
   /** The privacy statement. */
   privacy: string;
   download: { label: string; href: string; note: string };
+  /** After the extension, the web app as the demo that needs no install (R11.1). */
+  demo: { lead: string; label: string };
 }
+
+const DEMO_LINK_LABEL = 'Open the demo, no install needed';
 
 export const EXTENSION_COPY: Readonly<Record<ExtensionStatus, ExtensionCopy>> = {
   planned: {
@@ -56,6 +60,10 @@ export const EXTENSION_COPY: Readonly<Record<ExtensionStatus, ExtensionCopy>> = 
       href: RELEASES_URL,
       note: 'The link opens the Releases page on GitHub, where the alpha will appear.',
     },
+    demo: {
+      lead: 'You can try the same engine today without installing anything: the web demo runs it in this tab, on three haunted demo pages or on HTML you paste.',
+      label: DEMO_LINK_LABEL,
+    },
   },
   alpha: {
     eyebrow: 'Browser extension, alpha',
@@ -79,6 +87,10 @@ export const EXTENSION_COPY: Readonly<Record<ExtensionStatus, ExtensionCopy>> = 
       label: 'Download the alpha',
       href: `${RELEASES_URL}/latest`,
       note: 'The link opens the latest release on GitHub. Download the .zip file from it.',
+    },
+    demo: {
+      lead: 'To try it before you install it, the web demo runs the same engine in this tab, on three haunted demo pages or on HTML you paste.',
+      label: DEMO_LINK_LABEL,
     },
   },
 };

@@ -24,6 +24,10 @@
   /* Panels over art: the reference's obsidian glass, opaque enough to prove contrast even for
      --link (orange) over white: 94% (styles.test.ts). */
   --lp-glass: color-mix(in srgb, var(--surface-panel) 94%, transparent);
+  /* The sticky header's glass (from 1024 px): 92% --surface-page under a blur, so whatever passes
+     under it, white included, leaves its text at 4.5:1 and its control edges at 3:1
+     (styles.test.ts proves the worst case). Where backdrop-filter is missing it is solid. */
+  --lp-header-glass: color-mix(in srgb, var(--surface-page) 92%, transparent);
   --lp-glow-action: 0 10px 28px color-mix(in oklab, var(--action-bg) 38%, transparent);
   --lp-glow-ghost: 0 0 28px color-mix(in oklab, var(--highlight) 22%, transparent);
   --lp-card-radius: 16px;
@@ -92,18 +96,84 @@
   line-height: 1.1;
 }
 
-/* Reserved for the toggle the script adds, so the static header does not move when it comes. */
+/* Reserved for the two buttons the script adds (Reduce motion, Effects), so the static header
+   does not move when they come: the widths below are the buttons' measured widths. */
 .lp-header__tools {
   grid-area: tools;
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  min-width: 9.5rem;
+  gap: var(--space-2);
+  min-width: 15rem;
   min-height: 44px;
 }
 
-@media (min-width: 480px) {
+/* Below 480 px the wordmark and the two buttons do not fit on one row at 320 px (the wordmark
+   used to wrap and push the links out of the header): the buttons get their own row. */
+@media (max-width: 479px) {
+  .lp {
+    --lp-header: 12rem;
+  }
+
+  .lp-header {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'brand'
+      'tools'
+      'nav';
+    row-gap: var(--space-1);
+  }
+
   .lp-header__tools {
-    min-width: 11.5rem;
+    justify-content: flex-start;
+    min-width: 0;
+  }
+}
+
+/* From 480 to 767 px the wordmark keeps one line beside the buttons only if the Reduce motion
+   button drops its decorative icon, as it does below 480 px (components.css); its label stays. */
+@media (min-width: 480px) and (max-width: 767px) {
+  .lp-header .motion-toggle__icon {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .lp-header__tools {
+    min-width: 20.5rem;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .lp-header__tools {
+    min-width: 16.75rem;
+  }
+}
+
+/* The Effects button and its panel (EffectsMenu.tsx). The label is shown where the row has room
+   and kept for assistive technology where it does not (the button's name is always "Effects
+   and sound"). */
+.lp-fx-menu {
+  position: relative;
+}
+
+.lp-fx-toggle {
+  padding-inline: var(--space-3);
+}
+
+.lp-fx-toggle[aria-expanded='true'] {
+  border-color: var(--highlight);
+}
+
+@media (min-width: 480px) and (max-width: 767px), (min-width: 1024px) and (max-width: 1279px) {
+  .lp-fx-toggle__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -163,7 +233,7 @@
   .lp-header {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: 'brand nav tools';
-    column-gap: var(--space-8);
+    column-gap: var(--space-6);
   }
 
   .lp-nav__list {
@@ -180,12 +250,55 @@
 
 /* From 1280 px the links have room for the interface size. */
 @media (min-width: 1280px) {
+  .lp-header {
+    column-gap: var(--space-8);
+  }
+
   .lp-nav__list {
     column-gap: var(--space-4);
   }
 
   .lp-nav__link {
     font-size: var(--step-0);
+  }
+}
+
+/* Keyboard focus gets the same lantern underline as hover, beside the focus ring. */
+.lp-nav__link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* The glass header, after the reference: from 1024 px, on a window at least 480 px tall, the
+   header stays at the top while the page passes under it, blurred. Below that it scrolls away
+   with the page, so at 320 px or at 200% zoom it never takes a share of a small viewport.
+   - Contrast: the glass is 92% night (--lp-header-glass), proven over white in styles.test.ts.
+   - Fallback: without backdrop-filter the bar is solid night, never thinner glass.
+   - Focus: a scroll margin on everything under the bar keeps what is scrolled to (a section
+     link's target, the skip link's target, a control reached with Tab) clear of it. It is a
+     margin on the content, not scroll-padding on the page: with scroll-padding the bar's own
+     buttons sit inside the padded band, and focusing one made Chrome scroll the page.
+   - The skip link (z-index 10) stays above the bar. */
+@media (min-width: 1024px) and (min-height: 480px) {
+  .lp-main,
+  .lp-main *,
+  .lp-footer * {
+    scroll-margin-top: calc(4.75rem + var(--space-4));
+  }
+
+  .lp-header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--lp-header-glass);
+    /* Unprefixed only: the build adds -webkit- for Safari (writing both made the minifier keep
+       just the prefixed one, which Chromium ignores). */
+    backdrop-filter: blur(16px) saturate(140%);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .lp-header {
+      background: var(--surface-page);
+    }
   }
 }
 
@@ -334,8 +447,17 @@
   transform: translateY(-4px);
 }
 
-.lp-trial-card:hover::after {
+.lp-trial-card:hover::after,
+.lp-trial-card:focus-visible::after {
   opacity: 1;
+}
+
+/* The reference's frosted cards: the painting behind them blurs. The glass (94%) already proves
+   the text's contrast over white, so the blur only softens what shows through. */
+@supports (backdrop-filter: blur(1px)) {
+  .lp-trial-card {
+    backdrop-filter: blur(10px);
+  }
 }
 
 .lp-trial-card__glyph {
@@ -1711,6 +1833,27 @@
   justify-items: start;
 }
 
+/* After the extension, the web app as the demo that needs no install: one line, a hairline
+   above it, so it reads as the second way in, not a second call to action. */
+.lp-install__demo {
+  max-width: var(--measure);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-decor);
+  color: var(--text-secondary);
+}
+
+.lp-install__demo a {
+  color: var(--link);
+  font-weight: 600;
+}
+
+/* Each install step's picture sits before its title, in the link color, like the trial glyphs. */
+.lp-steps__icon {
+  margin-inline-end: var(--space-2);
+  color: var(--link);
+  vertical-align: -0.2em;
+}
+
 .lp-permissions {
   display: grid;
   gap: var(--space-3);
@@ -1860,6 +2003,276 @@
   min-height: 44px;
 }
 
+/* ---------- Effects and sound (spec 06 R12): the question, the panel, the layer ----------
+   Off until the visitor turns them on. The question (EffectsPrompt.tsx) sits under the header at
+   the top-right of the page, over the painting, and scrolls away with the page; it is not a
+   modal. Its panels are glass (94%, the text proven over white) and arrive with one 8 px rise
+   and fade, at once under reduced motion (the duration tokens are 0 there). */
+.lp-fx-ask,
+.lp-fx-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius);
+  background: var(--lp-glass);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-primary);
+  transition:
+    opacity var(--dur-reveal) var(--ease-out),
+    transform var(--dur-reveal) var(--ease-out);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .lp-fx-ask,
+  .lp-fx-panel {
+    backdrop-filter: blur(16px);
+  }
+}
+
+@starting-style {
+  .lp-fx-ask,
+  .lp-fx-panel {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.lp-fx-ask {
+  position: absolute;
+  top: calc(var(--lp-header) + var(--space-3));
+  right: var(--lp-start);
+  z-index: 4;
+  gap: var(--space-2);
+  width: min(25rem, calc(100% - 2 * var(--lp-gutter)));
+  padding-block: var(--space-3);
+}
+
+.lp-fx-panel__title {
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.lp-fx-ask__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+}
+
+.lp-fx-ask__row + .lp-fx-ask__row {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-decor);
+}
+
+.lp-fx-ask__icon {
+  flex: none;
+  margin-top: 0.1em;
+  color: var(--highlight);
+}
+
+.lp-fx-ask__question {
+  font-size: var(--step--1);
+  line-height: 1.45;
+}
+
+.lp-fx-ask__question strong {
+  display: block;
+  font-size: var(--step-0);
+}
+
+.lp-fx-ask__help {
+  color: var(--text-secondary);
+}
+
+.lp-fx-ask__actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* From 768 px the answers sit beside their question, so the box stays short and keeps clear of
+   the hero's trial cards on windows down to about 720 px tall. */
+@media (min-width: 768px) {
+  .lp-fx-ask {
+    width: min(31rem, calc(100% - 2 * var(--lp-gutter)));
+  }
+
+  .lp-fx-ask__row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .lp-fx-ask__icon {
+    align-self: start;
+  }
+
+  .lp-fx-ask__actions {
+    grid-column: 3;
+    flex-wrap: nowrap;
+  }
+}
+
+.lp-fx-ask__why,
+.lp-fx-ask__foot,
+.lp-fx-panel__lead,
+.lp-fx-switch__help {
+  color: var(--text-secondary);
+  font-size: var(--step--1);
+  line-height: 1.5;
+}
+
+.lp-fx-ask__why {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.lp-fx-ask__foot {
+  color: var(--text-muted);
+}
+
+/* The header's panel hangs under the Effects button, inside the header (so from 1024 px it
+   stays with the sticky bar), aligned to the column's right edge, never wider than the screen. */
+.lp-fx-panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 1;
+  width: min(22rem, calc(100vw - 2 * var(--lp-gutter)));
+}
+
+@media (max-width: 479px) {
+  .lp-fx-menu {
+    position: static;
+  }
+
+  .lp-header__tools {
+    position: relative;
+  }
+
+  .lp-fx-panel {
+    left: 0;
+    right: auto;
+  }
+}
+
+.lp-fx-switch {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.lp-fx-switch__button {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.lp-fx-switch__label {
+  flex: 1;
+  text-align: start;
+}
+
+.lp-fx-switch__button[aria-pressed='true'] {
+  border-color: var(--highlight);
+}
+
+/* The lantern (Effects only): a warm pool of light that follows the pointer across the two
+   paintings, the hero's and the illustrated graveyard's. It is painted inside each painting,
+   after the image and before the scrim, the graves and their names, so no text and no control
+   edge ever lies on it: whatever it does to the painting, the scrims are already proven over
+   white (styles.test.ts, effectsStyles.test.ts checks the order). Only transform (written by the
+   runtime) and opacity move. */
+.lp-lantern {
+  position: absolute;
+  top: -18rem;
+  left: -18rem;
+  width: 36rem;
+  height: 36rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--light-candle) 16%, transparent),
+    transparent
+  );
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+  transition: opacity var(--dur-reveal) var(--ease-out);
+}
+
+.lp-lantern[data-shown='true'] {
+  opacity: 0.8;
+}
+
+.lp-lantern[data-shown='true'][data-lit='true'] {
+  opacity: 1;
+}
+
+/* The layer the Effects runtime moves (EffectsLayer.tsx, effects/runtime.ts): fixed over the
+   page, never hit by the pointer, aria-hidden, and holding no light.
+   - The spirits are the ghost mark in the ghosts' teal, small and half transparent; they fade
+     out once the pointer rests.
+   - A press leaves one ring in the lantern's orange (the runtime animates it, at most three a
+     second, 560 ms each). */
+.lp-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.lp-fx__spirit {
+  position: absolute;
+  top: -0.6rem;
+  left: -0.6rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  color: var(--highlight);
+  opacity: 0;
+  will-change: transform;
+  transition: opacity var(--dur-reveal) var(--ease-out);
+}
+
+.lp-fx__spirit[data-size='1'] {
+  top: -0.45rem;
+  left: -0.45rem;
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.lp-fx__spirit[data-size='2'] {
+  top: -0.35rem;
+  left: -0.35rem;
+  width: 0.7rem;
+  height: 0.7rem;
+}
+
+.lp-fx__spirit .ghost-mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+.lp-fx__spirit[data-shown='true'] {
+  opacity: 0.55;
+}
+
+.lp-fx__ring {
+  position: absolute;
+  top: -1.25rem;
+  left: -1.25rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid var(--action-bg);
+  border-radius: 50%;
+  opacity: 0;
+}
+
 /* ---------- Motion ----------
    Slow light only (round 2, required difference 1): the moon's halo swells over 7 s, the trial
    cards float as one layer over 6 s, so with the fog three layers move at most. Each section
@@ -1904,5 +2317,31 @@
   html:not([data-motion='reduced']) .lp-reveal[data-reveal='waiting'] {
     opacity: 0;
     transform: translateY(8px);
+  }
+
+  /* The opt-in Effects (spec 06 R12), only while html[data-effects='on'], which the page never
+     sets under reduced motion; these rules check motion again anyway.
+     - Links to a section glide there with the browser's own smooth scrolling: the keyboard,
+       find in page, zoom and focus work as always, and a wheel or a key stops the glide.
+     - Buttons and cards lift a little more on hover. */
+  html:not([data-motion='reduced'])[data-effects='on'] {
+    scroll-behavior: smooth;
+  }
+
+  html:not([data-motion='reduced'])[data-effects='on']
+    .lp
+    .button:hover:not([aria-disabled='true']) {
+    transform: translateY(-2px);
+  }
+
+  /* The press keeps the shared button's own feedback (components.css), over the lift. */
+  html:not([data-motion='reduced'])[data-effects='on']
+    .lp
+    .button:active:not([aria-disabled='true']) {
+    transform: translateY(1px) scale(0.98);
+  }
+
+  html:not([data-motion='reduced'])[data-effects='on'] .lp-trial-card:hover {
+    transform: translateY(-6px) scale(1.02);
   }
 }

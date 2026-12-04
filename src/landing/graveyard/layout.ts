@@ -26,6 +26,21 @@ export const CAMERA_NEAR = { distance: 11.5, height: 2.7 } as const;
 /** The scroll drift also swings the camera by up to this much either way (owner exception). */
 export const DRIFT_YAW_DEG = 7;
 export const LOOK_HEIGHT = 1.8;
+/**
+ * The opt-in Effects (spec 06 Requirement 12) lean the camera toward the pointer by at most this
+ * much: a turn of a few degrees and a small rise or dip. The distance never changes, so nothing
+ * in the scene comes nearer to the camera than it does without the lean.
+ */
+export const LEAN_YAW_DEG = 3;
+export const LEAN_HEIGHT = 0.35;
+
+/** The pointer's place over the viewport, each axis -1 to 1 (0, 0 is the centre). */
+export interface Lean {
+  x: number;
+  y: number;
+}
+
+export const NO_LEAN: Lean = { x: 0, y: 0 };
 
 export type Vec3 = readonly [number, number, number];
 
@@ -37,6 +52,7 @@ export interface CameraPose {
 const rad = (deg: number): number => (deg * Math.PI) / 180;
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const clamp01 = (t: number): number => (Number.isFinite(t) ? Math.min(1, Math.max(0, t)) : 0);
+const clampUnit = (t: number): number => (Number.isFinite(t) ? Math.min(1, Math.max(-1, t)) : 0);
 
 /** Any angle in degrees, as 0 <= yaw < 360. */
 export function normalizeYaw(deg: number): number {
@@ -66,11 +82,13 @@ export function gravePosition(index: number): Vec3 {
  * The camera for a yaw and a scroll drift (0 when the section enters at the bottom of the
  * viewport, 1 when it leaves at the top). Outside the drift range the camera holds its end pose.
  */
-export function cameraPose(yawDeg: number, drift: number): CameraPose {
+export function cameraPose(yawDeg: number, drift: number, lean: Lean = NO_LEAN): CameraPose {
   const d = clamp01(drift);
+  const lx = clampUnit(lean.x);
+  const ly = clampUnit(lean.y);
   const distance = lerp(CAMERA_FAR.distance, CAMERA_NEAR.distance, d);
-  const height = lerp(CAMERA_FAR.height, CAMERA_NEAR.height, d);
-  const a = rad(normalizeYaw(yawDeg) + lerp(-DRIFT_YAW_DEG, DRIFT_YAW_DEG, d));
+  const height = lerp(CAMERA_FAR.height, CAMERA_NEAR.height, d) - ly * LEAN_HEIGHT;
+  const a = rad(normalizeYaw(yawDeg) + lerp(-DRIFT_YAW_DEG, DRIFT_YAW_DEG, d) + lx * LEAN_YAW_DEG);
   return {
     position: [distance * Math.sin(a), height, distance * Math.cos(a)],
     target: [0, LOOK_HEIGHT, 0],

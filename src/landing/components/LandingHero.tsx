@@ -13,6 +13,8 @@ import { demoHref } from '../links';
 
 export interface LandingHeroProps {
   copy: ExtensionCopy;
+  /** The opt-in Effects run: the painting gets the lantern light that follows the pointer. */
+  lantern?: boolean;
 }
 
 /**
@@ -46,9 +48,13 @@ export function LandingHero(props: LandingHeroProps) {
           width={HERO_ART.width}
           height={HERO_ART.height}
           alt=""
+          data-parallax="hero-image"
         />
+        {/* The lantern lights the painting under the scrim, never the text over it. */}
+        {props.lantern === true && <span className="lp-lantern" data-lantern="" />}
+        {/* The scrim never moves: only the painting and the moon's halo shift with depth. */}
         <span className="lp-hero__veil" />
-        <span className="lp-hero__moonglow" />
+        <span className="lp-hero__moonglow" data-parallax="hero-glow" />
       </div>
       <div className="lp-hero__copy">
         <p className="lp-eyebrow">{HERO_EYEBROW}</p>
@@ -63,7 +69,12 @@ export function LandingHero(props: LandingHeroProps) {
       </div>
       <ul className="lp-hero__trials" aria-label="The three trials">
         {HERO_TRIALS.map((trial, index) => (
-          <li key={trial.id} className="lp-hero__trial">
+          <li
+            key={trial.id}
+            className="lp-hero__trial"
+            data-parallax="hero-card"
+            data-depth={String(1 + index * 0.4)}
+          >
             <a className="lp-trial-card" href={`#${trial.id}`}>
               <Glyph species={trial.species} className="lp-trial-card__glyph" />
               <span className="lp-trial-card__number">Trial {String(index + 1)}</span>

@@ -10,7 +10,7 @@ import {
 } from 'three';
 import type { Species } from '../../core/types';
 import { CUTOUTS, PANORAMA_ART } from '../art';
-import { driftFromRect, normalizeYaw, shortestTurn } from './layout';
+import { driftFromRect, normalizeYaw, shortestTurn, type Lean } from './layout';
 import { stormSchedule } from './light';
 import { buildGraveyard, type Graveyard, type GraveyardPalette } from './scene';
 import {
@@ -31,6 +31,8 @@ import {
  *  - follows the page scroll with a small camera drift while the stage is in view (the owner's
  *    exception), and never listens to wheel or touch scrolling, so native scroll is untouched;
  *  - lets a pointer drag turn the view and a click choose a spirit, reporting both back;
+ *  - only when the visitor has turned the page's Effects on (spec 06 Requirement 12), leans the
+ *    camera a few degrees toward a mouse or pen pointer, eased, and only while it draws anyway;
  *  - caps the pixel ratio at 2;
  *  - reports a lost WebGL context, so the section can switch to the illustration;
  *  - frees every geometry, material and texture, and the renderer, on dispose().
@@ -44,6 +46,8 @@ export interface MountOptions {
   selected: Species;
   yaw: number;
   paused: boolean;
+  /** The opt-in pointer lean (Effects on). */
+  lean: boolean;
   onPick: (species: Species) => void;
   onTurn: (yaw: number) => void;
   onReady: () => void;
@@ -55,6 +59,7 @@ export interface GraveyardHandle {
   setSelected(species: Species): void;
   setYaw(yaw: number): void;
   setPaused(paused: boolean): void;
+  setLean(lean: boolean): void;
   dispose(): void;
 }
 
@@ -65,6 +70,7 @@ const CLICK_SLOP_PX = 5;
 /** How quickly the camera catches up with its yaw and its drift (seconds to about 63%). */
 const TURN_LAG = 0.28;
 const DRIFT_LAG = 0.5;
+const LEAN_LAG = 0.45;
 const MAX_PIXEL_RATIO = 2;
 /** Storm swells for the first hour; after that the sky stays calm. */
 const STORM = stormSchedule(1031, 3600);
@@ -142,6 +148,9 @@ export function mountGraveyard(options: MountOptions): GraveyardHandle {
   let yaw = targetYaw;
   let drift = 0;
   let paused = options.paused;
+  let leaning = false;
+  const leanTarget: Lean = { x: 0, y: 0 };
+  const lean: Lean = { x: 0, y: 0 };
   let onScreen = true;
   let time = 0;
   let frames = 0;
@@ -168,12 +177,13 @@ export function mountGraveyard(options: MountOptions): GraveyardHandle {
 
   function draw(dt: number): void {
     if (renderer === null || world === null || lost) return;
-    world.update({ time, dt, yaw, drift, selected, storm: STORM });
+    world.update({ time, dt, yaw, drift, lean, selected, storm: STORM });
     renderer.render(world.scene, world.camera);
     frames += 1;
     // Read by the e2e tests (frames drawn, the scroll drift); cheap, and only on the canvas.
     canvas.dataset['frames'] = String(frames);
     canvas.dataset['drift'] = drift.toFixed(3);
+    canvas.dataset['lean'] = lean.x.toFixed(3);
   }
 
   const running = (): boolean =>
@@ -187,6 +197,9 @@ export function mountGraveyard(options: MountOptions): GraveyardHandle {
     time += dt;
     yaw = normalizeYaw(yaw + shortestTurn(yaw, targetYaw) * (1 - Math.exp(-dt / TURN_LAG)));
     drift += (targetDrift() - drift) * (1 - Math.exp(-dt / DRIFT_LAG));
+    const leanStep = 1 - Math.exp(-dt / LEAN_LAG);
+    lean.x += (leanTarget.x - lean.x) * leanStep;
+    lean.y += (leanTarget.y - lean.y) * leanStep;
     draw(dt);
     raf = window.requestAnimationFrame(tick);
   }
@@ -264,6 +277,28 @@ export function mountGraveyard(options: MountOptions): GraveyardHandle {
   const onPointerCancel = (): void => {
     dragFrom = null;
   };
+  // The lean follows a mouse or pen anywhere over the page; touch never leans the camera. It
+  // only sets a target: the camera moves toward it in tick(), so nothing is drawn for it while
+  // the scene is paused, off screen or in a hidden tab.
+  const onLeanMove = (e: PointerEvent): void => {
+    if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    leanTarget.x = (e.clientX / w) * 2 - 1;
+    leanTarget.y = (e.clientY / h) * 2 - 1;
+  };
+  function setLeaning(next: boolean): void {
+    if (next === leaning) return;
+    leaning = next;
+    if (leaning) {
+      window.addEventListener('pointermove', onLeanMove, { passive: true });
+    } else {
+      window.removeEventListener('pointermove', onLeanMove);
+      leanTarget.x = 0;
+      leanTarget.y = 0;
+    }
+  }
+  setLeaning(options.lean);
   const onContextLost = (e: Event): void => {
     e.preventDefault();
     lost = true;
@@ -328,8 +363,12 @@ export function mountGraveyard(options: MountOptions): GraveyardHandle {
         start();
       }
     },
+    setLean(next) {
+      setLeaning(next);
+    },
     dispose() {
       disposed = true;
+      setLeaning(false);
       stop();
       visibility.disconnect();
       resizer.disconnect();

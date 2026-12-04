@@ -6,6 +6,8 @@ import { CUTOUTS, PANORAMA_ART, artUrl, srcSet } from '../art';
 
 export interface GraveyardIllustrationProps {
   selected: Species;
+  /** The opt-in Effects run: the sky gets the lantern light that follows the pointer. */
+  lantern?: boolean;
 }
 
 /**
@@ -14,7 +16,7 @@ export interface GraveyardIllustrationProps {
  * information as the 3D view, and both are decorative next to the list of ten buttons, which
  * is what assistive technology reads. Every image is lazy and sized, so nothing shifts.
  */
-export function GraveyardIllustration({ selected }: GraveyardIllustrationProps) {
+export function GraveyardIllustration({ selected, lantern }: GraveyardIllustrationProps) {
   const stone = CUTOUTS.tombstone;
   return (
     <div className="lp-yard" aria-hidden="true">
@@ -28,9 +30,13 @@ export function GraveyardIllustration({ selected }: GraveyardIllustrationProps) 
         alt=""
         loading="lazy"
         decoding="async"
+        data-parallax="yard-sky"
       />
+      {/* The lantern lights the sky, under the graves and their names (which sit on a scrim). */}
+      {lantern === true && <span className="lp-lantern" data-lantern="" />}
       <img
         className="lp-yard__tree lp-yard__tree--left"
+        data-parallax="yard-near"
         src={artUrl(CUTOUTS.tree.file)}
         width={CUTOUTS.tree.width}
         height={CUTOUTS.tree.height}
@@ -73,6 +79,8 @@ export function GraveyardIllustration({ selected }: GraveyardIllustrationProps) 
       </ol>
       <img
         className="lp-yard__lantern"
+        data-parallax="yard-near"
+        data-depth="1.3"
         src={artUrl(CUTOUTS.pumpkin.file)}
         width={CUTOUTS.pumpkin.width}
         height={CUTOUTS.pumpkin.height}
