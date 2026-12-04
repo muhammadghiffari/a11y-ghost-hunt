@@ -133,6 +133,28 @@ The release check after the change:
 - Not measured, so not in the table: the stores, Edge's own pages, a closed tab's `executeScript` message, a `file:` page without file access, and anything under the real Grant (M4).
 - Property 10 (`tests/extension/injectionErrors.test.ts`, 200 runs, random seeds) uses the `browserErrorMessage` generator: the measured messages, wrapped and recased; unmeasured strings of the same kind; junk with lone surrogates; messages of 280 to 2,000 characters with a surrogate pair around unit 300; controls, bidi overrides and markup. Three runs and one with `FC_NUM_RUNS=5000` passed. Four mutations by hand failed it: no 300-character cut, the `file` rule after the table, no next step, and bidi marks kept.
 
+## Side panel accessibility (tasks 7.1, 7.3 and 7.4)
+
+Fri 4 Dec 2026, about 04:45 to 05:20 UTC, branch `feat/ext-hardening`, by Kiro in the cloud sandbox. Same browser and flags as the spike (Playwright 1.65.1, Chromium revision 1255, headless, `channel: 'chromium'`). Each test loads the e2e build and opens `panel.html?tab=<id>` as a page, as `audit.spec.ts` does; the real side panel container is not measured. Values are copied from the `[panel ...]` lines.
+
+### Task 7.1: axe-core in four states (`tests/e2e/extension/panelAxe.spec.ts`)
+
+axe-core 4.14.1 runs inside the panel from the build's own `axe.min.js`, loaded as a script file (so the panel's `script-src 'self'` applies to it), with `AXE_TAGS`, at 320 × 800 CSS px, after every finite animation has ended.
+
+| State | How the test reaches it | Findings, any impact |
+|---|---|---|
+| results | the Cursed Bakery audited: 13 ghosts, after the reveal | none |
+| auditing | Haunt pressed while the tab's own script kept its main thread busy for 8 s, so the content script could not answer; the Haunt button was still `aria-disabled` after the axe run | none |
+| idle | the tab reloaded: the port closed, the results went, the page-changed text showed and Haunt was ready again | none |
+| error: not HTML | an SVG tab: "Ghost Hunt audits HTML pages only. …" | none |
+| error: injection refused | the tab on `about:blank`: "Ghost Hunt could not run on this page. Cannot access contents of the page. … reload the page." with "Try the audit again" | none |
+| error: no tab | `panel.html` without `?tab=`: "Open Ghost Hunt from its toolbar button." | none |
+
+- Positive control: an `<img>` without `alt` that the test added to the panel gave `image-alt (critical)`.
+- For a valid tab the panel never rests in its `idle` status: it audits as soon as it opens (07-R1.2). The test's idle state is the page-changed state: nothing runs, no results, Haunt ready.
+- Not covered: the timeout error (it takes 30 s) and `AXE_FAILED` (no fixture makes axe-core fail).
+- Seen on the way (U37, in part): the content script shares the page's main thread. While the page's own script ran a busy loop, the content script did not answer, and the panel, in another process, stayed responsive. Whether a long audit makes the page itself slow was not measured.
+
 ## Proposals
 
 Changes the spike suggests. Specs and steering are not edited from this branch; each item is for the owner and the integration task.
