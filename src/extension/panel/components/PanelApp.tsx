@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { GhostMark } from '../../../ui/components/GhostMark';
 import { Ledger } from '../../../ui/components/Ledger';
 import { MotionToggle } from '../../../ui/components/MotionToggle';
-import { SiteFooter } from '../../../ui/components/SiteFooter';
 import { SkipLink } from '../../../ui/components/SkipLink';
 import { StatusRegion } from '../../../ui/components/StatusRegion';
 import { GlyphSprite } from '../../../ui/glyphs/GlyphSprite';
@@ -12,14 +11,17 @@ import { useMotionPreference } from '../../../ui/state/useMotionPreference';
 import { REPORT_NOTE } from '../state/panelText';
 import { tabIdFromSearch } from '../state/panelTab';
 import { usePanelAudit } from '../state/usePanelAudit';
+import { LimitsSection } from './LimitsSection';
 import { PanelSeance } from './PanelSeance';
+import { PrivacySection } from './PrivacySection';
 
 /**
  * The side panel (spec 07 R4.2): a skip link, a header with the wordmark as the page's one
  * <h1> and the Reduce motion toggle, <main id="main"> with the Séance Table region and then the
- * Ledger of the last finished audit, and the footer. One column, built for 320 CSS px. The Ledger
- * drives the markers on the page: its filters, "Show on page" and the selected row (07-R4.4,
- * R4.5). Focus stays in the panel; only the page scrolls.
+ * Ledger of the last finished audit, and the footer with "Privacy and permissions" and "What
+ * Ghost Hunt can't do". One column, built for 320 CSS px. The Ledger drives the markers on the
+ * page: its filters, "Show on page" and the selected row (07-R4.4, R4.5). Focus stays in the
+ * panel; only the page scrolls.
  */
 export function PanelApp() {
   const motion = useMotionPreference();
@@ -71,7 +73,11 @@ export function PanelApp() {
         {/* Inside a landmark, so axe's region rule holds; visually hidden. */}
         <StatusRegion announcement={announcement} />
       </main>
-      <SiteFooter />
+      {/* 07-R4.2: the footer holds the privacy statement and the limits, written once in the code. */}
+      <footer className="panel-footer">
+        <PrivacySection />
+        <LimitsSection />
+      </footer>
     </div>
   );
 }
