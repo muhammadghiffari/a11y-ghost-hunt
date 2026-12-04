@@ -6,6 +6,7 @@ import type { TargetResult } from '../cli/gate';
 import { ghostId } from '../src/core/ghosts';
 import { buildReport } from '../src/core/report';
 import { SPECIES_BY_RULE, speciesFor } from '../src/core/species';
+import { GUIDE_DETAILS } from '../src/exorcism/guidanceDetail';
 import type { Change, UserInput, UserInputs } from '../src/exorcism/types';
 import type { DiffRow } from '../src/exorcism/htmlDiff';
 import type { LandingSnapshot } from '../src/landing/snapshot';
@@ -1282,3 +1283,41 @@ export const landingSnapshot: fc.Arbitrary<LandingSnapshot> = fc
       after: report(s.after, []),
     };
   });
+
+/**
+ * Any string as a rule id for the guide lookup (spec 03 Property 18): ids with and without a
+ * guide, prototype names, near misses of real ids (case, spaces) and arbitrary text.
+ */
+export const guideRuleIdArb: fc.Arbitrary<string> = fc.oneof(
+  ruleIdArb,
+  fc.constantFrom(...Object.keys(GUIDE_DETAILS)),
+  fc.constantFrom(...Object.keys(GUIDE_DETAILS)).map((id) => id.toUpperCase()),
+  fc.constantFrom(...Object.keys(GUIDE_DETAILS)).map((id) => ` ${id}`),
+  fc.constantFrom('__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf', ''),
+  fc.string({ unit: 'grapheme', maxLength: 40 }),
+);
+
+/** URL-like strings in every shape `urlsIn` must find (spec 03 Property 20). */
+export const urlLikeArb: fc.Arbitrary<string> = fc
+  .tuple(
+    fc.constantFrom(
+      'https://',
+      'http://',
+      'HTTPS://',
+      'HtTp://',
+      'ftp://',
+      '//',
+      'www.',
+      'WWW.',
+      'mailto:',
+      'JavaScript:',
+      'data:',
+      'TEL:',
+    ),
+    fc.stringMatching(/^[a-z0-9-]{1,12}\.[a-z]{2,6}$/),
+    fc.stringMatching(/^(?:\/[A-Za-z0-9._~%-]{0,12}){0,3}$/),
+  )
+  .map(([scheme, host, path]) => `${scheme}${host}${path}`);
+
+/** Text with no `:`, `/` or `.`, so it cannot hold anything URL-like. */
+export const urlFreeText: fc.Arbitrary<string> = fc.stringMatching(/^[A-Za-z0-9 ,'"<>=!?-]{0,60}$/);

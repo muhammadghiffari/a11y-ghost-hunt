@@ -114,6 +114,31 @@ The regexp must cover the whole string: add a final alternative `|[\s\S]` so str
 ### `guidance.ts`
 `GUIDANCE: Record<string, { why: string; how: string }>` for every rule id in the cheatsheet, plus `guidanceFor(ruleId, axeHelp, axeHelpUrl)` with the fallback.
 
+### `guidanceDetail.ts`, `guidanceSources.ts` and `core/wcag22.ts` (Requirements 4.3 to 4.6)
+Detailed guides are data next to the short text, which stays unchanged and stays the fallback.
+```ts
+export interface GuideDetail {
+  rules: readonly string[];               // axe rule ids; one guide may serve several (aria-*-name)
+  summary: string; affected: string;      // plain words
+  criteria: readonly { id: string; name: string; level: 'A' | 'AA' | 'AAA'; understandingUrl: string }[];
+  steps: readonly string[];               // numbered, imperative
+  examples: readonly { ruleId: string; scope: 'fragment' | 'document';
+                       bad: { markup: string; why: string }; good: { markup: string; why: string } }[];
+  mistakes: readonly string[];
+  verify: readonly { method: 'keyboard' | 'screen-reader' | 'zoom' | 'visual'; text: string }[];
+  automationLimit: string;                // one sentence (R4.6)
+  sources: readonly { title: string; url: string; kind: SourceKind }[];
+  browserOnly?: string;                   // why jsdom cannot judge the examples (R4.5)
+}
+export function detailFor(ruleId: string): GuideDetail | null;               // exact own key only
+export function guideFor(ruleId: string, axeHelp: string, axeHelpUrl: string): { short: GuidanceView; detail: GuideDetail | null };
+export function examplePage(fragment: string): string;                     // the clean page a fragment is checked in
+export function sourceProblem(source: GuideSource): string | null;         // https, allowed host, shape of its kind
+export function urlsIn(text: string): string[];                            // scheme://, www., //host, mailto:, tel:, data:, javascript:
+```
+`src/core/wcag22.ts` holds the 86 success criteria of WCAG 2.2 (id, W3C name, level, Understanding slug); 4.1.1 is listed apart as obsolete. A criterion's `understandingUrl` is `https://www.w3.org/WAI/WCAG22/Understanding/<slug>.html`. The cited criteria of a guide are exactly the WCAG tags of its rules in the installed axe-core, so a best-practice rule cites none. A rule that axe reports only as "needs review" (`reviewOnFail`, for example `bypass` and `duplicate-id-aria` in 4.14.1) or that `AXE_TAGS` does not run (`duplicate-id`) never becomes a ghost and gets no guide.
+`GuidanceBlock` renders, after the existing facts list: the summary, who is affected and the criteria (always visible), then one `details` element each for Steps (an ordered list, then common mistakes), Examples ("Incorrect" and "Correct" as text labels, markup as React text in `pre`, wrapped, never rendered as HTML), Verify (the one-sentence limit first) and Sources (only links that pass `sourceProblem`). Without a guide it shows "A detailed guide for this rule is not written yet." The props do not change.
+
 ### UI (`src/ui/components`)
 `ExorcismPanel` (tabs or sections: Auto, Assisted, Manual), `PlanItemCard`, `AssistedForm` (label, input, inline error with `aria-describedby`, "Decorative image" checkbox for images), `ExorcismSummary` (polite live region), `ChangeList`, `DiffView` (monospace, `+`/`-` prefixes plus a visually distinct style), `FixPreview` (the before/after Changes of one assisted or contrast item, with swatches and ratios for contrast, shown before "Exorcise"), `HistoryControls` ("Undo last", "Redo", "Reset to original", and the 49-change limit note). State: a `useExorcism` hook holding `history: History` (from `history.ts`), `inputs`, `lastApplied: Set<ghostId>` and the pre-apply audit snapshot used for the before/after summary.
 
@@ -197,6 +222,18 @@ Generators: `exorcismScenario` builds small HTML documents from a grammar (`img`
 *For any* scenario and any assisted or `color-contrast` plan item, the Changes returned by `previewItem` equal the Changes returned by `applyPlan` on that single item with the same inputs, and `previewItem` returns the same Changes when called twice.
 **Validates: Requirements 7.5**
 
+### Property 18: The guide lookup is total
+*For any* string used as a rule id (including `__proto__`, `constructor` and the ids that have a guide), `guideFor` returns without throwing, its `short` equals `guidanceFor` for the same arguments, and its `detail` is present exactly when `GUIDE_DETAILS` has an own key for that string.
+**Validates: Requirements 4.2, 4.3**
+
+### Property 19: The fallback is shown exactly when there is no guide
+*For any* rule id, `GuidanceBlock` shows "A detailed guide for this rule is not written yet." if and only if `detailFor` returns null, and shows the short guidance ("What is wrong", "How to fix it") in both cases.
+**Validates: Requirements 4.3**
+
+### Property 20: No guide text carries a URL outside its sources
+*For any* text with a URL-like string inserted (any letter case of the scheme, `www.`, protocol-relative `//host`, `mailto:`, `javascript:`), `urlsIn` finds it; and for every guide, every URL that `urlsIn` finds in its texts is the URL of one of its sources.
+**Validates: Requirements 4.4**
+
 ## Error Handling
 | Situation | Behavior |
 |---|---|
@@ -212,4 +249,5 @@ Generators: `exorcismScenario` builds small HTML documents from a grammar (`img`
 ## Testing Strategy
 - **Property tests**: Properties 1-17 under jsdom (Property 16 is DOM-free). Shared `exorcismScenario` generator in `tests/arbitraries.ts`.
 - **Unit tests**: one table-driven test per recipe with a concrete before/after (for example `#767676` on `#ffffff` at 4.5 stays; `#999999` on `#ffffff` becomes a darker gray that passes), `setInlineDeclaration` preserving other declarations, guidance covers every cheatsheet rule id, and a `meta-viewport` ghost with a positional selector is fixed on a page whose head has several `<meta>` elements (the review's selector-drift case).
+- **Detailed guides (R4.3 to R4.6)**: `tests/core/wcag22.test.ts` (86 criteria, unique and ordered ids, slugs that follow the names, 4.1.1 absent, every WCAG tag of the installed axe-core known); `tests/exorcism/guidanceDetail.test.ts` (shape, criteria against the table and against axe's tags, sources against the allowlist and their kinds, one axe source per rule matching axe's own `helpUrl`, Properties 18 and 20); `tests/exorcism/guidanceDetail.examples.test.ts` (every example through axe in jsdom, with the browser-only rules skipped and named); `tests/ui/GuidanceBlock.test.tsx` (section order, `details`, fallback, Property 19); `tests/e2e/guide-examples.spec.ts` (every example through axe in Chromium, no skips).
 - **E2E (Playwright)**: on a bundled demo, "Exorcise all auto fixes" lowers the Haunting Level and creates no new ghosts; blank alt text shows the inline error and applies nothing; entering valid text fixes the `image-alt` ghost; "Undo last" restores the source textarea to exactly the original; the summary is announced (assert the live region text).

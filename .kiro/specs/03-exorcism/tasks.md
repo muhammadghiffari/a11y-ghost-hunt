@@ -98,3 +98,22 @@ Depends on spec 01 (tasks 1-8, 10) and spec 02 task 1 (`core/color.ts`). `*` = o
   - `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:e2e` green.
   - Capture the before/after for the demo video: demo page, level before, "Exorcise all auto fixes", level after, the diff, then one assisted fix by hand.
   - Record in `docs/KIRO_USAGE.md` how the safety invariants were found (did a property test catch a real bug? write down the counterexample).
+
+- [ ] 11. Detailed fix guides (added 2026-12-04, see docs/SPEC_CHANGES.md)
+  - [ ] 11.1 Write `src/core/wcag22.ts` (the WCAG 2.2 criteria, 4.1.1 apart as obsolete) and its unit test.
+    - _Requirements: 4.4_
+  - [ ] 11.2 Write `src/exorcism/guidanceSources.ts` and `src/exorcism/guidanceDetail.ts` with guides in the priority order of the change, only for rules axe can report as violations; unit tests for shape, criteria and sources.
+    - _Requirements: 4.3, 4.4, 4.6_
+  - [ ] 11.3 Write property tests for the lookup and the URLs.
+    - **Property 18: The guide lookup is total**
+    - **Property 20: No guide text carries a URL outside its sources**
+    - **Validates: Requirements 4.2, 4.3, 4.4**
+  - [ ] 11.4 Check every example with axe-core: in jsdom (browser-only rules skipped with their reason) and in Chromium (all).
+    - _Requirements: 4.5_
+  - [ ] 11.5 Show the guide in `GuidanceBlock` (summary, then Steps, Examples, Verify and Sources as `details`), with the fallback sentence; unit tests and an axe check of the opened guide in the app.
+    - _Requirements: 4.1, 4.3_
+  - [ ] 11.6 Write the property test for the fallback.
+    - **Property 19: The fallback is shown exactly when there is no guide**
+    - **Validates: Requirements 4.3**
+  - [ ] 11.7 Record in `docs/SOURCES.md` where the WCAG table came from and which source URLs were checked, with the date, or that they were not.
+    - _Requirements: 4.4_
