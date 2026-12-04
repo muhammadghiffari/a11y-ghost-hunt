@@ -1,5 +1,6 @@
 import type { Ghost, Rect } from '../../core/types';
-import { GHOST } from '../../ui/glyphs/GlyphSprite';
+// The plain module, not GlyphSprite.tsx: that one would bring React into the content script.
+import { GHOST } from '../../ui/glyphs/ghostPath';
 import { NO_FILTERS, type Filters } from '../../ui/state/filters';
 import type { Marker } from '../../ui/state/markers';
 import { OVERLAY_CHIP_COLORS, OVERLAY_RING_COLORS, OVERLAY_TAG } from '../constants';
