@@ -1,0 +1,46 @@
+/* The side panel's own layout (spec 07 R4.2, R4.6): one column, built for 320 CSS px. Tokens,
+   fonts and the shared styles come from src/ui/styles through main.tsx, never copied. Semantic
+   tokens only (design-system.md). */
+/* Chrome gives extension pages a body font of its own (measured in task 1.5: the computed body
+   font was "Noto Sans", Arial, sans-serif, in no stylesheet of the page), which beats the font
+   base.css sets on <html>. The panel sets the interface face on <body> again. */
+body {
+  font-family: var(--font-ui);
+}
+
+.panel-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* The wordmark (the page's h1) and the Reduce motion toggle share a row when they fit; the
+   toggle wraps under the wordmark when they do not. */
+.panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-decor);
+}
+
+.panel-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-4) var(--space-8);
+}
+
+.panel-main > .seance {
+  border-radius: var(--radius);
+}
+
+/* A long address wraps instead of widening the panel. */
+.seance__page {
+  overflow-wrap: anywhere;
+}
