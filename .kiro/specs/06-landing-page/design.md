@@ -97,6 +97,14 @@ The hero and preview show the screenshot inside a framed, focusable scroll regio
 ### Styles
 `landing.css`: section rhythm (96 px desktop, 64 px mobile), framed grid with `--border-decor` hairlines and radius 0, the display headline size, the single in-view reveal (8 px rise and fade over `--dur-reveal`, once; final state at once under reduced motion). Everything else comes from `tokens.css`, `fonts.css` and `base.css`.
 
+### Opt-in motion, effects and sound (Requirement 12)
+Off by default, decoration only, and nothing on the page depends on it. No new dependency: GSAP was considered (the skills in `.kiro/skills` cover it) and not used, because the Effects need one eased follow and a few transforms, which fit in about 4 KB of plain code, and the `gsap` package is under Webflow's own "Standard No Charge" licence rather than an open-source one.
+- **State** (`src/landing/state/useEffectsAndSound.ts`, pure parts in `src/landing/effects/preference.ts`): two stored answers, `ghost-hunt-effects` and `ghost-hunt-sound` (`'on' | 'off'`, read and written in try/catch). The Effects run when chosen and motion is not reduced (`useMotionPreference().reduced`); the hook writes `html[data-effects]`, which `landing.css` keys on next to `html[data-motion]`. The sound plays only after a press in this visit: the `AudioContext` is created in that click handler.
+- **The question** (`EffectsPrompt.tsx`): an `aside` named "Effects and sound", between the header and `main`, absolutely positioned under the header at the column's right edge, so it overlays the painting, scrolls away and never shifts the layout. After an answer removes its row, focus goes on to the next row or to the header's Effects button; Escape anywhere closes it.
+- **The header** (`LandingHeader.tsx`, `EffectsMenu.tsx`, `EffectsSwitch.tsx`): the Effects button (named "Effects and sound", label shown where the row has room) opens a panel with two `aria-pressed` switches, the same shape cue as Reduce motion, and their guide lines. From 1024 by 480 px the header is sticky glass (`--lp-header-glass`, 92% night, blur 16 px), with a solid fallback in `@supports not`. A `scroll-margin-top` on everything under it keeps focused controls and link targets clear of it.
+- **The runtime** (`effects/runtime.ts`, lazy, with the arithmetic in `effects/follow.ts`): listens to pointer moves (mouse and pen only), scroll and resize, eases the lantern, the spirits and the `data-parallax` layers toward their places, and stops drawing once they arrive. It writes only `transform`, plus data attributes that CSS turns into opacity. The lantern (`.lp-lantern`) is rendered inside the hero's painting and the illustrated graveyard, after the image and before the scrim and the graves, so no text sits on it. The 3D view gets the pointer lean through `GraveyardHandle.setLean` (`graveyard/world.ts`, `layout.ts` `cameraPose(yaw, drift, lean)`).
+- **The sound** (`effects/ambient.ts`, lazy): looped brown noise through a slowly drifting band-pass (the wind) and two low sine tones (55 Hz and its fifth), through one master gain of 0.06 that fades in over 2.5 s. It fades out and suspends the context while the tab is hidden, and closes it when turned off.
+
 ## Data Models
 `LandingSnapshot`, `PreviewModel`, `PreviewGhost` above. Copy lives in the components. Proposed headline and support line, from the review (edit freely; Requirement 2.1 allows at most four short sentences and no superlatives):
 - Headline: "Every accessibility bug is a ghost."
@@ -114,6 +122,18 @@ Generators: `landingSnapshot` builds a valid snapshot from spec 01's `ghostList`
 *For any* valid snapshot, `heroAltText` contains the decimal string of `before.counts.total` and of `before.level`, contains `levelLabel(before.level)`, contains the word "Recorded", and uses the singular "ghost" only when the total is 1.
 **Validates: Requirements 2.3**
 
+### Property 3: No layer travels more than 32 px, and a scaled layer never shows its edge
+*For any* parallax kind, scroll pass, pointer position, depth factor and layer size, `parallaxOffset` returns an offset of at most 32 px on each axis, and for a kind drawn at a scale s above 1, at most (s - 1) / 2 of the layer's width and height.
+**Validates: Requirements 12.4**
+
+### Property 4: Click rings never exceed three in any second, however fast the clicks
+*For any* sequence of press times, the presses that `ringAllowed` lets through are at least 340 ms apart, so no second holds more than three rings.
+**Validates: Requirements 12.4, 12.7**
+
+### Property 5: The pointer lean never brings the camera nearer and turns it at most 3 degrees
+*For any* yaw, drift and lean, `cameraPose(yaw, drift, lean)` keeps the camera at the same distance from the ring's centre and the same target as `cameraPose(yaw, drift)`, turns it by at most `LEAN_YAW_DEG` and raises or lowers it by at most `LEAN_HEIGHT`.
+**Validates: Requirements 12.4**
+
 ## Error Handling
 | Situation | Behavior |
 |---|---|
@@ -122,10 +142,15 @@ Generators: `landingSnapshot` builds a valid snapshot from spec 01's `ghostList`
 | Screenshot fails to load in the browser | The frame shows its text alternative; markers are not drawn; the Ledger rows still render |
 | A lens filter cannot apply | The same notice as the tool (spec 02 error table); the screenshot stays unfiltered |
 | JavaScript disabled | Headline, support text, CTA links and footer are plain HTML in `index.html`, so the page still explains the product and links to the tool |
+| `localStorage` refuses reads or writes | The answers apply for the visit; the question comes back on the next visit |
+| The Effects runtime or the sound fails to load | Nothing moves (the Effects layer stays invisible); the Ambient sound switch turns itself back off |
+| No Web Audio in the browser | The sound question and switch say so and offer nothing to turn on |
+| No `backdrop-filter` | The sticky header is solid `--surface-page` |
 
 ## Testing Strategy
 - **Property tests**: Properties 1-2 (fast-check, default `numRuns`).
 - **Unit tests**: `parseSnapshot` rejects a snapshot with a missing field or a timestamp-like extra key; the committed snapshot parses; its ghost ids equal the Cursed Bakery entry of `baseline/demos.json`; the copy contains none of "is accessible", "complies", "passes WCAG", "trusted by" (simple string scan of the landing components).
 - **E2E (Playwright, against `vite preview` with `VITE_BASE=/<repo>/`)**: `/<repo>/` and `/<repo>/app/` load directly and after reload; the Primary CTA opens the tool; keyboard-only walkthrough of every landing control; reduced motion shows the final state at once; no horizontal scroll at 320 px; every request is same-origin.
+- **Opt-in Effects and sound (Requirement 12)**: Properties 3-5 and the contrast proofs of the glass header and the lantern's place (`tests/landing/effects.test.ts`, `tests/landing/effectsStyles.test.ts`); `tests/e2e/landing-effects.spec.ts` covers the question (no focus taken, no trap, Escape, focus after an answer, reduced motion), the panel, the follow and its lag, the parallax limits, the ring limit, the 3D lean, smooth scrolling with anchors and keys, the sound (no context before a press, the measured level, pause while hidden, stop), the sticky header (never over a focused control, the skip link above it) and axe and reflow with each control open. Every other landing e2e test starts with empty storage, so it runs with the question open.
 - **Self-audit**: `npm run audit:self` adds the landing page at `/` (no exclusions needed, since there is no iframe).
 - **Bundle check**: read `dist/.vite/manifest.json`, collect the landing entry's chunks, assert none contains axe-core or the runner, then print gzipped JavaScript and font sizes against the targets as warnings.
