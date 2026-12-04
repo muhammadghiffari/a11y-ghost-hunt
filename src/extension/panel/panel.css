@@ -57,6 +57,18 @@ body {
   margin: 0;
 }
 
+/* How many ghosts are marked on the page, and the control that clears them (07-R3.11, R4.3). */
+.panel-seance__marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.panel-seance__marks p {
+  margin: 0;
+}
+
 /* The one alert region stays in the page (so a change is announced) and takes no room empty. */
 .panel-alert {
   overflow-wrap: anywhere;

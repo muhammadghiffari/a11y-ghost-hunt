@@ -25,6 +25,27 @@ export const REPORT_NOTE =
 /** 07-R2.8, R7.5: the retry button. */
 export const RETRY_LABEL = 'Try the audit again';
 
+/** 07-R4.3, R3.9: the control that removes the markers from the page at once. */
+export const CLEAR_LABEL = 'Clear ghosts from the page';
+
+/** Announced once the panel has asked the page to remove its markers. */
+export const CLEARED_TEXT = 'Ghosts cleared from the page.';
+
+/** 07-R3.6, design.md "Error Handling": "Show on page" found no element for the ghost. */
+export const ELEMENT_GONE_TEXT =
+  'This element is no longer on the page. Haunt again to refresh the list.';
+
+/** 07-R4.5: announced when "Show on page" succeeds, with spec 04's markerLabel. */
+export function shownText(label: string): string {
+  return `Shown on the page: ${label}`;
+}
+
+/** 07-R3.11: how many markers the page drew, for example "12 ghosts marked on the page." */
+export function markedText(drawn: number): string {
+  if (drawn === 0) return 'No ghosts marked on the page.';
+  return `${String(drawn)} ${drawn === 1 ? 'ghost' : 'ghosts'} marked on the page.`;
+}
+
 export type PanelFailureCode =
   | 'RESTRICTED'
   | 'TAB_GONE'
