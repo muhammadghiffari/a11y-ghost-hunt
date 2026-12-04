@@ -6,6 +6,7 @@ import {
   acceptContentMessage,
   ContentToPanelSchema,
   PanelToContentSchema,
+  SHOWN_MARKERS,
 } from '../../src/extension/messages';
 import { runnerPayload } from '../arbitraries';
 import { pageUrl } from '../extensionArbitraries';
@@ -75,7 +76,9 @@ describe('acceptContentMessage (07-R2.4)', () => {
       { ...base, type: 'error', code: 'BUSY', message: '' },
       { ...base, type: 'error', code: 'NOT_HTML', message: 'x'.repeat(EXT_MESSAGE_MAX) },
       { ...base, type: 'overlay', drawn: 12, hiddenByCap: 0, unpositioned: 3 },
-      { ...base, type: 'shown', ghostId: 'image-alt::main > img', ok: false },
+      { ...base, type: 'shown', ghostId: 'image-alt::main > img', ok: false, marker: 'none' },
+      { ...base, type: 'shown', ghostId: 'image-alt::#g9', ok: true, marker: 'capped' },
+      { ...base, type: 'shown', ghostId: 'image-alt::#g0', ok: true, marker: 'drawn' },
     ]) {
       expect(accept(data)).toEqual({ ok: true, value: data });
     }
@@ -199,7 +202,14 @@ const CORRUPTIONS: Record<Kind, Array<(body: Obj) => void>> = {
     (b) => (b['unpositioned'] = '3'),
     (b) => delete b['drawn'],
   ],
-  shown: [(b) => (b['ok'] = 'yes'), (b) => (b['ghostId'] = 5), (b) => delete b['ok']],
+  shown: [
+    (b) => (b['ok'] = 'yes'),
+    (b) => (b['ghostId'] = 5),
+    (b) => delete b['ok'],
+    (b) => delete b['marker'],
+    (b) => (b['marker'] = 'hidden'),
+    (b) => (b['marker'] = true),
+  ],
 };
 
 const BAD_HELP_URLS = {
@@ -248,7 +258,12 @@ const bodies: Record<Kind, fc.Arbitrary<Obj>> = {
     hiddenByCap: fc.nat(),
     unpositioned: fc.nat(),
   }),
-  shown: fc.record({ type: fc.constant('shown'), ghostId: fc.string(), ok: fc.boolean() }),
+  shown: fc.record({
+    type: fc.constant('shown'),
+    ghostId: fc.string(),
+    ok: fc.boolean(),
+    marker: fc.constantFrom(...SHOWN_MARKERS),
+  }),
 };
 
 const scenario = fc.constantFrom<Kind>('result', 'error', 'overlay', 'shown').chain((kind) =>

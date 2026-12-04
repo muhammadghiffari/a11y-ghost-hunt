@@ -4,8 +4,9 @@ import { GHOST } from '../../ui/glyphs/ghostPath';
 import { NO_FILTERS, type Filters } from '../../ui/state/filters';
 import type { Marker } from '../../ui/state/markers';
 import { OVERLAY_CHIP_COLORS, OVERLAY_RING_COLORS, OVERLAY_TAG } from '../constants';
+import type { ShownMarker } from '../messages';
 import { OVERLAY_FONT_STACK, OVERLAY_IMPACT_COLORS } from './overlayColors';
-import { overlayModel } from './overlayModel';
+import { overlayModel, shownMarker } from './overlayModel';
 
 // The Overlay (spec 07 design.md, "overlay.ts"; 07-R3): the layer the Content script draws its
 // ghost markers in. One zero-size host element under the page's root element, aria-hidden, with a
@@ -53,6 +54,11 @@ export interface Overlay {
    * draws its label chip. False when the element is no longer in the page (07-R3.6).
    */
   show(ghostId: string, reducedMotion: boolean): boolean;
+  /**
+   * Whether the ghost has a marker in the last drawing (`drawn`, and then its chip after `show`),
+   * lost it to the MAX_MARKERS cap (`capped`), or has none for another reason (`none`).
+   */
+  markerOf(ghostId: string): ShownMarker;
   /** "Clear ghosts from the page": removes every marker and stops re-measuring at once. */
   clear(): void;
   /** Clear, and remove the host from the page too (the panel's connection ended). */
@@ -264,6 +270,9 @@ export function createOverlay(doc: Document, options: OverlayOptions = {}): Over
   let filters: Filters = { ...NO_FILTERS };
   let selectedId: string | null = null;
   let counts: OverlayCounts = { drawn: 0, hiddenByCap: 0, unpositioned: 0 };
+  // The ghosts as last measured and the markers last drawn, for markerOf.
+  let drawnGhosts: readonly Ghost[] = [];
+  let drawnMarkers: readonly Marker[] = [];
   let frame: number | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let listening = false;
@@ -308,7 +317,9 @@ export function createOverlay(doc: Document, options: OverlayOptions = {}): Over
   function draw(): OverlayCounts {
     if (root === null) return counts;
     const page = pageSize(doc);
-    const model = overlayModel(measured(), filters, page, selectedId);
+    drawnGhosts = measured();
+    const model = overlayModel(drawnGhosts, filters, page, selectedId);
+    drawnMarkers = model.markers;
     root.replaceChildren(...model.markers.map((marker) => markerBox(doc, marker, page)));
     const selected = model.markers.find((marker) => marker.ghostId === model.selectedId);
     if (selected !== undefined) chipBox(root, doc, selected, page);
@@ -367,6 +378,8 @@ export function createOverlay(doc: Document, options: OverlayOptions = {}): Over
     ghosts = [];
     elements = new Map();
     selectedId = null;
+    drawnGhosts = [];
+    drawnMarkers = [];
     root?.replaceChildren();
     counts = { drawn: 0, hiddenByCap: 0, unpositioned: 0 };
   }
@@ -405,6 +418,9 @@ export function createOverlay(doc: Document, options: OverlayOptions = {}): Over
       const after = draw();
       if (!sameCounts(before, after)) options.onCounts?.(after);
       return true;
+    },
+    markerOf(ghostId) {
+      return shownMarker(drawnGhosts, filters, drawnMarkers, ghostId);
     },
     clear,
     remove() {

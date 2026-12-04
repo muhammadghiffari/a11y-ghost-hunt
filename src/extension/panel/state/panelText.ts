@@ -1,3 +1,4 @@
+import { MAX_MARKERS } from '../../../core/constants';
 import { levelSentence } from '../../../core/level';
 import { EXT_AUDIT_TIMEOUT_MS, EXT_MESSAGE_MAX } from '../../constants';
 import {
@@ -46,6 +47,19 @@ export const ELEMENT_GONE_TEXT =
 export function shownText(label: string): string {
   return `Shown on the page: ${label}`;
 }
+
+/**
+ * Announced instead of shownText when "Show on page" scrolled to a ghost past the cap, which has
+ * no marker and no chip (07-R3.8). The web app's words for its Stage (App.tsx), for the page.
+ */
+export const CAPPED_TEXT = `The page is scrolled to this ghost. It has no marker, because only the first ${String(MAX_MARKERS)} ghosts get one.`;
+
+/**
+ * "Show on page" found the element but could not mark it: it has no position on the page now
+ * (hidden or empty since the audit), or the page's filters hide it. Shown in the alert region.
+ */
+export const NO_MARKER_TEXT =
+  'This ghost has no marker on the page now. Haunt again to refresh the list.';
 
 /** 07-R3.11: how many markers the page drew, for example "12 ghosts marked on the page." */
 export function markedText(drawn: number): string {

@@ -3,11 +3,15 @@
 // content.js draws the markers. The shadow root is closed, so markers are checked in the tab's
 // pixels and through the panel's marker count (07-R3.11). Each test prints what it measured on a
 // line that starts with "[markers ...]".
-// Validates: Requirements 3.2, 3.3, 3.8, 3.9, 3.11, 4.4 (spec 07)
+// Validates: Requirements 3.2, 3.3, 3.8, 3.9, 3.11, 4.4, 4.5 (spec 07)
 import { expect, test, type Page } from '@playwright/test';
 import { MAX_MARKERS } from '../../../src/core/constants';
 import { OVERLAY_TAG } from '../../../src/extension/constants';
-import { CLEARED_TEXT, markedText } from '../../../src/extension/panel/state/panelText';
+import {
+  CAPPED_TEXT,
+  CLEARED_TEXT,
+  markedText,
+} from '../../../src/extension/panel/state/panelText';
 import { markerNoticeText } from '../../../src/ui/state/markers';
 import { HOST_A, servePages } from './browser';
 import {
@@ -26,6 +30,7 @@ import {
   record,
   reportOf,
   rowFor,
+  statusLog,
   statusRegion,
   tabIdOf,
 } from './panelSession';
@@ -170,6 +175,63 @@ test.describe('spec 07 task 3.5: the markers, driven by the side panel', () => {
       expect(notices).toEqual([
         'Showing 60 of 70 ghosts on the page. The Ledger lists all of them.',
       ]);
+    } finally {
+      await ext.context.close();
+    }
+  });
+
+  test(`Show on page for a ghost past the cap says it has no marker, never "Shown on the page"`, async () => {
+    const ext = await launchE2E();
+    try {
+      await servePages(ext.context, { [GRID_URL]: { body: GRID_PAGE } });
+      const tab = await openTab(ext.context, GRID_URL);
+      const panel = await openPanel(ext, await tabIdOf(ext.worker, GRID_URL));
+      await finished(panel);
+      await expect(marksLine(panel)).toHaveText(markedText(MAX_MARKERS));
+      const announced = await statusLog(panel);
+
+      // Ghost order is by target (#g0, #g1, #g10, …, #g9), so the last row is past the cap.
+      const report = await reportOf(panel);
+      const lastTarget = report.ghosts.at(-1)?.target[0] ?? '';
+      const firstTarget = report.ghosts[0]?.target[0] ?? '';
+      const lastRow = rowFor(panel, lastTarget);
+      await lastRow.getByRole('button', { name: 'Show on page' }).click();
+      await expect(statusRegion(panel)).toHaveText(CAPPED_TEXT);
+      await expect(lastRow).toHaveAttribute('aria-current', 'true');
+      const [lastCenter] = await centers(tab, lastTarget);
+      if (lastCenter === undefined) throw new Error(`no ${lastTarget}`);
+      const [lastSpot] = await markersAt(ext.context, tab, [
+        { center: lastCenter, impact: 'critical' },
+      ]);
+
+      // Control: the first row has a marker, so it is "Shown on the page".
+      const firstRow = rowFor(panel, firstTarget);
+      await firstRow.getByRole('button', { name: 'Show on page' }).click();
+      await expect(statusRegion(panel)).toHaveText(
+        'Shown on the page: Nameless: image-alt (Critical)',
+      );
+      const [firstCenter] = await centers(tab, firstTarget);
+      if (firstCenter === undefined) throw new Error(`no ${firstTarget}`);
+      const [firstSpot] = await markersAt(ext.context, tab, [
+        { center: firstCenter, impact: 'critical' },
+      ]);
+      const lines = await announced();
+      record('markers cap show', {
+        lastTarget,
+        firstTarget,
+        lines,
+        lastSpot,
+        firstSpot,
+        marks: await marksLine(panel).innerText(),
+      });
+
+      expect(lines.filter((l) => l.startsWith('Shown on the page'))).toHaveLength(1);
+      expect(lines[0]).toBe(CAPPED_TEXT);
+      // Nothing drawn where the capped ghost is; a marker where the first one is.
+      expect(lastSpot?.bare).toBe(true);
+      expect(firstSpot?.marked).toBe(true);
+      await expect(marksLine(panel)).toHaveText(markedText(MAX_MARKERS));
+      await expect(panel.getByRole('alert')).toHaveText('');
     } finally {
       await ext.context.close();
     }

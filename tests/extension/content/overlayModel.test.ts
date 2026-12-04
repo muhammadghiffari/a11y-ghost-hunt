@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { MAX_MARKERS } from '../../../src/core/constants';
 import type { Ghost } from '../../../src/core/types';
-import { overlayModel } from '../../../src/extension/content/overlayModel';
+import { overlayModel, shownMarker } from '../../../src/extension/content/overlayModel';
 import { applyFilters, NO_FILTERS } from '../../../src/ui/state/filters';
 import { hasPagePosition, layoutMarkers } from '../../../src/ui/state/markers';
 import { ledgerFilters, markerGhostList, scenarioGhost } from '../../arbitraries';
@@ -32,6 +32,48 @@ describe('overlayModel (07-R3.3, R3.8)', () => {
     expect(model.selectedId).toBeNull();
     expect(overlayModel([a, b], NO_FILTERS, PAGE, a.id).selectedId).toBe(a.id);
     expect(overlayModel([a, head], NO_FILTERS, PAGE, head.id).selectedId).toBeNull();
+  });
+});
+
+describe('shownMarker: what "Show on page" drew (07-R3.8, R4.5)', () => {
+  // MAX_MARKERS + 2 positioned ghosts, 80 px apart, then one without a position.
+  const many = Array.from({ length: MAX_MARKERS + 2 }, (_, i) =>
+    ghost(`g${String(i).padStart(3, '0')}`, 'critical', {
+      x: 20 + (i % 10) * 80,
+      y: 20 + Math.floor(i / 10) * 80,
+      width: 40,
+      height: 40,
+    }),
+  );
+  const all = [...many, head];
+  const model = overlayModel(all, NO_FILTERS, PAGE, null);
+  const at = (i: number): string => many[i]?.id ?? 'none';
+
+  it('drawn for a ghost with a marker, capped past the cap, none without a position', () => {
+    expect(model.markers).toHaveLength(MAX_MARKERS);
+    expect(shownMarker(all, NO_FILTERS, model.markers, at(0))).toBe('drawn');
+    expect(shownMarker(all, NO_FILTERS, model.markers, at(MAX_MARKERS - 1))).toBe('drawn');
+    expect(shownMarker(all, NO_FILTERS, model.markers, at(MAX_MARKERS))).toBe('capped');
+    expect(shownMarker(all, NO_FILTERS, model.markers, at(MAX_MARKERS + 1))).toBe('capped');
+    expect(shownMarker(all, NO_FILTERS, model.markers, head.id)).toBe('none');
+    expect(shownMarker(all, NO_FILTERS, model.markers, 'image-alt::#nowhere')).toBe('none');
+  });
+
+  it('none for a ghost the filters hide; a filter that makes room gives a capped ghost its marker', () => {
+    const minor = ghost('small', 'minor', { x: 900, y: 900, width: 10, height: 10 });
+    const ghosts = [...many, minor];
+    const capped = overlayModel(ghosts, NO_FILTERS, PAGE, null);
+    expect(shownMarker(ghosts, NO_FILTERS, capped.markers, minor.id)).toBe('capped');
+    const onlyCritical = { impact: 'critical', species: 'all' } as const;
+    const critical = overlayModel(ghosts, onlyCritical, PAGE, null);
+    expect(shownMarker(ghosts, onlyCritical, critical.markers, minor.id)).toBe('none');
+    const onlyMinor = { impact: 'minor', species: 'all' } as const;
+    const room = overlayModel(ghosts, onlyMinor, PAGE, null);
+    expect(shownMarker(ghosts, onlyMinor, room.markers, minor.id)).toBe('drawn');
+  });
+
+  it('none when nothing is drawn', () => {
+    expect(shownMarker([], NO_FILTERS, [], at(0))).toBe('none');
   });
 });
 

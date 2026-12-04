@@ -19,6 +19,17 @@ export type PanelToContent =
 
 export type ContentErrorCode = 'BUSY' | 'AXE_FAILED' | 'NOT_HTML';
 
+/**
+ * What "Show on page" drew for the ghost (07-R4.5, R3.8): `drawn`, its marker and label chip;
+ * `capped`, no marker because it passes the filters and has a position but MAX_MARKERS ghosts
+ * before it have the markers; `none`, no marker for another reason (it has no position on the
+ * page now, or the filters hide it). Always `none` with `ok: false`.
+ */
+export type ShownMarker = 'drawn' | 'capped' | 'none';
+
+/** The values of ShownMarker, for the schema. */
+export const SHOWN_MARKERS = ['drawn', 'capped', 'none'] as const satisfies readonly ShownMarker[];
+
 interface FromContent {
   source: typeof CONTENT_MESSAGE_SOURCE;
   runId: string;
@@ -33,7 +44,7 @@ export type ContentToPanel =
     })
   | (FromContent & { type: 'error'; code: ContentErrorCode; message: string })
   | (FromContent & { type: 'overlay'; drawn: number; hiddenByCap: number; unpositioned: number })
-  | (FromContent & { type: 'shown'; ghostId: string; ok: boolean });
+  | (FromContent & { type: 'shown'; ghostId: string; ok: boolean; marker: ShownMarker });
 
 const FiltersSchema = z.strictObject({
   impact: z.enum(['all', ...IMPACTS]),
@@ -81,6 +92,7 @@ export const ContentToPanelSchema: z.ZodType<ContentToPanel> = z.discriminatedUn
     type: z.literal('shown'),
     ghostId: z.string(),
     ok: z.boolean(),
+    marker: z.enum(SHOWN_MARKERS),
   }),
 ]);
 
