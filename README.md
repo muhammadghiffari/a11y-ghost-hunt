@@ -140,7 +140,7 @@ The last line is the golden check of this repository's own demo pages (`npm run 
 
 ## Built with Kiro
 
-The project is spec-driven: five specs in [`.kiro/specs`](.kiro/specs) (requirements in EARS form, design with correctness properties, task lists), steering files in [`.kiro/steering`](.kiro/steering), hooks in [`.kiro/hooks`](.kiro/hooks), a custom read-only reviewer agent in [`.kiro/agents`](.kiro/agents), and MCP configuration in [`.kiro/settings`](.kiro/settings).
+The project is spec-driven: seven specs in [`.kiro/specs`](.kiro/specs) (requirements in EARS form, design with correctness properties, task lists), steering files in [`.kiro/steering`](.kiro/steering), hooks in [`.kiro/hooks`](.kiro/hooks), a custom read-only reviewer agent in [`.kiro/agents`](.kiro/agents), and MCP configuration in [`.kiro/settings`](.kiro/settings).
 
 Full account, including what worked, what did not, and where Kiro surprised me: [docs/KIRO_USAGE.md](docs/KIRO_USAGE.md).
 

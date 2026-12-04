@@ -6,6 +6,8 @@
 // task 5.3: the BUSY row of design.md's Error Handling table. The Content script's half runs in
 // the browser (tests/e2e/extension/).
 // Validates: Requirements 2.8, 3.6, 3.8, 3.9, 3.11, 4.4, 4.5, 7.6
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -502,6 +504,14 @@ describe('BUSY after a timeout (design.md, "Error Handling"; spec 07 task 5.3)',
     });
     expect(audit().status).toBe('done');
     expect(audit().result?.ghosts).toHaveLength(2);
+  });
+
+  it('uses the texts of design.md (the BUSY row, and step 7 for Show on page without a marker)', () => {
+    // Vitest runs from the repository root; under jsdom, import.meta.url is not a file URL.
+    const design = readFileSync(resolve('.kiro/specs/07-browser-extension/design.md'), 'utf8');
+    expect(design).toContain(`| \`BUSY\` | "${BUSY_FAILURE.text}" plus "Try the audit again" |`);
+    expect(design).toContain(`announces "${CAPPED_TEXT}"`);
+    expect(design).toContain(`the alert says "${NO_MARKER_TEXT}"`);
   });
 
   it('ignores a BUSY once its audit has ended', async () => {

@@ -47,10 +47,11 @@ describe('classifyInjectionError', () => {
     expect(RESTRICTED_TEXT).toBe(quoted(requirement7(1), /SHALL say "([^"]+)"/));
     expect(FILE_ACCESS_TEXT).toBe(quoted(requirement7(2), /SHALL say "([^"]+)"/));
     expect(UNKNOWN_LEAD).toBe(quoted(requirement7(3), /otherwise say "([^"]+)"/));
-    // design.md's Error Handling table; both texts add what 07-R7.6 asks for (log, proposals 11, 20).
+    // design.md's Error Handling table, word for word since 2026-12-04, when the reason and the
+    // next step that 07-R7.6 asks for were folded into it (log, proposals 11 and 20).
     const design = spec('design.md');
-    expect(NO_GRANT_TEXT.endsWith(quoted(design, /`NO_GRANT` \| "([^"]+)"/))).toBe(true);
-    expect(TAB_GONE_TEXT.startsWith(quoted(design, /`TAB_GONE` \| "([^"]+)"/))).toBe(true);
+    expect(NO_GRANT_TEXT).toBe(quoted(design, /`NO_GRANT` \| "([^"]+)"/));
+    expect(TAB_GONE_TEXT).toBe(quoted(design, /`TAB_GONE` \| "([^"]+)"/));
   });
 
   it('holds exactly the measured messages, each with where it was measured', () => {
