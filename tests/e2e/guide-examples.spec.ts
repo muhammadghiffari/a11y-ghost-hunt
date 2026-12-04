@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import axe from 'axe-core';
 import { AXE_TAGS } from '../../src/core/constants';
 import { GUIDE_DETAILS_LIST, exampleDocument } from '../../src/exorcism/guidanceDetail';
+import { APP_PATH, DEMOS, appAxeViolations, waitForLedger } from './app-helpers';
 
 // Spec 03, Requirement 4.5, in a real browser. Every example of every guide is loaded as a page
 // in Chromium and checked with the project's axe-core, the app's tags and its result types,
@@ -49,6 +50,37 @@ async function audit(page: Page, html: string): Promise<Outcome> {
     },
     [...AXE_TAGS],
   );
+}
+
+// The guides inside the app (03-R4.3): every section opened, then axe on the app with the
+// product's tags, and no sideways scroll at the narrowest width.
+for (const width of [375, 1280] as const) {
+  test(`the opened guides in the app pass axe at ${String(width)} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(APP_PATH);
+    await page.evaluate(() => document.fonts.ready);
+    const opened: Record<string, number> = {};
+    for (const demo of DEMOS) {
+      await page.getByRole('button', { name: `Haunt the ${demo.label}`, exact: true }).click();
+      await waitForLedger(page);
+      const sections = page.locator('#exorcism .guide details');
+      opened[demo.id] = await sections.count();
+      for (const summary of await page.locator('#exorcism .guide details > summary').all()) {
+        await summary.click();
+      }
+      await expect(page.locator('#exorcism .guide details:not([open])')).toHaveCount(0);
+      expect(await appAxeViolations(page), demo.id).toEqual([]);
+      const sideways = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(sideways, demo.id).toBeLessThanOrEqual(0);
+    }
+    // At least one demo has a manual ghost with a guide, so the check is not empty.
+    expect(
+      Object.values(opened).some((n) => n > 0),
+      JSON.stringify(opened),
+    ).toBe(true);
+  });
 }
 
 test.describe('guide examples under axe-core in Chromium (03-R4.5)', () => {
