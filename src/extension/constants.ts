@@ -76,6 +76,23 @@ export const OVERLAY_CHIP_COLORS = { fg: '#EEF0F3', bg: '#0C1118' } as const;
 
 // --- Not in design.md's list. Proposed in the pull request for spec 07's "Constants". ---
 
+/** Width of each of the two rings around a marker, in CSS px (07-R3.4). */
+export const OVERLAY_RING_PX = 2;
+
+/**
+ * The least space between two markers' ringed boxes after they are spread, in CSS px (07-R15.2).
+ * The two outer rings are white, so with no space two touching markers read as one shape.
+ */
+export const OVERLAY_MARKER_GAP_PX = 2;
+
+/**
+ * The thinnest a marker's glyph line is drawn, in CSS px (07-R15.1). At the 62% glyph share of
+ * the web app's markers, a minor marker's glyph is 17 px, where the sprite's 1.75-unit line is
+ * 0.93 px: measured in markerShapes.spec.ts, those lines came out faint, so small glyphs get
+ * thicker lines, in proportion, and larger glyphs keep the sprite's.
+ */
+export const OVERLAY_GLYPH_MIN_LINE_PX = 1.25;
+
 /** Longest `message` a Content script error may carry (07 design.md, "Messages": 300 characters). */
 export const EXT_MESSAGE_MAX = 300;
 /**

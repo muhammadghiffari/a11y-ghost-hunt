@@ -5,10 +5,8 @@
 // tests come with the panel wiring). The shadow root is closed, so markers are checked in the
 // screenshot's pixels, and the host's presence from the page itself (one element under <html>).
 // Each test prints what it measured on a line that starts with "[overlay]".
-import { cpSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { expect, test, type BrowserContext, type Page, type Worker } from '@playwright/test';
-import { build } from 'esbuild';
+import { resolve } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
 import { MAX_MARKERS } from '../../../src/core/constants';
 import {
   OVERLAY_CHIP_COLORS,
@@ -18,29 +16,18 @@ import {
 import { OVERLAY_IMPACT_COLORS } from '../../../src/extension/content/overlayColors';
 import { MARKER_STYLE, markerNoticeText } from '../../../src/ui/state/markers';
 import {
-  E2E_BUILD_DIR,
   HOST_A,
-  launchWithExtension,
-  loaded,
   near,
   openExtensionPage,
   readPixels,
-  servePages,
   type FixturePage,
   type Rgba,
 } from './browser';
-import {
-  HARNESS_FILE,
-  HARNESS_GLOBAL,
-  HARNESS_PORT,
-  type HarnessApi,
-  type HarnessHaunt,
-  type HarnessShow,
-} from './overlayHarnessApi';
+import { HARNESS_PORT, type HarnessHaunt, type HarnessShow } from './overlayHarnessApi';
 import type { OverlayCounts } from '../../../src/extension/content/overlay';
+import { buildHarness, call, openHarnessSession, type Session } from './overlayHarnessSession';
 
 const OUT = resolve('node_modules/.cache/ext-overlay');
-const HARNESS_ENTRY = resolve('tests/e2e/extension/overlayHarness.ts');
 
 /** The page behind the markers: a mid gray, so both rings differ from it. */
 const GRAY = '#777777';
@@ -134,79 +121,8 @@ function strictPage(meta: boolean): string {
   );
 }
 
-interface Session {
-  context: BrowserContext;
-  worker: Worker;
-  extensionId: string;
-  page: Page;
-  tabId: number;
-}
-
-async function openSession(url: string, pages: Record<string, FixturePage>): Promise<Session> {
-  const { context, worker, extensionId } = await launchWithExtension(OUT, { channel: 'chromium' });
-  if (worker === null || extensionId === null) {
-    await context.close();
-    throw new Error('the extension did not load');
-  }
-  await servePages(context, pages);
-  const page = context.pages()[0] ?? (await context.newPage());
-  // In the page's own world, before any page script: every policy violation event.
-  await page.addInitScript(() => {
-    const list: string[] = [];
-    Object.defineProperty(window, '__cspViolations', { value: list });
-    document.addEventListener(
-      'securitypolicyviolation',
-      (e) => {
-        list.push(`${e.violatedDirective} ${e.blockedURI}`);
-      },
-      true,
-    );
-  });
-  await page.goto(url);
-  await loaded(page);
-  const tabs = await worker.evaluate(
-    (pattern) => chrome.tabs.query({ url: pattern }),
-    'http://127.0.0.1/*',
-  );
-  const tabId = tabs.find((t) => t.url === url)?.id;
-  if (tabId === undefined) throw new Error(`no tab for ${url}`);
-  // The harness goes in as a file, after axe-core, into the top frame (as the panel will inject).
-  await worker.evaluate(
-    async ({ id, file }) => {
-      await chrome.scripting.executeScript({
-        target: { tabId: id, frameIds: [0] },
-        files: ['axe.min.js', file],
-      });
-    },
-    { id: tabId, file: HARNESS_FILE },
-  );
-  return { context, worker, extensionId, page, tabId };
-}
-
-/** Calls one harness method in the page's isolated world and returns its (awaited) result. */
-async function call<K extends keyof HarnessApi>(
-  s: Session,
-  method: K,
-  ...args: Parameters<HarnessApi[K]>
-): Promise<Awaited<ReturnType<HarnessApi[K]>>> {
-  const result = await s.worker.evaluate(
-    async ({ id, global, name, list }) => {
-      const [first] = await chrome.scripting.executeScript({
-        target: { tabId: id, frameIds: [0] },
-        func: (g: string, m: string, a: unknown[]) => {
-          const api = (globalThis as unknown as Record<string, Record<string, unknown>>)[g];
-          const fn = api?.[m];
-          if (typeof fn !== 'function') throw new Error(`no harness method ${m}`);
-          return (fn as (...x: unknown[]) => unknown).apply(api, a);
-        },
-        args: [global, name, list],
-      });
-      return first?.result;
-    },
-    { id: s.tabId, global: HARNESS_GLOBAL, name: method, list: args as unknown[] },
-  );
-  return result as Awaited<ReturnType<HarnessApi[K]>>;
-}
+const openSession = (url: string, pages: Record<string, FixturePage>): Promise<Session> =>
+  openHarnessSession(OUT, url, pages);
 
 const haunt = (s: Session): Promise<HarnessHaunt> => call(s, 'haunt');
 const show = (s: Session, id: string, reduced: boolean): Promise<HarnessShow> =>
@@ -264,21 +180,7 @@ async function cspViolationsInPage(page: Page): Promise<string[] | null> {
 
 test.describe('spec 07 Overlay on live pages', () => {
   test.beforeAll(async () => {
-    const bundled = await build({
-      entryPoints: [HARNESS_ENTRY],
-      bundle: true,
-      format: 'iife',
-      platform: 'browser',
-      target: 'chrome116',
-      charset: 'utf8',
-      write: false,
-      logLevel: 'warning',
-    });
-    const text = bundled.outputFiles[0]?.text;
-    if (text === undefined) throw new Error('esbuild wrote no harness bundle');
-    rmSync(OUT, { recursive: true, force: true });
-    cpSync(E2E_BUILD_DIR, OUT, { recursive: true });
-    writeFileSync(join(OUT, HARNESS_FILE), text);
+    await buildHarness(OUT);
   });
 
   test('draws a ringed marker on each element, at its center in the screenshot', async () => {

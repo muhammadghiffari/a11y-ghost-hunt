@@ -558,3 +558,19 @@ Input: the owner's prompt for this branch named the accepted proposals. They com
 | design.md "Correctness Properties" | Make the file-name test of `tests/ui/download.test.ts` a numbered property, for example "Property 17: report file names fit in 255 bytes". | The fast-check tests exist, but the testing steering wants one test per `Property N` of a design.md. |
 
 Validation: `node scripts/check-specs.mjs` prints "check-specs: OK. 7 specs, 70 requirements, 328 acceptance criteria, 87 properties (37 required for MVP), 7 steering files." The README's "five specs" now reads "seven specs".
+
+# Spec 07: the extension for a developer fixing a real page (2026-12-04, branch `feat/ext-useful`)
+
+Input: the owner's prompt of Fri 4 Dec 2026. The owner tried the extension in Brave on w3.org and president.ac.id: every marker had the same ghost shape, and the markers of small stacked elements (a six-item link list, a five-dot carousel) piled on top of each other. The prompt allowed edits to the spec 07 files for its three items, each recorded here; the spec stays the source of truth. The items are tagged [STRETCH] because product.md's MVP list is frozen and this branch may not edit steering; they were built after the MVP shipped.
+
+| Date | Where | What changed | Why | Source |
+|---|---|---|---|---|
+| 2026-12-04 | requirements.md: the introduction's tag line; new Requirement 15 (4 criteria) | Markers carry their species glyph, with lines at least 1.25 px; overlapping markers are spread when the page has room; markers stay inside the page; the placement is deterministic. | Item 1 of the prompt. | Owner's prompt, item 1 |
+| 2026-12-04 | design.md "overlay.ts", the Marker bullet | The impact box holds the species glyph from `src/ui/glyphs/glyphShapes.ts`; it held the shared `GHOST` silhouette for every species. | A marker now looks like its Ledger row. The shapes moved into a plain data module so that the content script stays free of React (PR #21 proposal 1 measured React at about 120 KB in an Overlay bundle). `GlyphSprite.tsx` draws from the same data; its rendered markup is byte-identical to `main` (7,899 bytes, compared with `renderToStaticMarkup`). | Owner's prompt, item 1 |
+| 2026-12-04 | design.md "overlayModel.ts", the folder layout line, "Constants"; Property 5; new Property 17; Testing Strategy and its table | `overlayModel` passes `layoutMarkers`' markers through the new `spreadMarkers`. Property 5 says so: only the centers can differ from `layoutMarkers`'. Property 17 states the no-overlap guarantee and defines "the page has room". New constants `OVERLAY_RING_PX` (moved from `overlay.ts`), `OVERLAY_MARKER_GAP_PX` and `OVERLAY_GLYPH_MIN_LINE_PX`. | The prompt names `layoutMarkers` "in overlayModel.ts". It lives in `src/ui/state/markers.ts`, and the web app's Stage and the landing page use it too. This branch may not change the web app's behaviour or `src/ui/state`, so the spread is a second step in the extension's `overlayModel.ts`, and `layoutMarkers` is unchanged. | Owner's prompt, item 1 |
+| 2026-12-04 | tasks.md: new task 13 | The five sub-tasks of item 1, done. | One task per item. | Owner's prompt, item 1 |
+
+Not done, for the owner:
+
+- A spread marker can sit up to 92 px from its element (measured below). Nothing draws a line from the marker to its element; "Show on page" and the chip name the element.
+- Proposal: `design-system.md`, "Impact encoding on ghost markers", could say that the extension's markers thicken small glyph lines to 1.25 px. The web app's Stage markers keep the sprite's 1.75-unit lines (0.93 px on a minor marker); whether they need the same is not measured.

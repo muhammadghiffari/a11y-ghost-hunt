@@ -9,7 +9,7 @@ This spec covers `src/extension/` (service worker, content script, overlay, side
 
 Source: the brief for this spec was written in chat with Claude by the owner and the architect on 2026-12-03, with 13 decisions. Kiro formalised it into these three files.
 
-Priority tags: **[MVP]** must ship: activation and audit of the active tab, the overlay, the side panel, report export and the privacy statement (Requirements 1 to 6), plus the failure handling, accessibility, honest limits and build that make them shippable (Requirements 7 to 10). **[STRETCH]**: live mode and its polish, the Exorcism preview, and anything with a backend (Requirements 11 to 14). The lenses and the flashlight (spec 02) are stretch for the whole product and are not specified for the extension here.
+Priority tags: **[MVP]** must ship: activation and audit of the active tab, the overlay, the side panel, report export and the privacy statement (Requirements 1 to 6), plus the failure handling, accessibility, honest limits and build that make them shippable (Requirements 7 to 10). **[STRETCH]**: live mode and its polish, the Exorcism preview, and anything with a backend (Requirements 11 to 14), and the owner's requests of 2026-12-04 for a developer fixing a real page (Requirements 15 to 17, after the core shipped; `docs/SPEC_CHANGES.md`). The lenses and the flashlight (spec 02) are stretch for the whole product and are not specified for the extension here.
 
 Gate (tasks.md, task 4): if the extension core (audit, overlay, side panel) is not green by Fri 4 Dec 2026 06:00 WIB (Thu 3 Dec 23:00 UTC), live mode and the Exorcism preview are cut and the extension ships as an alpha beside the web app. The hackathon deadline is Fri 4 Dec 2026 2:00 PM PT (Sat 5 Dec 05:00 WIB).
 
@@ -188,5 +188,14 @@ Browser behaviour: no one on this project has yet measured how Chromium treats e
 1. No [MVP] task SHALL depend on a backend, an account or a request to a server.
 2. A backend feature SHALL be off by default, SHALL send nothing until the user turns it on, SHALL be named in the privacy statement before it ships, and SHALL NOT send cookies, tokens or form values.
 3. A backend feature SHALL get its own requirement, approved by the owner, before any code is written for it.
+
+### Requirement 15: Markers you can tell apart [STRETCH]
+**User Story:** As a developer fixing a real page, I want each marker to look like its Ledger row and to stay clear of the markers next to it, so that I can tell ghosts apart where small elements sit close together.
+
+#### Acceptance Criteria
+1. EVERY marker SHALL hold the species glyph of its ghost, drawn from the same shapes as the Ledger's glyph (`src/ui/glyphs/glyphShapes.ts`, a module with no React), in the chip's text color on the marker's dark fill, at the web app's 62% of the impact box; WHERE that glyph is small, its lines SHALL be drawn thicker in proportion so that none is thinner than `OVERLAY_GLYPH_MIN_LINE_PX` (1.25 CSS px). The rings, sizes, border widths and border styles of Requirements 3.3 and 3.4 SHALL NOT change.
+2. WHERE the ringed boxes of two markers would overlap, THE Overlay SHALL move the later marker, in ghost order, to the nearest whole-pixel spot at which its ringed box keeps at least `OVERLAY_MARKER_GAP_PX` from every earlier marker, WHEN the page has room for it (design.md, Property 17); a marker that overlaps no earlier one SHALL keep its spot.
+3. EVERY marker whose ringed box fits in the page SHALL lie inside the page's scroll size, rings included.
+4. THE placement SHALL depend only on the ghosts, their rectangles, the filters and the page's size, so that a second audit of an unchanged page puts every marker in the same place.
 
 Testability: Requirement 14 is not testable automatically, because no backend exists. Property 1 (no host permissions) and the request recorder of the e2e tests (Requirement 6.2) keep the MVP free of one. design.md, "Testing Strategy", maps every requirement to its properties, its e2e checks and its manual checks.

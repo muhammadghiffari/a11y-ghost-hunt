@@ -177,3 +177,17 @@ Depends on spec 01 (core, `RunnerPayloadSchema`, `mapResults`, `buildReport`), s
 - [ ] 12. [STRETCH] Backend ideas, as proposals only
   - Write each backend idea as a proposal in `docs/SPEC_CHANGES.md`: what it would send, why, and how it stays off by default. No code until the owner approves a requirement for it.
     - _Requirements: 14.1, 14.2, 14.3_
+
+- [x] 13. [STRETCH] Markers you can tell apart (the owner's request of 2026-12-04)
+  - [x] 13.1 Move the species shapes into `src/ui/glyphs/glyphShapes.ts` (plain data, no React); `GlyphSprite.tsx` draws from it with byte-identical markup, so the web app does not change.
+    - _Requirements: 15.1_
+  - [x] 13.2 `overlay.ts` draws each marker's species glyph from those shapes, with lines at least `OVERLAY_GLYPH_MIN_LINE_PX` wide; rings, sizes and borders unchanged (Property 6 stays green).
+    - _Requirements: 15.1, 3.3, 3.4_
+  - [x] 13.3 `spreadMarkers` in `overlayModel.ts`, and Property 5 updated for it.
+    - _Requirements: 15.2, 15.3, 15.4_
+  - [x] 13.4 Write property test for the spread.
+    - **Property 17: Markers do not overlap when the page has room**
+    - **Validates: Requirements 15.2, 15.3, 15.4**
+  - [x] 13.5 e2e (`markerShapes.spec.ts`): ten species at the minor size give ten different pictures; a list of six small links and a row of five 10 px dots give no overlapping markers, all inside the page, in the same places on a second audit. Record the overlap numbers before and after in `docs/EXTENSION_LOG.md`.
+    - _Requirements: 15.1, 15.2, 15.3, 15.4_
+  - Demo: the owner's two cases look like the Ledger, one marker per ghost, none on top of another. Verify: `npm run verify && npm run build:ext && npx playwright test --project=extension`.

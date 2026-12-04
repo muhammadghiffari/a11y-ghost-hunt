@@ -5,10 +5,11 @@
 // containers) are in tests/e2e/extension/overlay.spec.ts.
 // Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.9, 3.10, 3.11 (spec 07)
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { MAX_MARKERS } from '../../../src/core/constants';
+import { MAX_MARKERS, SPECIES } from '../../../src/core/constants';
 import type { Ghost, Impact, Rect } from '../../../src/core/types';
 import {
   OVERLAY_CHIP_COLORS,
+  OVERLAY_GLYPH_MIN_LINE_PX,
   OVERLAY_RING_COLORS,
   OVERLAY_TAG,
 } from '../../../src/extension/constants';
@@ -24,7 +25,7 @@ import {
   OVERLAY_IMPACT_COLORS,
 } from '../../../src/extension/content/overlayColors';
 import { overlayModel } from '../../../src/extension/content/overlayModel';
-import { GHOST } from '../../../src/ui/glyphs/GlyphSprite';
+import { GLYPH_SHAPES, type GlyphShape } from '../../../src/ui/glyphs/glyphShapes';
 import { NO_FILTERS } from '../../../src/ui/state/filters';
 import { MARKER_STYLE, markerLabel } from '../../../src/ui/state/markers';
 import { scenarioGhost } from '../../arbitraries';
@@ -148,6 +149,31 @@ const nextFrame = (): Promise<void> =>
     });
   });
 
+/** What a glyph's SVG draws, as [element, geometry], in drawing order. */
+function drawnShapes(svg: Element | null | undefined): string[][] {
+  return [...(svg?.children ?? [])].map((el) => [
+    el.localName,
+    el.getAttribute('d') ?? ['cx', 'cy', 'r', 'x', 'y'].map((a) => el.getAttribute(a)).join(' '),
+  ]);
+}
+
+/** What glyphShapes.ts says a glyph is, in the same form; a cut adds its background patch. */
+function expectedShapes(shapes: readonly GlyphShape[]): string[][] {
+  return shapes.flatMap((shape): string[][] => {
+    switch (shape.kind) {
+      case 'line':
+      case 'solid':
+        return [['path', shape.d]];
+      case 'dot':
+        return [['circle', `${String(shape.cx)} ${String(shape.cy)} ${String(shape.r)}  `]];
+      case 'box':
+        return [['rect', `   ${String(shape.x)} ${String(shape.y)}`]];
+      case 'cut':
+        return [...expectedShapes(shape.shapes), ['path', shape.d]];
+    }
+  });
+}
+
 const A: Rect = { x: 100, y: 200, width: 40, height: 40 }; // center (120, 220)
 const B: Rect = { x: 500, y: 1200, width: 20, height: 10 }; // center (510, 1205)
 
@@ -251,7 +277,7 @@ describe('markers (07-R3.3, R3.4)', () => {
     expect(style(boxesDrawn[1] as HTMLElement, 'transform')).toBe('translate(488px, 1183px)');
   });
 
-  it('frames each marker in the two rings, then the impact border of spec 04, and the ghost', () => {
+  it('frames each marker in the two rings, then the impact border of spec 04, and the glyph', () => {
     const impacts: Impact[] = ['critical', 'serious', 'moderate', 'minor'];
     const list = impacts.map((impact, i) =>
       placed(`g${String(i)}`, impact, { x: 100 + 200 * i, y: 300, width: 40, height: 40 }),
@@ -269,12 +295,72 @@ describe('markers (07-R3.3, R3.4)', () => {
       expect(style(box, 'border')).toBe(
         `${String(borderPx)}px ${borderStyle} ${rgb(OVERLAY_IMPACT_COLORS[impact])}`,
       );
-      const path = box.querySelector('svg > path');
-      expect(path?.getAttribute('d')).toBe(GHOST);
-      expect(path?.getAttribute('stroke')).toBe(OVERLAY_CHIP_COLORS.fg);
-      expect(box.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+      // scenarioGhost('image-alt') is a Nameless ghost: its Ledger glyph, shape for shape.
+      const svg = box.querySelector('svg');
+      expect(svg?.getAttribute('aria-hidden')).toBe('true');
+      expect(drawnShapes(svg)).toEqual(expectedShapes(GLYPH_SHAPES.Nameless));
+      expect(svg?.querySelector('path')?.getAttribute('stroke')).toBe(OVERLAY_CHIP_COLORS.fg);
       expect(outer.textContent).toBe(''); // no text in a marker
     });
+  });
+
+  it('draws each species with the glyph of its Ledger row, and cuts the Doppelganger in the fill', () => {
+    const list = SPECIES.map((species, i) => {
+      const p = placed(`s${String(i)}`, 'minor', { x: 100 * i, y: 100, width: 40, height: 40 });
+      return { ...p, ghost: { ...p.ghost, id: `${species}::#s${String(i)}`, species } };
+    });
+    const overlay = createOverlay(document);
+    draw(overlay, list);
+    const drawn = markers();
+    expect(drawn).toHaveLength(SPECIES.length);
+    SPECIES.forEach((species, i) => {
+      const svg = drawn[i]?.querySelector('svg');
+      expect(drawnShapes(svg), species).toEqual(expectedShapes(GLYPH_SHAPES[species]));
+      // 62% of the impact box, as the web app's markers (stage.css): 17 px for a minor one.
+      expect(svg?.getAttribute('width')).toBe(String(Math.round(MARKER_STYLE.minor.size * 0.62)));
+      for (const el of svg?.children ?? []) {
+        const colors = [el.getAttribute('fill'), el.getAttribute('stroke')];
+        // Light lines on the marker's dark fill; only the cut's patch is in the fill color.
+        expect(
+          colors.every(
+            (c) =>
+              c === null ||
+              c === 'none' ||
+              c === OVERLAY_CHIP_COLORS.fg ||
+              c === OVERLAY_RING_COLORS[1],
+          ),
+        ).toBe(true);
+      }
+    });
+    const doppel = drawn[SPECIES.indexOf('Doppelganger')]?.querySelector('svg');
+    const patch = [...(doppel?.children ?? [])].find(
+      (el) => el.getAttribute('fill') === OVERLAY_RING_COLORS[1],
+    );
+    expect(patch?.getAttribute('stroke')).toBe(OVERLAY_RING_COLORS[1]);
+    // The sprite's 4-unit gap, widened as much as the lines were (next test).
+    const line = Number(doppel?.querySelector('path[fill="none"]')?.getAttribute('stroke-width'));
+    expect(Number(patch?.getAttribute('stroke-width'))).toBeCloseTo(4 + line - 1.75, 6);
+  });
+
+  it(`draws glyph lines at least ${String(OVERLAY_GLYPH_MIN_LINE_PX)} px wide, and the sprite's on large markers`, () => {
+    const impacts: Impact[] = ['critical', 'serious', 'moderate', 'minor'];
+    const list = impacts.map((impact, i) =>
+      placed(`w${String(i)}`, impact, { x: 100 + 200 * i, y: 300, width: 40, height: 40 }),
+    );
+    const overlay = createOverlay(document);
+    draw(overlay, list);
+    const widths = markers().map((outer, i) => {
+      const svg = outer.querySelector('svg');
+      const glyphPx = Number(svg?.getAttribute('width'));
+      const units = Number(svg?.querySelector('path')?.getAttribute('stroke-width'));
+      expect(glyphPx).toBe(Math.round(MARKER_STYLE[impacts[i] as Impact].size * 0.62));
+      return { glyphPx, units, px: (units * glyphPx) / 32 };
+    });
+    for (const w of widths) expect(w.px).toBeGreaterThanOrEqual(OVERLAY_GLYPH_MIN_LINE_PX - 1e-9);
+    // Critical: a 25 px glyph, where the sprite's 1.75 units are already 1.37 px.
+    expect(widths[0]?.units).toBe(1.75);
+    // Minor: a 17 px glyph, 0.93 px with the sprite's lines, so they are drawn at 1.25 px.
+    expect(widths[3]?.px).toBeCloseTo(OVERLAY_GLYPH_MIN_LINE_PX, 6);
   });
 
   it('keeps the ringed box inside the page at the edges, so the page never grows', () => {
