@@ -4,10 +4,19 @@
 // `Page.setFontSizes` doubles the default font size (16 px to 32 px, monospace 13 px to 26 px),
 // and the panel sizes its text from it (base.css: `html { font-size: 100% }`). Whether the
 // shortcut acts like a click, Grant included, is not tested here (U38, manual check M1).
-// Validates: Requirements 4.6, 8.1
+// The "Copy fix prompt" controls and their failure state (07-R16.3) and "Since the last Haunt"
+// (07-R17) are measured too.
+// Validates: Requirements 4.6, 8.1, 16.3, 17.2
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import {
+  COPIED_TEXT,
+  COPY_FAILED_TEXT,
+  COPY_ROW_LABEL,
+  COPY_SEVERE_LABEL,
+} from '../../../src/extension/panel/state/panelText';
+import { SINCE_HEADING } from '../../../src/extension/panel/components/SinceLastHauntSection';
 import { HOST_A, RELEASE_BUILD_DIR, launchWithExtension, loaded, servePages } from './browser';
 import {
   finished,
@@ -76,6 +85,16 @@ const fits = (l: Layout): { sideways: boolean; pastEdge: string[]; clipped: stri
 });
 const FITS = { sideways: false, pastEdge: [], clipped: [] };
 
+/** Makes the panel's clipboard refuse every write, as a denied permission would. */
+function refuseClipboard(panel: Page): Promise<void> {
+  return panel.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: () => Promise.reject(new DOMException('denied', 'NotAllowedError')),
+    });
+  });
+}
+
 async function bakeryPanel(
   ext: Extension,
   viewport: { width: number; height: number },
@@ -105,6 +124,18 @@ test.describe('spec 07 task 7.4: reflow, text size and the shortcut', () => {
       const states: Record<string, Layout> = {};
       await expect(panel.getByText(`Page: ${url}`)).toBeVisible();
       states['results'] = await layout(panel);
+
+      // "Copy fix prompt" refused: the alert and the prompt in its text box (07-R16.3).
+      await refuseClipboard(panel);
+      await panel.getByRole('button', { name: COPY_SEVERE_LABEL }).click();
+      await expect(panel.getByRole('alert').filter({ hasText: COPY_FAILED_TEXT })).toBeVisible();
+      states['copyRefused'] = await layout(panel);
+
+      // A second Haunt of the same page: "Since the last Haunt" above the Ledger (07-R17).
+      await hauntButton(panel).click();
+      await finished(panel);
+      await expect(panel.getByRole('region', { name: SINCE_HEADING })).toBeVisible();
+      states['sinceLastHaunt'] = await layout(panel);
 
       await tab.reload();
       await loaded(tab);
@@ -175,7 +206,18 @@ test.describe('spec 07 task 7.4: reflow, text size and the shortcut', () => {
       await finished(panel);
       const status = (await panel.locator('#status-region').innerText()).trim();
 
-      record('text 200% at 320', { results, filtered, downloaded, status });
+      // "Copy fix prompt" in a row, by the browser's clipboard, then refused (07-R16.3).
+      await ledger.getByRole('button', { name: COPY_ROW_LABEL }).first().click();
+      await expect(panel.locator('#status-region')).toHaveText(COPIED_TEXT);
+      await refuseClipboard(panel);
+      await ledger.getByRole('button', { name: COPY_ROW_LABEL }).first().click();
+      await expect(panel.getByRole('alert').filter({ hasText: COPY_FAILED_TEXT })).toBeVisible();
+      const copyRefused = await layout(panel);
+      // The Haunt above was the second of this page, so "Since the last Haunt" is shown too.
+      await expect(panel.getByRole('region', { name: SINCE_HEADING })).toBeVisible();
+
+      record('text 200% at 320', { results, filtered, downloaded, status, copyRefused });
+      expect(fits(copyRefused)).toEqual(FITS);
       expect(results.rootFontSize).toBe('32px');
       expect(fits(results)).toEqual(FITS);
       expect(fits(filtered)).toEqual(FITS);

@@ -65,6 +65,14 @@ What happens to what it reads:
 - Chrome's and Edge's own pages, the extension stores and PDF files cannot be haunted.
 - This is an alpha. The real toolbar click and the access it grants, Microsoft Edge, and Chrome 116 as the oldest supported version have not been measured; the automated tests open the side panel's page as a tab, on a local test server.
 
+## Trust
+
+[docs/TRUST.md](docs/TRUST.md) gives each reason to trust the extension with the place to check it: the three permissions, no network request, nothing from the page stored, what a report can still contain, how to check `dist-ext.zip` against CI, and which browsers were measured. [docs/COMPARISON.md](docs/COMPARISON.md) compares the extension with a URL-based scanner, including what Ghost Hunt does worse.
+
+## Agent skill
+
+[skills/a11y-ghost-hunt/](skills/a11y-ghost-hunt/) is a skill for AI coding agents. Give the agent a JSON report from the side panel or the web app, and the skill has it fix the ghosts in your own project with the smallest change, under written safety rules for the report's untrusted text. Install and use: [its README](skills/a11y-ghost-hunt/README.md). It has not been tried with an agent yet.
+
 ## What it does
 
 The web app is the zero-install demo and the fallback:

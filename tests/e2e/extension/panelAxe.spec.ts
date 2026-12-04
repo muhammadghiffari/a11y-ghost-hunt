@@ -1,14 +1,19 @@
 // Spec 07 task 7.1: axe-core with AXE_TAGS finds no violation of impact serious or critical in
-// the side panel in its idle, auditing, results and error states (07-R8.3). The panel is 320 CSS
-// px wide, the width it is built for (design.md, "Side panel"). Every finding, of any impact, is
-// printed on a "[panel axe ...]" line.
-// Validates: Requirements 8.3
+// the side panel in its idle, auditing, results and error states (07-R8.3), and with the
+// feedback of "Copy fix prompt" (07-R16.3) and "Since the last Haunt" (07-R17). The panel is 320 CSS px wide, the width it is built
+// for (design.md, "Side panel"). Every finding, of any impact, is printed on a "[panel axe ...]"
+// line.
+// Validates: Requirements 8.3, 16.3, 17.2
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { NO_GRANT_TEXT } from '../../../src/extension/injectionErrors';
+import { SINCE_HEADING } from '../../../src/extension/panel/components/SinceLastHauntSection';
 import {
   AUDITING_TEXT,
+  COPY_FAILED_TEXT,
+  COPY_ROW_LABEL,
+  COPY_SEVERE_LABEL,
   INVALID_TAB_TEXT,
   PAGE_CHANGED_TEXT,
   RETRY_LABEL,
@@ -53,6 +58,22 @@ test.describe('spec 07 task 7.1: axe-core in the side panel', () => {
       await finished(panel);
       states['results'] = await panelAxe(panel);
 
+      // Copied, then refused (07-R16.3): a row's "Copy fix prompt", once as the browser does it,
+      // once with writeText made to refuse, which shows the alert and the prompt in a text box.
+      const copyButtons = panel.getByRole('button', { name: COPY_ROW_LABEL });
+      await copyButtons.first().click();
+      await expect(panel.locator('.panel-copy__done')).toBeVisible();
+      states['copied'] = await panelAxe(panel);
+      await panel.evaluate(() => {
+        Object.defineProperty(navigator.clipboard, 'writeText', {
+          configurable: true,
+          value: () => Promise.reject(new DOMException('denied', 'NotAllowedError')),
+        });
+      });
+      await panel.getByRole('button', { name: COPY_SEVERE_LABEL }).click();
+      await expect(panel.getByRole('alert').filter({ hasText: COPY_FAILED_TEXT })).toBeVisible();
+      states['copyRefused'] = await panelAxe(panel);
+
       // Auditing: Haunt posts on the open port, and the tab is too busy to answer, so the panel
       // stays in its auditing state (busy Haunt button, "Auditing...") while axe-core runs.
       await blockTab(tab, BLOCK_MS);
@@ -62,6 +83,10 @@ test.describe('spec 07 task 7.1: axe-core in the side panel', () => {
       states['auditing'] = await panelAxe(panel);
       const stillAuditing = await hauntButton(panel).getAttribute('aria-disabled');
       await finished(panel);
+
+      // That second Haunt of the same page shows "Since the last Haunt" above the Ledger (07-R17).
+      await expect(panel.getByRole('region', { name: SINCE_HEADING })).toBeVisible();
+      states['sinceLastHaunt'] = await panelAxe(panel);
 
       // Idle: the tab reloads, the port closes, the results go, and the panel waits for a Haunt.
       await tab.reload();
@@ -75,7 +100,14 @@ test.describe('spec 07 task 7.1: axe-core in the side panel', () => {
 
       record('axe states', { states, stillAuditing, csp: await cspViolations(panel) });
       expect(stillAuditing).toBe('true');
-      expect(verdict(states)).toEqual({ results: [], auditing: [], idle: [] });
+      expect(verdict(states)).toEqual({
+        results: [],
+        copied: [],
+        copyRefused: [],
+        auditing: [],
+        sinceLastHaunt: [],
+        idle: [],
+      });
     } finally {
       await ext.context.close();
     }
