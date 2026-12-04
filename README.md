@@ -12,7 +12,62 @@ Kiroween 2026 entry, category **Costume Contest**. Runs entirely in your browser
 
 TODO(you): add a screenshot or GIF here: `docs/media/hero.png`
 
+## Browser extension (alpha)
+
+The primary product is a browser extension for Chromium browsers (Manifest V3). It is built to haunt the page in your active tab, including `localhost` and pages behind your own login: you click its toolbar button, axe-core runs in that page, each violation becomes a ghost drawn on its element, and the side panel lists every ghost in the Ledger with the Haunting Level and a report export. The web app further down is the zero-install demo.
+
+**Status: alpha.** Do not rely on it for real sites yet. What has been measured, by automated tests in headless Chromium (Chrome for Testing 159) on a local test server: the extension loads; an extension page injects axe-core into a test page and gets its results back; and the ghost markers draw on their elements, also on a page with a strict Content-Security-Policy (see [docs/EXTENSION_LOG.md](docs/EXTENSION_LOG.md) and `tests/e2e/extension/`). Not measured: the real toolbar click and the access it grants, Microsoft Edge, and Chrome 116 as the minimum version the manifest names.
+
+### Install it with Load unpacked
+
+1. Download `dist-ext.zip` from the latest GitHub release of this repository, or run `npm ci && npm run build:ext`, which writes the folder `dist-ext/` and `dist-ext.zip`. No release has been published yet; every CI run also uploads `dist-ext.zip` as the artifact `extension`.
+2. Unzip it to a folder you keep (a local build can use `dist-ext/` as it is).
+3. Open `chrome://extensions` (in Edge, `edge://extensions`).
+4. Turn on Developer mode.
+5. Choose "Load unpacked" and pick the folder.
+6. Pin A11y Ghost Hunt to the toolbar, open a page and click its button (or press Alt+Shift+G).
+
+Nobody has checked these steps by hand against the current Chrome and Edge extension pages yet, and the shortcut is not tested.
+
+### Releases
+
+A human publishes each GitHub release, with `dist-ext.zip` attached; no automation publishes one. Publishing to the Chrome Web Store is out of scope.
+
+## Privacy and permissions
+
+Ghost Hunt asks for these permissions, and no others:
+
+- activeTab: to read the page in the tab where you click the button, only after that click and only for that page.
+- scripting: to run axe-core and draw the ghosts in that page.
+- sidePanel: to show the Ledger beside the page.
+
+What happens to what it reads:
+
+- Ghost Hunt reads a page only after you click its button in that tab.
+- axe-core is packaged with the extension and runs inside that page.
+- Results stay in the side panel and are gone when you close it.
+- Nothing is sent anywhere: Ghost Hunt makes no network request of its own, and there is no account and no server.
+- Ghost Hunt does not read or store cookies. Its own code does not read the page's storage, the values typed into forms, or network traffic.
+- Your report stays on your device. The extension uploads nothing; you download the report and decide where it goes.
+- Before results leave the page for the side panel, the value of every value attribute and the text of every textarea in the HTML snippets are replaced with "…".
+- Some page content can still remain: a selector can contain a short value attribute, and snippets can contain the page's text, link and image addresses, data attributes, placeholders and option text.
+- Reports include HTML snippets, selectors and the page's address without its query, so read a report before you share it.
+- The only thing Ghost Hunt stores is your Reduce motion choice, in the extension's own storage.
+
+## What the extension can't do
+
+- It is built for Chromium browsers only (Chrome and Edge, Manifest V3) and its automated tests run in Chromium. Firefox is untested and not supported.
+- You have to click the Ghost Hunt button in each tab, and again after the page changes.
+- Frames from another site may not be auditable, ghosts inside frames get no marker, and closed shadow roots are not audited.
+- Automated checks find only part of the accessibility problems on a page. A clean audit is not a certificate.
+- The markers add one hidden element to the page, and the page's own scripts can see it.
+- Markers can be hidden or shifted on pages that zoom or transform their root element, or that show dialogs above everything else.
+- Chrome's and Edge's own pages, the extension stores and PDF files cannot be haunted.
+- This is an alpha. The real toolbar click and the access it grants, Microsoft Edge, and Chrome 116 as the oldest supported version have not been measured; the automated tests open the side panel's page as a tab, on a local test server.
+
 ## What it does
+
+The web app is the zero-install demo and the fallback:
 
 1. **Load a page**: pick a demo, paste HTML, or upload a `.html` file. The HTML is sanitized (scripts, event handlers and `javascript:` links removed) and shown in a sandboxed frame.
 2. **Haunt it**: [axe-core](https://github.com/dequelabs/axe-core) audits the page. Each violation node becomes a **Ghost** drawn on the offending element, with a species (what kind of defect), an impact, and the WCAG criteria it relates to. Items axe cannot decide are **Shadows** and are listed separately.
@@ -24,6 +79,8 @@ TODO(you): add a screenshot or GIF here: `docs/media/hero.png`
 Everything visual has a plain, accessible equivalent: the **Ledger** lists every ghost as ordinary semantic HTML, and the app audits itself in CI.
 
 ## Honest limits
+
+These are the web app's limits. The extension's are under [What the extension can't do](#what-the-extension-cant-do).
 
 - Automated tools can find only part of the accessibility problems on a page. "No automated violations found" does not mean "accessible". This tool never claims compliance.
 - Scripts in the audited page are removed for safety, so pages that depend on JavaScript to render are audited without it.
