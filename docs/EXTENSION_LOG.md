@@ -155,6 +155,15 @@ axe-core 4.14.1 runs inside the panel from the build's own `axe.min.js`, loaded 
 - Not covered: the timeout error (it takes 30 s) and `AXE_FAILED` (no fixture makes axe-core fail).
 - Seen on the way (U37, in part): the content script shares the page's main thread. While the page's own script ran a busy loop, the content script did not answer, and the panel, in another process, stayed responsive. Whether a long audit makes the page itself slow was not measured.
 
+### Task 7.3: reduced motion (`tests/e2e/extension/panelMotion.spec.ts`)
+
+A recorder in the panel logs every `transitionrun`, `transitionstart` and `animationstart` event from the panel's first script on, and the test samples `document.getAnimations()` four times. The steps after the first results: hover the Haunt button, hover and press the "Critical" filter, Haunt again while the tab is busy for 1.5 s (the busy ring), and the new results' reveal.
+
+- `page.emulateMedia({ reducedMotion: 'reduce' })` before the panel loads: no event and no running animation, through the first results and all the steps. `html[data-motion]` was `reduced` and the Haunt button's `transition-duration` was `0s`. So the panel's `matchMedia` follows Playwright's emulation (U33, the panel's half; `overlay.spec.ts` measured the content script's half). The operating system's own setting was not measured.
+- The panel's Reduce motion toggle, pressed by keyboard after the first results (no emulation): `aria-pressed="true"`, and the same steps afterwards gave no event and no running animation. Before the toggle, the first results had started `busy-turn`, `level-rise`, `meter-fill` and `ledger-row-in`.
+- Positive control, full motion, same steps: `transitionrun transform` 9 times (hover and press on buttons), `animationstart` for `busy-turn`, `level-rise`, `verdict-in`, `meter-fill` and `ledger-row-in`, and `getAnimations()` listed them running.
+- Not tested: that "Show on page" jumps under reduced motion (the last clause of 07-R8.4). The panel on `main` does not send `show` yet; another branch wires it. `overlay.spec.ts` measured the Overlay's own jump.
+
 ## Proposals
 
 Changes the spike suggests. Specs and steering are not edited from this branch; each item is for the owner and the integration task.
