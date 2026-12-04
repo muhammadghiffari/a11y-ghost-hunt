@@ -4,8 +4,9 @@
 // `Page.setFontSizes` doubles the default font size (16 px to 32 px, monospace 13 px to 26 px),
 // and the panel sizes its text from it (base.css: `html { font-size: 100% }`). Whether the
 // shortcut acts like a click, Grant included, is not tested here (U38, manual check M1).
-// The "Copy fix prompt" controls and their failure state are measured too (07-R16.3).
-// Validates: Requirements 4.6, 8.1, 16.3
+// The "Copy fix prompt" controls and their failure state (07-R16.3) and "Since the last Haunt"
+// (07-R17) are measured too.
+// Validates: Requirements 4.6, 8.1, 16.3, 17.2
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -15,6 +16,7 @@ import {
   COPY_ROW_LABEL,
   COPY_SEVERE_LABEL,
 } from '../../../src/extension/panel/state/panelText';
+import { SINCE_HEADING } from '../../../src/extension/panel/components/SinceLastHauntSection';
 import { HOST_A, RELEASE_BUILD_DIR, launchWithExtension, loaded, servePages } from './browser';
 import {
   finished,
@@ -129,6 +131,12 @@ test.describe('spec 07 task 7.4: reflow, text size and the shortcut', () => {
       await expect(panel.getByRole('alert').filter({ hasText: COPY_FAILED_TEXT })).toBeVisible();
       states['copyRefused'] = await layout(panel);
 
+      // A second Haunt of the same page: "Since the last Haunt" above the Ledger (07-R17).
+      await hauntButton(panel).click();
+      await finished(panel);
+      await expect(panel.getByRole('region', { name: SINCE_HEADING })).toBeVisible();
+      states['sinceLastHaunt'] = await layout(panel);
+
       await tab.reload();
       await loaded(tab);
       await expect(panel.locator('#ledger')).toHaveCount(0);
@@ -205,6 +213,8 @@ test.describe('spec 07 task 7.4: reflow, text size and the shortcut', () => {
       await ledger.getByRole('button', { name: COPY_ROW_LABEL }).first().click();
       await expect(panel.getByRole('alert').filter({ hasText: COPY_FAILED_TEXT })).toBeVisible();
       const copyRefused = await layout(panel);
+      // The Haunt above was the second of this page, so "Since the last Haunt" is shown too.
+      await expect(panel.getByRole('region', { name: SINCE_HEADING })).toBeVisible();
 
       record('text 200% at 320', { results, filtered, downloaded, status, copyRefused });
       expect(fits(copyRefused)).toEqual(FITS);

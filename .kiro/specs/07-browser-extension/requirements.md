@@ -208,4 +208,12 @@ Browser behaviour: no one on this project has yet measured how Chromium treats e
 4. THE text SHALL be made by a pure function that gives the same text for the same ghosts, is never longer than `FIX_PROMPT_MAX_CHARS`, replaces control and bidi characters with spaces, and makes no network request; THE copy SHALL store nothing.
 5. NEXT to these buttons, THE Side panel SHALL say "The prompt can contain text and addresses from the page. Read it before you share it."
 
+### Requirement 17: Before and after [STRETCH]
+**User Story:** As a developer fixing a page, I want to see what my last change did since the last Haunt, so that I know which ghosts I exorcised and whether I added new ones.
+
+#### Acceptance Criteria
+1. THE Side panel SHALL keep the Report target and the ids of the ghosts (with their rule and selector) of the last finished audit in its memory only, SHALL store them nowhere (no storage of any kind, no message to the page), and SHALL lose them when it closes; a failed audit or a page change SHALL leave them as they were.
+2. WHEN an audit of the same Report target as the last finished audit finishes, THE Side panel SHALL show above the Ledger "Since the last Haunt: N exorcised, N new, N still here", counted with spec 01's `diffGhosts` on the ghost ids, and a list of the exorcised ghosts by rule and selector.
+3. AFTER the first audit in the Side panel, or an audit of another Report target, THE Side panel SHALL show nothing of this.
+
 Testability: Requirement 14 is not testable automatically, because no backend exists. Property 1 (no host permissions) and the request recorder of the e2e tests (Requirement 6.2) keep the MVP free of one. design.md, "Testing Strategy", maps every requirement to its properties, its e2e checks and its manual checks.

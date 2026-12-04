@@ -17,6 +17,7 @@ import { LimitsSection } from './LimitsSection';
 import { PanelSeance } from './PanelSeance';
 import { PrivacySection } from './PrivacySection';
 import { SeverePromptControls } from './SeverePromptControls';
+import { SinceLastHauntSection } from './SinceLastHauntSection';
 
 /**
  * The side panel (spec 07 R4.2): a skip link, a header with the wordmark as the page's one
@@ -57,6 +58,10 @@ export function PanelApp() {
       </header>
       <main id="main" className="panel-main" tabIndex={-1}>
         <PanelSeance audit={audit} />
+        {/* 07-R17: only after a Haunt of the same page as the last finished one. */}
+        {result !== null && result.since !== null && (
+          <SinceLastHauntSection key={`since-${String(resultId)}`} since={result.since} />
+        )}
         {result !== null && (
           <Ledger
             key={resultId}

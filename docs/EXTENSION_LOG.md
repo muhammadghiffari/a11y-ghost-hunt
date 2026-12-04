@@ -355,3 +355,20 @@ Fri 4 Dec 2026, about 14:40 UTC, branch `feat/ext-useful`, by Kiro in the cloud 
 - The refusal state was made by the test, not by the browser: an init script in the extension's pages replaced `Clipboard.prototype.writeText` with one that rejects with `NotAllowedError`. The panel then showed the alert "Copy failed. The browser did not let Ghost Hunt write to the clipboard. Select the prompt below and copy it by hand." and the prompt in a read-only text box, and announced nothing. When the browser itself refuses (a real side panel without focus, a policy) was not measured.
 - Accessibility of the new controls, in the existing specs: axe-core found nothing of any impact in the panel's copied and refused states (`panelAxe.spec.ts`); at 320 CSS px and at 200% text with the refusal shown, nothing scrolled sideways or was cut off (`panelReflowShortcut.spec.ts`); the keyboard-only flow reached both copy buttons, pressed them with Enter, heard "Copied" twice and kept focus on each button (`panelKeyboard.spec.ts`).
 - Not measured: the real side panel container, Edge, and paste into an AI assistant.
+
+## Before and after (task 15)
+
+Fri 4 Dec 2026, about 15:00 UTC, branch `feat/ext-useful`, by Kiro in the cloud sandbox. Same browser and flags, the e2e build, the panel opened as a page. Values from the `[since ...]` lines of `tests/e2e/extension/sinceLastHaunt.spec.ts`.
+
+| Step | What the panel showed above the Ledger |
+|---|---|
+| First Haunt of `before-after.html` (images `#a`, `#b`) | nothing |
+| The page's own script removed `#a` and added `#c`; Haunt (same document, same port) | "Since the last Haunt: 1 exorcised, 1 new, 1 still here." and the list "image-alt on #a" |
+| Reload of the tab (a new document of the same page, so `#a`, `#b` again); the panel showed the page-changed state; Haunt (new injection) | "Since the last Haunt: 1 exorcised, 1 new, 1 still here." and "image-alt on #c" |
+| The tab went to `another-page.html`; Haunt | nothing (1 Ledger row) |
+
+- The section came between the Séance Table and the Ledger in `#main`.
+- After the run the panel's `localStorage` and `sessionStorage` held no key. That shows the audit left nothing there; other storage (IndexedDB, `chrome.storage`) was not read by the test, and the code calls none of it.
+- Found on the way: the section and the Ledger first shared one React key, and after the reload the panel showed the old section and the new one at once. They have separate keys now; the test would fail on two sections (Playwright's strict mode).
+- axe-core found nothing in the panel with the section shown (`panelAxe.spec.ts`), and at 320 CSS px nothing scrolled sideways or was cut off (`panelReflowShortcut.spec.ts`).
+- Not measured: the real side panel, and whether the real toolbar click reloads an open panel (which would empty the memory).

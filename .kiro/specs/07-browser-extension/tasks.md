@@ -203,3 +203,15 @@ Depends on spec 01 (core, `RunnerPayloadSchema`, `mapResults`, `buildReport`), s
   - [x] 14.4 e2e: both buttons write the clipboard (read back by pasting), no request while copying, the refusal state; the panel's axe, 320 px, 200% text and keyboard-only specs cover the new controls.
     - _Requirements: 16.3, 8.2, 8.3, 4.6_
   - Demo: copy a ghost's prompt from the panel and paste it into an assistant. Verify: `npm run verify && npm run build:ext && npx playwright test --project=extension`.
+
+- [x] 15. [STRETCH] Before and after (the owner's request of 2026-12-04)
+  - [x] 15.1 Write `src/extension/sinceLastHaunt.ts` (`hauntMemory`, `sinceLastHaunt`, `sinceLastHauntText`) and its unit tests.
+    - _Requirements: 17.2, 17.3_
+  - [x] 15.2 Write property test for the comparison.
+    - **Property 19: Since the last Haunt matches the diff of the same page**
+    - **Validates: Requirements 17.2, 17.3**
+  - [x] 15.3 The panel: the memory in `usePanelAudit`'s controller only, `since` in the result, `SinceLastHauntSection` above the Ledger. Unit tests with a fake port.
+    - _Requirements: 17.1, 17.2, 17.3_
+  - [x] 15.4 e2e: a fixture whose DOM is changed between two Haunts, a reload of the same page, another page; the panel axe and 320 px specs include the section.
+    - _Requirements: 17.1, 17.2, 17.3_
+  - Demo: fix one ghost in the page, Haunt again, and read "Since the last Haunt: 1 exorcised". Verify: `npm run verify && npm run build:ext && npx playwright test --project=extension`.

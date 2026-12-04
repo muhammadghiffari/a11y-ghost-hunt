@@ -1,13 +1,14 @@
 // Spec 07 task 7.1: axe-core with AXE_TAGS finds no violation of impact serious or critical in
 // the side panel in its idle, auditing, results and error states (07-R8.3), and with the
-// feedback of "Copy fix prompt" (07-R16.3). The panel is 320 CSS px wide, the width it is built
+// feedback of "Copy fix prompt" (07-R16.3) and "Since the last Haunt" (07-R17). The panel is 320 CSS px wide, the width it is built
 // for (design.md, "Side panel"). Every finding, of any impact, is printed on a "[panel axe ...]"
 // line.
-// Validates: Requirements 8.3, 16.3
+// Validates: Requirements 8.3, 16.3, 17.2
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { NO_GRANT_TEXT } from '../../../src/extension/injectionErrors';
+import { SINCE_HEADING } from '../../../src/extension/panel/components/SinceLastHauntSection';
 import {
   AUDITING_TEXT,
   COPY_FAILED_TEXT,
@@ -83,6 +84,10 @@ test.describe('spec 07 task 7.1: axe-core in the side panel', () => {
       const stillAuditing = await hauntButton(panel).getAttribute('aria-disabled');
       await finished(panel);
 
+      // That second Haunt of the same page shows "Since the last Haunt" above the Ledger (07-R17).
+      await expect(panel.getByRole('region', { name: SINCE_HEADING })).toBeVisible();
+      states['sinceLastHaunt'] = await panelAxe(panel);
+
       // Idle: the tab reloads, the port closes, the results go, and the panel waits for a Haunt.
       await tab.reload();
       await loaded(tab);
@@ -100,6 +105,7 @@ test.describe('spec 07 task 7.1: axe-core in the side panel', () => {
         copied: [],
         copyRefused: [],
         auditing: [],
+        sinceLastHaunt: [],
         idle: [],
       });
     } finally {

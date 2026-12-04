@@ -171,3 +171,27 @@ body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* "Since the last Haunt" (07-R17): the counts, then each exorcised ghost by rule and selector. */
+.panel-since {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.panel-since__summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.panel-since__list {
+  margin: 0;
+  padding-inline-start: var(--space-6);
+}
+
+.panel-since__list li {
+  overflow-wrap: anywhere;
+}
+
+.panel-since__list li + li {
+  margin-top: var(--space-1);
+}

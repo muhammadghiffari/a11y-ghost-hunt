@@ -12,6 +12,12 @@ import {
 import { markerLabel, markerNoticeText } from '../../../ui/state/markers';
 import { EXT_AUDIT_TIMEOUT_MS, FRAME_TESTED_RULE } from '../../constants';
 import { acceptContentMessage, type ContentToPanel, type PanelToContent } from '../../messages';
+import {
+  hauntMemory,
+  sinceLastHaunt,
+  type HauntMemory,
+  type SinceLastHaunt,
+} from '../../sinceLastHaunt';
 import { classifyTab } from '../../tabTarget';
 import { chromeBrowser, type PanelBrowser, type PanelPort } from './panelBrowser';
 import {
@@ -52,6 +58,11 @@ export interface PanelResult {
   ghosts: Ghost[];
   shadows: Shadow[];
   report: Report;
+  /**
+   * What changed since the last finished audit of the same page in this panel (07-R17), or null
+   * for the first one, or after one of another page.
+   */
+  since: SinceLastHaunt | null;
 }
 
 /** The markers on the page, as the Content script's last `overlay` message counts them (07-R3.11). */
@@ -260,6 +271,10 @@ function createController(deps: ControllerDeps): Controller {
   let framesSkipped = false;
   // The ghosts of the result on screen, or null while there is none.
   let onScreen: readonly Ghost[] | null = null;
+  // The last finished audit's target and ghosts, for "Since the last Haunt" (07-R17.1). In this
+  // closure only: no storage of any kind, and gone when the panel closes. A failed audit or a
+  // page change leaves it as it was.
+  let memory: HauntMemory | null = null;
   let generation = 0;
 
   const stopTimer = (): void => {
@@ -305,7 +320,10 @@ function createController(deps: ControllerDeps): Controller {
     stopTimer();
     active = false;
     onScreen = ghosts;
-    dispatch({ type: 'done', result: { ghosts, shadows, report }, framesNotice });
+    const current = hauntMemory(report.target.name, ghosts);
+    const since = sinceLastHaunt(memory, current);
+    memory = current;
+    dispatch({ type: 'done', result: { ghosts, shadows, report, since }, framesNotice });
     announce(finishedText(ghosts.length, report.level));
   };
 

@@ -58,6 +58,7 @@ src/extension/
   injectionErrors.ts   classifyInjectionError (pure)
   release.ts           checkReleaseBundle (pure)
   fixPrompt.ts         fixPromptText, severeGhosts, promptAddress: the "Copy fix prompt" text (pure, R16)
+  sinceLastHaunt.ts    hauntMemory, sinceLastHaunt, sinceLastHauntText: before and after (pure, R17)
   privacyText.ts       the privacy and permissions statement, written once
   limitsText.ts        the honest limits, written once
   content/
@@ -266,6 +267,18 @@ export function promptAddress(href: string): string;
 - `severeGhosts`: critical, then serious, each in ghost order; the first 10 and the total.
 - Panel: `PanelApp` passes `Ledger` two optional props (07-R4.1 allows optional props in `src/ui`): `beforeList` renders `SeverePromptControls` (the note, the button, the caption, its feedback), and `rowActions` adds `CopyPromptButton` to each `GhostRow` (through `GhostRow`'s optional `actions`), described by the row's heading as "Show on page" is. The address is the Report target's name. `useCopyPrompt` calls `navigator.clipboard.writeText` inside the click (U19), announces `COPIED_TEXT` on success, and keeps one outcome (audit, button, ok, text) so the button that copied shows it; a later copy wins over an earlier one still pending. No storage, no message to the page, no request.
 
+### Before and after [STRETCH] (`sinceLastHaunt.ts`, `usePanelAudit`; added 2026-12-04)
+```ts
+export interface HauntMemory { target: string; ghosts: ReadonlyArray<Pick<Ghost, 'id' | 'ruleId' | 'target'>> }
+export interface SinceLastHaunt { exorcised: { id: string; ruleId: string; selector: string }[]; newCount: number; stillCount: number }
+export function sinceLastHaunt(previous: HauntMemory | null, current: HauntMemory): SinceLastHaunt | null;
+export function sinceLastHauntText(since: SinceLastHaunt): string;   // "Since the last Haunt: 2 exorcised, 1 new, 5 still here"
+```
+- `usePanelAudit`'s controller keeps `memory: HauntMemory | null` in its closure. On an accepted result it computes `sinceLastHaunt(memory, hauntMemory(report.target.name, ghosts))`, puts it in the result as `since`, and replaces `memory`. A failure, a timeout or a page change does not touch it, so the next Haunt after a reload of the same page compares with the audit before the reload. Nothing is written to any storage or sent to the page.
+- `sinceLastHaunt` is null when `previous` is null or its target differs; otherwise `diffGhosts(previous.ghosts, current.ghosts)` gives the three lists, and each fixed id gets its rule and selector (`targetText`) from `previous`.
+- `PanelApp` renders `SinceLastHauntSection` between the Séance Table and the Ledger when `since` is not null: a region named "Since the last Haunt" with the sentence and, when there are any, a list "Exorcised since the last Haunt" of "<rule> on <selector>". It has its own React key, apart from the Ledger's.
+- Requirement 13 (live mode polish, not built) would show the same counts after live audits.
+
 ### Constants (`src/core/constants.ts`)
 `EXT_AUDIT_TIMEOUT_MS = 30_000`, `EXT_PING_WAIT_MS = 500` (axe-core's default, written out), `EXT_FRAME_WAIT_MS = 10_000` (axe-core's default is 60 s, longer than the whole timeout), `LIVE_DEBOUNCE_MS = 1_000` and `LIVE_MIN_INTERVAL_MS = 5_000` [STRETCH]; `OVERLAY_TAG = 'ghost-hunt-overlay'`, `PANEL_PORT_NAME = 'ghost-hunt-panel'`, `CONTENT_MESSAGE_SOURCE = 'ghost-hunt-content'`, `EXTENSION_PERMISSIONS`, `RESTRICTED_SCHEMES`, `RESTRICTED_STORES`, `OVERLAY_RING_COLORS = ['#FFFFFF', '#05070B']` (20.16:1 with each other), `OVERLAY_CHIP_COLORS = { fg: '#EEF0F3', bg: '#0C1118' }` (16.59:1); for Requirement 15 (added 2026-12-04, in `src/extension/constants.ts`): `OVERLAY_RING_PX = 2` (moved from `overlay.ts`), `OVERLAY_MARKER_GAP_PX = 2` and `OVERLAY_GLYPH_MIN_LINE_PX = 1.25`; for Requirement 16: `FIX_PROMPT_MAX_GHOSTS = 10` and `FIX_PROMPT_MAX_CHARS = 30_000`. The times are starting values, to be tuned with measurements on large pages. The colors equal the brand v2 tokens in `tokens.css` (`--focus`, `--bg-0`, `--text-primary` and `--surface-panel`; PR #16 made `--bg-0` darker, which kept Property 6 true); a unit test reads `tokens.css` and fails when they drift. (Changed on 2026-12-04 from `#0B0A12`, 19.69:1 and `#EDE9F7` on `#14121F`, 15.49:1: `docs/SPEC_CHANGES.md`.)
 
@@ -355,6 +368,10 @@ Example-based over two real builds: `checkReleaseBundle` returns no problem for 
 [STRETCH property.] *For any* page address (with queries, fragments and user info, other schemes and junk), ghosts (fields of any length and content, backtick runs included) and count chosen from, `fixPromptText` returns at most `FIX_PROMPT_MAX_CHARS` code units; the same text for equal input; text that ends with `FIX_PROMPT_CLOSING`; at most `FIX_PROMPT_MAX_GHOSTS` ghost sections; no control or bidi character and no lone surrogate; a first line holding `promptAddress(href)`, which is `reportTarget`'s name for an address with an origin; and none of the address's query or fragment.
 **Validates: Requirements 16.1, 16.2, 16.4**
 
+### Property 19: Since the last Haunt matches the diff of the same page
+[STRETCH property.] *For any* earlier audit (or none) and current audit, each a target and a ghost list, `sinceLastHaunt` is null when there is no earlier audit or the targets differ; otherwise its exorcised ids are `diffGhosts`' fixed ids in order, each with the rule and selector of the earlier ghost, its new and still counts are the sizes of `new` and `remaining`, exorcised plus still is the number of distinct earlier ids and new plus still the number of distinct current ids, and `sinceLastHauntText` holds the three numbers.
+**Validates: Requirements 17.2, 17.3**
+
 ## Error Handling
 | Situation | Code | What the user sees | Behavior |
 |---|---|---|---|
@@ -424,7 +441,7 @@ Nobody on this project has measured these in a browser yet. Each one is unverifi
 | U40 | The README's Load unpacked steps match the current Chrome and Edge extension pages | not measured | M5 |
 
 ## Testing Strategy
-- **Property tests** (fast-check, default `numRuns` 200; 1000 for Properties 2 and 3, the trust and privacy boundary; `FC_NUM_RUNS` replaces every count as in spec 01): Properties 2 to 7, 9, 10 and, with their stretch code, 13 to 18. Properties 1, 8, 11 and 12 are example-based tests over real files.
+- **Property tests** (fast-check, default `numRuns` 200; 1000 for Properties 2 and 3, the trust and privacy boundary; `FC_NUM_RUNS` replaces every count as in spec 01): Properties 2 to 7, 9, 10 and, with their stretch code, 13 to 19. Properties 1, 8, 11 and 12 are example-based tests over real files.
 - **Unit tests**: `reportTarget` cases (`http://user:pw@localhost:3000/a/b?x=1#y` gives `http://localhost:3000/a/b`), `classifyTab` table (each scheme and store, an IPv6 host, `about:blank`), the overlay colors against `tokens.css`, `PanelSeance` and the panel states rendered with `createRoot` and `act` as `tests/ui` does (no new testing library) and a fake port, the zip writer (entries, CRC, fixed timestamps, two builds byte-identical).
 - **E2E** (`tests/e2e/extension/`, a Playwright project `extension` with a persistent context and the e2e build; the existing `chromium` project ignores the folder): the spike test; haunting a fixture (the Cursed Bakery demo served on `127.0.0.1`) gives `image-alt` and `color-contrast` ghosts in the panel; the page's aria snapshot is the same before and after the markers are drawn, and a second audit gives the same ids; "Show on page" scrolls without moving focus; a page that serves its content only with a session cookie set by the test is audited and the Extension makes no request (Requirement 1.6); the request recorder sees no request from the Extension during haunt, show, filter and download; strict-CSP, frames and shadow-root fixtures; restricted and not-HTML states; panel self-audit in four states; keyboard-only flow; reduced motion.
 - **Manual** (`docs/MANUAL_EXTENSION_CHECK.md`, written by task 7, run and recorded by a human): M1 toolbar click and shortcut, Grant, panel opens, audit runs, URL shown; M2 tab switching, closing the panel removes the markers, a download from the real side panel; M3 navigation needs a new click; M4 `chrome://extensions`, the Web Store, a PDF, a `file:` page with and without file access; M5 Edge, and the README install steps as written. Plus the screen reader pass of Requirement 8.7.
@@ -447,3 +464,4 @@ Nobody on this project has measured these in a browser yet. Each one is unverifi
 | 14 Backend [STRETCH] | none | not testable automatically: no backend exists; Property 1 and the request recorder keep the MVP free of one |
 | 15 Markers you can tell apart [STRETCH] | 5, 17 | e2e (`markerShapes.spec.ts`): ten species give ten different glyph pictures at the minor size; a list of six small links and a row of five 10 px dots give markers that do not overlap, inside the page, in the same places on a second audit |
 | 16 Copy fix prompt [STRETCH] | 18 | unit: the panel's buttons, "Copied", the refusal and its text box, with a fake clipboard; e2e (`copyPrompt.spec.ts`): both buttons, read back by pasting into another tab, no request; the refusal state; panel axe, 320 px, 200% text and keyboard-only flow include the copy controls |
+| 17 Before and after [STRETCH] | 19 | unit: the panel's memory with a fake port (first Haunt, same page, a failure between, a page change, another page, no storage); e2e (`sinceLastHaunt.spec.ts`): a DOM changed between two Haunts, a reload, another page, the section's place above the Ledger, empty storage; panel axe and 320 px include the section |
