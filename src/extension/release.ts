@@ -1,6 +1,7 @@
-// The release check and the release zip (spec 07 design.md, "Release check and build").
-// scripts/build-ext.mjs runs both on the built folder. Pure apart from node:zlib's deflate and
-// checksum: no chrome.*, no DOM, no file system. Only the build imports this file.
+// The release check, the release zip and the scripts' build options (spec 07 design.md, "Release
+// check and build"). scripts/build-ext.mjs runs the check and the zip on the built folder. Pure
+// apart from node:zlib's deflate and checksum: no chrome.*, no DOM, no file system. Only the
+// build (and its tests) import this file.
 import { crc32, deflateRawSync } from 'node:zlib';
 import type { Result } from '../core/types';
 import { E2E_HOST_PERMISSION, E2E_NAME_SUFFIX, EXTENSION_PERMISSIONS } from './manifest';
@@ -29,6 +30,24 @@ export const FORBIDDEN_BUNDLE_TEXT = [
   'onMessageExternal',
   'onConnectExternal',
 ] as const;
+
+/**
+ * The esbuild options of background.js and content.js (07 design.md, build step 2), apart from
+ * the entry, the format, the output file and `__GHOST_HUNT_E2E__`, which scripts/build-ext.mjs
+ * adds. Both scripts are minified, and `process.env.NODE_ENV` is "production", so a bundled
+ * React or any other package that checks it ships its production build. A unit test bundles
+ * code holding every FORBIDDEN_BUNDLE_TEXT with these options, so minifying can never hide one
+ * from checkReleaseBundle.
+ */
+export const SCRIPT_BUILD_OPTIONS = {
+  bundle: true,
+  minify: true,
+  platform: 'browser',
+  target: 'chrome116',
+  charset: 'utf8',
+  legalComments: 'none',
+  define: { 'process.env.NODE_ENV': '"production"' },
+} as const;
 
 const URL_PATTERN = /https?:\/\//i;
 

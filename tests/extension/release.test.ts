@@ -1,12 +1,15 @@
 // Spec 07 task 1.2: the release check and the deterministic zip (design.md, "Release check and
 // build"). The zip is read back with a small reader written here and a CRC-32 table written
 // here, so the test does not trust the code under test to check itself.
+import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
+import { build } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 import { buildManifest } from '../../src/extension/manifest';
 import {
   FORBIDDEN_BUNDLE_TEXT,
   FORBIDDEN_MANIFEST_KEYS,
+  SCRIPT_BUILD_OPTIONS,
   ZIP_DOS_DATE,
   ZIP_DOS_TIME,
   checkReleaseBundle,
@@ -277,4 +280,62 @@ describe('checkReleaseBundle', () => {
       expect(checkReleaseBundle(manifest, clean)).toEqual(['manifest.json is not a JSON object']);
     }
   });
+});
+
+// The options build-ext.mjs gives esbuild for background.js and content.js. Minifying must never
+// hide a forbidden text from the release check, so the check stays able to fail on a real build.
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
+/** Printed only by React's development builds (react, react/jsx-runtime and react-dom 18.3.1). */
+const REACT_DEV_MARKER = 'Each child in a list should have a unique';
+
+/** Bundles `contents` the way build-ext.mjs bundles content.js. */
+async function bundleScript(contents: string, define?: Record<string, string>): Promise<string> {
+  const result = await build({
+    ...SCRIPT_BUILD_OPTIONS,
+    ...(define === undefined ? {} : { define }),
+    stdin: { contents, resolveDir: ROOT, loader: 'ts', sourcefile: 'planted.ts' },
+    format: 'iife',
+    write: false,
+    logLevel: 'silent',
+  });
+  return result.outputFiles[0]?.text ?? '';
+}
+
+describe('SCRIPT_BUILD_OPTIONS', () => {
+  it('minify, and give process.env.NODE_ENV the value "production"', () => {
+    expect(SCRIPT_BUILD_OPTIONS.minify).toBe(true);
+    expect(SCRIPT_BUILD_OPTIONS.define).toEqual({ 'process.env.NODE_ENV': '"production"' });
+  });
+
+  it('leave every forbidden text in minified code, where the release check finds it', async () => {
+    // Each forbidden text as real code would carry it: listeners for outside messaging, the e2e
+    // host imported from manifest.ts into a bundled file, and an e2e flag the define missed.
+    const planted = await bundleScript(`
+      import { E2E_HOST_PERMISSION } from './src/extension/manifest';
+      chrome.runtime.onMessageExternal.addListener(() => true);
+      chrome.runtime.onConnectExternal.addListener((port) => { port.disconnect(); });
+      void fetch(E2E_HOST_PERMISSION.replace('*', 'hook'));
+      if ((globalThis as { __GHOST_HUNT_E2E__?: boolean }).__GHOST_HUNT_E2E__) console.log('hook');
+    `);
+    expect(planted.split('\n').length).toBeLessThanOrEqual(2); // minified: one line and an end
+    expect(
+      checkReleaseBundle(buildManifest('release'), [{ path: 'content.js', text: planted }]),
+    ).toEqual(FORBIDDEN_BUNDLE_TEXT.map((text) => `content.js contains ${text}`));
+  });
+
+  it('bundle React as its production build', async () => {
+    const code = `
+      import { jsx } from 'react/jsx-runtime';
+      import { createRoot } from 'react-dom/client';
+      (globalThis as Record<string, unknown>)['keep'] = [jsx, createRoot];
+    `;
+    // Positive control: the marker is there when the development build is chosen.
+    expect(await bundleScript(code, { 'process.env.NODE_ENV': '"development"' })).toContain(
+      REACT_DEV_MARKER,
+    );
+    const production = await bundleScript(code);
+    expect(production).not.toContain(REACT_DEV_MARKER);
+    expect(production).not.toContain('process.env.NODE_ENV');
+  }, 30_000);
 });

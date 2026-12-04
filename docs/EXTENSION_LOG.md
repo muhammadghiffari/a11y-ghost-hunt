@@ -86,6 +86,94 @@ Also measured, with throwaway tests that are not committed:
 
 Not measured: the real toolbar click and Grant, the real side panel container, and whether Haunt again works under the Grant (U6). Every test above used the e2e host permission.
 
+## Build hardening (proposals 9 and 14)
+
+Fri 4 Dec 2026, about 04:10 to 04:30 UTC, branch `feat/ext-hardening` (from `main` at 0cd33b9), by Kiro in the cloud sandbox. Node 22.23.4, esbuild 0.28.2, Vite 8.4.0.
+
+- `scripts/build-ext.mjs` bundles `background.js` and `content.js` with `SCRIPT_BUILD_OPTIONS` from `src/extension/release.ts`: `minify: true` and `define: { 'process.env.NODE_ENV': '"production"' }`, plus the e2e flag as before. The panel was already a minified production build (Vite, with `NODE_ENV=production` set at the top of the script).
+- `content.js` is required. With `src/extension/content/main.ts` deleted (in a scratch worktree, not in this tree), the build printed "build-ext: src/extension/content/main.ts is missing, so there is no content.js to build (spec 07 task 2.6)", exited 1 and wrote no zip.
+- Each build prints the raw and gzip sizes (`node:zlib` `gzipSync`, level 9) of `content.js`, `background.js`, `panel.html`, every file in `assets/` and, for the release, the zip.
+
+Release build, in bytes, raw / gzip level 9. "Before" is `main` at 0cd33b9, built in this tree with its own `build-ext.mjs`.
+
+| File | Before | After |
+|---|---|---|
+| `content.js` | 742,696 / 121,196 | 393,008 / 95,212 |
+| `background.js` | 399 / 264 | 205 / 173 |
+| `panel.html` | 561 / 341 | unchanged |
+| `assets/panel-DmPgAKEY.js` | 267,619 / 82,336 | unchanged |
+| `assets/panel-B69jV_-_.css` | 33,704 / 7,136 | unchanged |
+| the four font files | 97,436 raw in all | unchanged |
+| `dist-ext.zip` | 503,277, sha256 `f92c146b…` | 477,202, sha256 `7fabcbb0…` |
+
+`content.js` is still mostly zod (proposal 19).
+
+The release check after the change:
+
+- It passes on the release build. Property 12 (`tests/extension/releaseBuilds.test.ts`) still finds the host permission and the "(e2e)" name in the e2e build, the two builds' other files are byte-identical, and two release builds give byte-identical zips.
+- It can still fail after minifying. A unit test bundles code holding `onMessageExternal`, `onConnectExternal`, the e2e host (imported from `manifest.ts`) and a `__GHOST_HUNT_E2E__` read that the define does not reach, with `SCRIPT_BUILD_OPTIONS`; `checkReleaseBundle` reports all four. In a scratch worktree, a planted `chrome.runtime.onMessageExternal.addListener(() => true)` in `background.ts` made `node scripts/build-ext.mjs` exit 1 with "background.js contains onMessageExternal" and no zip.
+- React's development build cannot ship. A unit test bundles `react/jsx-runtime` and `react-dom/client` with `SCRIPT_BUILD_OPTIONS` and finds no "Each child in a list should have a unique" (a warning only React's development builds contain); with `NODE_ENV` "development" the text is there (positive control). A build test checks every script of the release build for that text, for `process.env.NODE_ENV` and for esbuild's unminified module comments. Setting `minify: false` and an empty define by hand failed 4 tests.
+- Also seen: `main`'s unminified `content.js` depended on the checkout path. Built in a worktree whose `node_modules` is a symlink to this tree's, it was 744,501 bytes and the zip had another sha256 (`3ffcb029…`), because esbuild writes each module's path in a comment. The minified build gave sha256 `7fabcbb0…` in both places.
+- `npx playwright test --project=extension`: 25 passed with the minified scripts. The audit tests inject the real `content.js`.
+
+## Injection errors (tasks 5.1 and 5.2)
+
+`src/extension/injectionErrors.ts` exports `classifyInjectionError(message, tabClass)`, its texts and `INJECTION_ERROR_PATTERNS`. Nothing calls it yet (proposal 21). The table holds only the messages this log records; nothing new was measured for it.
+
+| The browser's message contains | Code | Measured in |
+|---|---|---|
+| "Cannot access a chrome:// URL" | `RESTRICTED` (the 07-R7.1 text) | S5: `chrome://version/`, with the e2e build and with `<all_urls>` |
+| "Cannot access contents of the page. Extension manifest must request permission to access the respective host." | `NO_GRANT` | S3 (b): the release build on `http://127.0.0.1` with no click; S5: `about:blank`, also with `<all_urls>` |
+
+- A `file` tab always gets `FILE_ACCESS` (07-R7.2), whatever the message.
+- Any other message is `UNKNOWN`: "Ghost Hunt could not run on this page.", at most 300 characters of the browser's message as one sentence (controls and bidi overrides become spaces, a surrogate pair is never cut in half), then "Click the Ghost Hunt button in the toolbar again, or reload the page."
+- The fragments match case and all. A recased or reworded message falls back to `UNKNOWN`, which still shows the browser's words.
+- PDF: not in the table. The browser does not refuse a PDF tab (S5), so injection succeeds and `content.js` answers `NOT_HTML`. The panel then says "Ghost Hunt audits HTML pages only." (07-R7.4, the `audit.spec.ts` PDF test).
+- `TAB_GONE`: in the type and with a text, but no measured message maps to it. The panel learns of a closed tab when `chrome.tabs.get` fails, before it injects.
+- Not measured, so not in the table: the stores, Edge's own pages, a closed tab's `executeScript` message, a `file:` page without file access, and anything under the real Grant (M4).
+- Property 10 (`tests/extension/injectionErrors.test.ts`, 200 runs, random seeds) uses the `browserErrorMessage` generator: the measured messages, wrapped and recased; unmeasured strings of the same kind; junk with lone surrogates; messages of 280 to 2,000 characters with a surrogate pair around unit 300; controls, bidi overrides and markup. Three runs and one with `FC_NUM_RUNS=5000` passed. Four mutations by hand failed it: no 300-character cut, the `file` rule after the table, no next step, and bidi marks kept.
+
+## Side panel accessibility (tasks 7.1, 7.3 and 7.4)
+
+Fri 4 Dec 2026, about 04:45 to 05:20 UTC, branch `feat/ext-hardening`, by Kiro in the cloud sandbox. Same browser and flags as the spike (Playwright 1.65.1, Chromium revision 1255, headless, `channel: 'chromium'`). Each test loads the e2e build and opens `panel.html?tab=<id>` as a page, as `audit.spec.ts` does; the real side panel container is not measured. Values are copied from the `[panel ...]` lines.
+
+### Task 7.1: axe-core in four states (`tests/e2e/extension/panelAxe.spec.ts`)
+
+axe-core 4.14.1 runs inside the panel from the build's own `axe.min.js`, loaded as a script file (so the panel's `script-src 'self'` applies to it), with `AXE_TAGS`, at 320 × 800 CSS px, after every finite animation has ended.
+
+| State | How the test reaches it | Findings, any impact |
+|---|---|---|
+| results | the Cursed Bakery audited: 13 ghosts, after the reveal | none |
+| auditing | Haunt pressed while the tab's own script kept its main thread busy for 8 s, so the content script could not answer; the Haunt button was still `aria-disabled` after the axe run | none |
+| idle | the tab reloaded: the port closed, the results went, the page-changed text showed and Haunt was ready again | none |
+| error: not HTML | an SVG tab: "Ghost Hunt audits HTML pages only. …" | none |
+| error: injection refused | the tab on `about:blank`: "Ghost Hunt could not run on this page. Cannot access contents of the page. … reload the page." with "Try the audit again" | none |
+| error: no tab | `panel.html` without `?tab=`: "Open Ghost Hunt from its toolbar button." | none |
+
+- Positive control: an `<img>` without `alt` that the test added to the panel gave `image-alt (critical)`.
+- For a valid tab the panel never rests in its `idle` status: it audits as soon as it opens (07-R1.2). The test's idle state is the page-changed state: nothing runs, no results, Haunt ready.
+- Not covered: the timeout error (it takes 30 s) and `AXE_FAILED` (no fixture makes axe-core fail).
+- Seen on the way (U37, in part): the content script shares the page's main thread. While the page's own script ran a busy loop, the content script did not answer, and the panel, in another process, stayed responsive. Whether a long audit makes the page itself slow was not measured.
+
+### Task 7.3: reduced motion (`tests/e2e/extension/panelMotion.spec.ts`)
+
+A recorder in the panel logs every `transitionrun`, `transitionstart` and `animationstart` event from the panel's first script on, and the test samples `document.getAnimations()` four times. The steps after the first results: hover the Haunt button, hover and press the "Critical" filter, Haunt again while the tab is busy for 1.5 s (the busy ring), and the new results' reveal.
+
+- `page.emulateMedia({ reducedMotion: 'reduce' })` before the panel loads: no event and no running animation, through the first results and all the steps. `html[data-motion]` was `reduced` and the Haunt button's `transition-duration` was `0s`. So the panel's `matchMedia` follows Playwright's emulation (U33, the panel's half; `overlay.spec.ts` measured the content script's half). The operating system's own setting was not measured.
+- The panel's Reduce motion toggle, pressed by keyboard after the first results (no emulation): `aria-pressed="true"`, and the same steps afterwards gave no event and no running animation. Before the toggle, the first results had started `busy-turn`, `level-rise`, `meter-fill` and `ledger-row-in`.
+- Positive control, full motion, same steps: `transitionrun transform` 9 times (hover and press on buttons), `animationstart` for `busy-turn`, `level-rise`, `verdict-in`, `meter-fill` and `ledger-row-in`, and `getAnimations()` listed them running.
+- Not tested: that "Show on page" jumps under reduced motion (the last clause of 07-R8.4). The panel on `main` does not send `show` yet; another branch wires it. `overlay.spec.ts` measured the Overlay's own jump.
+
+### Task 7.4: 320 CSS px, 200% text, the shortcut (`tests/e2e/extension/panelReflowShortcut.spec.ts`)
+
+- **Reflow at 320 × 800 CSS px.** The Cursed Bakery was served at a path of 189 characters with no break opportunity, so the "Page:" line is as long as it gets. In the results, idle (after a reload) and error (the `about:blank` refusal, the longest alert) states: `scrollWidth − clientWidth` of the root was 0, no box larger than 1 px reached past either edge, and no box with `overflow-x` hidden or clip cut its content off. Positive control: a 600 px box the test added gave a sideways scroll of 296 px and was found past the edge, and a 100 px `nowrap` box with `overflow: hidden` was found cutting its text.
+- **200% text at 320 CSS px.** CDP `Page.setFontSizes` set the default font sizes to 32 px and 26 px (monospace), as the browser's font size setting does, and the root's computed font size became `32px`. After the first results and again with the "Critical" filter on: the same three checks found nothing. The filter announced "Showing N of 13 ghosts", "Download JSON" downloaded a `.json` file, and Haunt again ended with "Audit finished: 13 ghosts. Haunting level 96 of 100: Cursed." This is the narrowest width; wider panels were not measured separately.
+- **The shortcut (07-R8.1).** The release manifest (`node_modules/.cache/ext-release/manifest.json`, built by `extension-setup`) has `commands._execute_action` with `suggested_key.default` "Alt+Shift+G" and the description "Haunt this page". In the release build's service worker, `chrome.commands.getAll()` returned `[{"description":"","name":"_execute_action","shortcut":"Alt+Shift+G"}]`: the browser registered the command with the suggested key, headless on Linux. The description comes back empty for this command. That the key reaches the extension, acts like a click and gives the Grant: not measured (U38, manual check M1).
+
+## Manual checks written (task 7.5)
+
+`docs/MANUAL_EXTENSION_CHECK.md` holds M1 to M5 of design.md, M1 first, in Chrome and in Edge, with the build, Load unpacked steps and what to write down, and empty records. `docs/MANUAL_A11Y_CHECK.md` has a new "Side panel" section for the screen reader pass of 07-R8.7, with its own empty record. Nobody has run either yet. The checks serve the demo pages with `npx vite preview --outDir src/demo --port 5199 --strictPort`; Vite's `preview()` API with the same options (and the project's `vite.config.ts`) served the three demo pages with status 200, byte for byte as in `src/demo/` (measured in the sandbox, which does not allow a long-running server command).
+
 ## Proposals
 
 Changes the spike suggests. Specs and steering are not edited from this branch; each item is for the owner and the integration task.
@@ -111,6 +199,12 @@ Done on `feat/ext-audit`: proposal 1 (`content/main.ts` answers `NOT_HTML` from 
 16. **Shared components (07-R4.1).** Two optional props were added in `src/ui`, with no change for the web app: `Ledger` takes `downloadNote` (rendered after the download buttons, for proposal 10), and `HauntButton` takes `disabled` (sets `aria-disabled="true"`, so the button keeps focus while an audit runs, 07-R2.7).
 17. **Left for task 3.4.** "Show on page" in the panel does nothing yet, a filter change is not sent to the page, and there is no "Clear ghosts from the page" or marker count: they need the Overlay. The content script keeps the element map for them and ignores `filters`, `show` and `clear` until then.
 18. **Injection failures before task 5.1.** Until `classifyInjectionError` exists, the panel says "Ghost Hunt could not run on this page." with the browser's message and "Click the Ghost Hunt button in the toolbar again, or reload the page.", or the file-access text of R7.2 for a `file:` tab (`panel/state/panelText.ts`). A port that disconnects at once (no content script listening) is shown as a page change; this case was not observed.
+
+Done on `feat/ext-hardening`: proposal 14's minify and proposal 9's "make `content.js` required" (section "Build hardening" above). Not done: `zod/mini` (proposal 19).
+
+19. **zod in `content.js`.** After minifying, `content.js` is 393,008 bytes, and most of it is zod: `messages.ts` imports `{ z } from 'zod'`, which keeps the whole namespace. As a stand-in (not the real `messages.ts`), one small object schema bundled with `SCRIPT_BUILD_OPTIONS` came to 453,957 bytes with `import { z } from 'zod'` and 15,173 bytes with `zod/mini`. Proposal: `messages.ts` (and `RunnerPayloadSchema`, if it is bundled through it) moves to `zod/mini`, and Properties 2 and 3 confirm that nothing else changes. `messages.ts` belongs to the parallel session.
+20. **A reason in the `NO_GRANT` text (07-R7.6).** design.md's Error Handling table gives `NO_GRANT` only "Click the Ghost Hunt button in the toolbar to haunt this page.", a next step with no reason. `injectionErrors.ts` puts the reason first: "Ghost Hunt reads a page only after you click its button in that tab." (the wording of the privacy statement). `TAB_GONE` gets the next step of proposal 11. Proposal: put both texts in the table.
+21. **Where to call `classifyInjectionError` (task 5.3, the panel's files).** In `panel/state/usePanelAudit.ts`, `prepare()`: when the frame-0 retry rejects too, use `classifyInjectionError(messageOf(error), tabClass)` instead of `injectionFailure(messageOf(error), tabClass === 'file')`; and in `haunt()`, the rejection handler of `prepare(gen)` can use `classifyInjectionError(messageOf(error), 'unknown')`. The panel keeps its `retry` flag: no retry for `RESTRICTED` and `TAB_GONE`, a retry for `FILE_ACCESS` and `UNKNOWN`; for `NO_GRANT` a retry repeats the same refusal until the user clicks the toolbar button, so the button may be left out. `panelText.ts`'s `RESTRICTED_FAILURE`, `TAB_GONE_FAILURE` and `injectionFailure` hold the same texts today; they can take them from `injectionErrors.ts`, so there is one copy.
 
 ## Gate decision
 

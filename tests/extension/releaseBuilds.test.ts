@@ -107,4 +107,27 @@ describe('Property 12: The release build carries no e2e hook', () => {
   it('writes no zip for the e2e build', () => {
     expect(() => readFileSync(`${e2e}.zip`)).toThrow();
   });
+
+  it('ships content.js and background.js minified, with no development build in any script', () => {
+    const scripts = listFiles(release).filter((path) => path.endsWith('.js'));
+    expect(scripts).toEqual(expect.arrayContaining(['background.js', 'content.js']));
+    for (const path of scripts) {
+      const text = readFileSync(join(release, path), 'utf8');
+      const found = {
+        path,
+        // esbuild writes "// src/..." and "// node_modules/..." module comments only when it
+        // does not minify.
+        moduleComments: /^\s*\/\/ (src|node_modules)\//m.test(text),
+        nodeEnv: text.includes('process.env.NODE_ENV'),
+        // Printed only by React's development builds.
+        reactDevelopment: text.includes('Each child in a list should have a unique'),
+      };
+      expect(found).toEqual({
+        path,
+        moduleComments: false,
+        nodeEnv: false,
+        reactDevelopment: false,
+      });
+    }
+  });
 });
