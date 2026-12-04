@@ -120,3 +120,78 @@ body {
 .panel-text li + li {
   margin-top: var(--space-2);
 }
+
+/* "Copy fix prompt" (07-R16): the note and the button above the Ledger's list, and what a copy
+   did, under the button that made it. */
+.panel-copy {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.panel-copy__note,
+.panel-copy__caption,
+.panel-copy__done {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+/* A row's feedback takes the row's whole width, under its buttons. */
+.panel-copy__row-feedback {
+  flex-basis: 100%;
+}
+
+.panel-copy__row-feedback:empty {
+  display: none;
+}
+
+.panel-copy__failed {
+  display: grid;
+  gap: var(--space-2);
+  inline-size: 100%;
+}
+
+.panel-copy__failed p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel-copy__text {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 8lh;
+  padding: var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-page);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* "Since the last Haunt" (07-R17): the counts, then each exorcised ghost by rule and selector. */
+.panel-since {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.panel-since__summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.panel-since__list {
+  margin: 0;
+  padding-inline-start: var(--space-6);
+}
+
+.panel-since__list li {
+  overflow-wrap: anywhere;
+}
+
+.panel-since__list li + li {
+  margin-top: var(--space-1);
+}

@@ -23,6 +23,10 @@ export interface LedgerProps {
   levelChange: LevelChange | null;
   /** Shown right after the download buttons; the extension's side panel says what a report holds. */
   downloadNote?: ReactNode;
+  /** Shown above the filters and the list when there are ghosts (the side panel's copy controls). */
+  beforeList?: ReactNode;
+  /** More controls for one ghost's row, given its heading id (the side panel's "Copy fix prompt"). */
+  rowActions?: (ghost: Ghost, headingId: string) => ReactNode;
 }
 
 /**
@@ -61,6 +65,7 @@ export function Ledger(props: LedgerProps) {
         </p>
       ) : (
         <>
+          {props.beforeList}
           <LedgerFilters
             ghosts={ghosts}
             filters={props.filters}
@@ -90,15 +95,17 @@ export function Ledger(props: LedgerProps) {
             >
               {shown.map((ghost) => {
                 const index = indexOf.get(ghost) ?? -1;
+                const headingId = ghostHeadingId(index);
                 return (
                   <GhostRow
                     key={`${String(index)}:${ghost.id}`}
                     ghost={ghost}
-                    headingId={ghostHeadingId(index)}
+                    headingId={headingId}
                     selected={index === currentIndex}
                     onShowOnPage={() => {
                       props.onShowOnPage(ghost.id);
                     }}
+                    actions={props.rowActions?.(ghost, headingId)}
                   />
                 );
               })}

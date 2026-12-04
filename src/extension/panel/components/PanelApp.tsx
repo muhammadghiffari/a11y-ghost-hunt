@@ -11,9 +11,13 @@ import { useMotionPreference } from '../../../ui/state/useMotionPreference';
 import { REPORT_NOTE } from '../state/panelText';
 import { tabIdFromSearch } from '../state/panelTab';
 import { usePanelAudit } from '../state/usePanelAudit';
+import { useCopyPrompt } from '../state/useCopyPrompt';
+import { CopyPromptButton } from './CopyPromptButton';
 import { LimitsSection } from './LimitsSection';
 import { PanelSeance } from './PanelSeance';
 import { PrivacySection } from './PrivacySection';
+import { SeverePromptControls } from './SeverePromptControls';
+import { SinceLastHauntSection } from './SinceLastHauntSection';
 
 /**
  * The side panel (spec 07 R4.2): a skip link, a header with the wordmark as the page's one
@@ -28,6 +32,8 @@ export function PanelApp() {
   const { announcement, announce } = useAnnouncer();
   const [tabId] = useState(() => tabIdFromSearch(window.location.search));
   const audit = usePanelAudit(tabId, { announce });
+  // "Copy fix prompt" (07-R16): from the click to the clipboard, nothing stored or sent.
+  const copier = useCopyPrompt({ announce });
   const { result, resultId, filters } = audit;
 
   const shown = useMemo(
@@ -52,6 +58,10 @@ export function PanelApp() {
       </header>
       <main id="main" className="panel-main" tabIndex={-1}>
         <PanelSeance audit={audit} />
+        {/* 07-R17: only after a Haunt of the same page as the last finished one. */}
+        {result !== null && result.since !== null && (
+          <SinceLastHauntSection key={`since-${String(resultId)}`} since={result.since} />
+        )}
         {result !== null && (
           <Ledger
             key={resultId}
@@ -68,6 +78,23 @@ export function PanelApp() {
             }}
             levelChange={null}
             downloadNote={<p className="panel-report-note">{REPORT_NOTE}</p>}
+            beforeList={
+              <SeverePromptControls
+                ghosts={result.ghosts}
+                address={result.report.target.name}
+                resultId={resultId}
+                copier={copier}
+              />
+            }
+            rowActions={(ghost, headingId) => (
+              <CopyPromptButton
+                ghost={ghost}
+                address={result.report.target.name}
+                headingId={headingId}
+                resultId={resultId}
+                copier={copier}
+              />
+            )}
           />
         )}
         {/* Inside a landmark, so axe's region rule holds; visually hidden. */}

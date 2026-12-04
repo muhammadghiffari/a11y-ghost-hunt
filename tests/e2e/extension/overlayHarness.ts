@@ -65,6 +65,33 @@ const harness: HarnessApi = {
   clear() {
     overlay.clear();
   },
+  boxes: () => overlay.markerBoxes(),
+  drawSynthetic(list) {
+    const elements = new Map<string, Element>();
+    const ghosts = list.flatMap((item, i) => {
+      const element = document.querySelector(item.selector);
+      if (element === null) return [];
+      const id = `synthetic-${String(i)}::${item.selector}`;
+      elements.set(id, element);
+      return [
+        {
+          id,
+          ruleId: `synthetic-${item.species.toLowerCase()}`,
+          impact: item.impact,
+          species: item.species,
+          wcag: [],
+          target: [item.selector],
+          html: '',
+          rect: measureElement(element),
+          help: '',
+          helpUrl: 'https://example.invalid/',
+          summary: '',
+        },
+      ];
+    });
+    counts = overlay.setGhosts(ghosts, elements);
+    return counts;
+  },
   counts: () => counts,
 };
 

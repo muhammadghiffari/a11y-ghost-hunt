@@ -303,3 +303,72 @@ Done on `feat/ext-final` (Fri 4 Dec 2026):
 ## Gate decision
 
 Recorded from the owner's prompt for this session: at Fri 4 Dec 2026 06:00 WIB (Thu 3 Dec 23:00 UTC), tasks 0 to 3 had not started. The owner decided that the stretch tasks (9 to 12: live mode, the Exorcism preview, live mode polish, backend proposals) are cut, that the core continues, and that the new hard stop for the extension core is Fri 4 Dec 2026 15:00 WIB (08:00 UTC).
+
+## Markers you can tell apart (task 13, branch feat/ext-useful)
+
+Fri 4 Dec 2026, about 14:00 to 14:20 UTC, by Kiro in the cloud sandbox. Same browser and flags as the spike: Chrome for Testing 159.0.8154.6, headless, `channel: 'chromium'`, the two sandbox flags, the e2e build. `tests/e2e/extension/markerShapes.spec.ts` drives the real Overlay through `overlayHarness.ts` in the extension's isolated world, with real axe-core results for the stack fixture. Marker boxes come from the new `Overlay.markerBoxes()`, which measures the drawn ringed boxes with `getBoundingClientRect` inside the closed shadow root. Values are copied from the `[marker-shapes ...]` lines. "Before" is the same spec run on this branch's code with the glyph change or the spread taken out by hand; the spread itself has no switch in the code.
+
+### Species glyphs at the smallest marker
+
+- Fixture: ten made-up minor ghosts, one per species, 120 px apart on a gray page. A minor marker is 28 px (36 px with its rings); its glyph is 17 px.
+- Measure: from the screenshot, each impact box inside its rings and border, as a black and white picture (red channel above 160), and its count of light pixels.
+
+| | Distinct pictures of 10 | Light pixels per glyph |
+|---|---|---|
+| Before: the silhouette for every species | 1 | 8 each |
+| Species glyphs with the sprite's 1.75-unit lines (0.93 px at 17 px) | 10 | 11 to 36 |
+| Species glyphs with lines at least 1.25 px (`OVERLAY_GLYPH_MIN_LINE_PX`) | 10 | 26 to 60 |
+
+- With 0.93 px lines the glyphs were distinct but faint in a 6x crop of the screenshot. At 1.25 px the cues (dotted hem, name tag, compass, sparks, horns, hexagon, speech bubble, two ghosts, chain, wisp) read in that crop. That reading is a human look at one screenshot, not a measurement; the pixel counts above are.
+- Critical markers (25 px glyphs, 1.37 px lines) keep the sprite's line width. Serious (22 px, 1.20 px), moderate (20 px, 1.09 px) and minor (17 px, 0.93 px) markers get lines of 1.25 px.
+
+### The owner's two cases: overlapping markers
+
+- Fixture: a vertical list of six links, 12 px text on 16 px lines, failing color contrast, and a row of five 10 px buttons, 16 px apart, with no name. axe-core gave 22 ghosts: 6 `color-contrast`, 5 `button-name` and 11 `target-size` (each link and dot is also too small to hit). So there are two markers per element: 12 for the links, 10 for the dots. Page scroll size 1280 by 916.
+- Overlap: a pair overlaps when their ringed boxes share area. "Worst" is the largest share of the smaller box that another box covers.
+
+| | Link markers: overlapping pairs | Dot markers: overlapping pairs | All 22: pairs, worst |
+|---|---|---|---|
+| Before (spec 04's `layoutMarkers` only) | 41 of 66 | 35 of 45 | 76, 75.5% |
+| After (`spreadMarkers`) | 0 | 0 | 0, 0% |
+
+- After: every box was inside the page. The markers moved 0 to 92 px from their element's center; the first marker of each group (`button-name` on dot 0, `color-contrast` on link 0) kept its spot (moved 0 px). A second audit with the markers on the page gave the same 22 ghosts and the same 22 boxes.
+- In the screenshot the dots' markers form a 3-row cluster around the row and the links' markers a cluster beside the list, each with its own glyph (Imp for `target-size`, Nameless for `button-name`, Faded for `color-contrast`). The cluster covers the small elements themselves.
+- Not measured: Brave, w3.org and president.ac.id themselves. The fixture imitates the owner's description; the real pages were not opened (no network use beyond package registries).
+
+### Cost
+
+- In Node, 60 markers that all want one spot took 5 to 18 ms per layout (pages 200 by 200, 1366 by 4000 and 320 by 640), after the candidate search was bounded; the first version took 11 to 52 ms. Pages of spread-out markers cost almost nothing, because a marker with a free spot is not searched.
+- `overlay.ts` now reuses the last layout while the measured rectangles, the page size, the filters and the selection are the same, so a scroll of the window lays nothing out again. Scrolling an inner container still does, because its elements' rectangles move.
+- `content.js`: 405,346 bytes on `main`, 409,562 bytes here (the glyph shapes and the spread). The string `react` appears 0 times in it.
+
+## Copy fix prompt (task 14): U19 measured in the panel page
+
+Fri 4 Dec 2026, about 14:40 UTC, branch `feat/ext-useful`, by Kiro in the cloud sandbox. Same browser and flags as the spike, the e2e build, the panel opened as a page. Values from the `[copy ...]` lines of `tests/e2e/extension/copyPrompt.spec.ts`.
+
+**U19 ("`navigator.clipboard.writeText` works in the side panel after a click, without the `clipboardWrite` permission"): measured for the panel page opened as a tab; not for the real side panel.**
+
+- The tab was `http://127.0.0.1:41731/shop/cart.html?session=qtoken7f3a#ftoken91c2`, with an image without `alt` and a button without a name.
+- Before the click, `navigator.permissions.query({ name: 'clipboard-write' })` in the panel said `granted`. The manifest has no `clipboardWrite` permission.
+- A Playwright click on a row's "Copy fix prompt" wrote the clipboard: the test pasted it (Ctrl+V) into a text box in another tab of the same browser and got the 21-line prompt, starting "# Accessibility fix for `http://127.0.0.1:41731/shop/cart.html`". The serious-and-critical button gave a prompt with two sections, "Buttons must have discernible text (Critical)" and "Images must have alternative text (Critical)". Neither token of the address was in either text.
+- The status region showed "Copied" twice. The context saw no request from any page or worker between the click and the panel's "Copied the prompt for ..." line.
+- The refusal state was made by the test, not by the browser: an init script in the extension's pages replaced `Clipboard.prototype.writeText` with one that rejects with `NotAllowedError`. The panel then showed the alert "Copy failed. The browser did not let Ghost Hunt write to the clipboard. Select the prompt below and copy it by hand." and the prompt in a read-only text box, and announced nothing. When the browser itself refuses (a real side panel without focus, a policy) was not measured.
+- Accessibility of the new controls, in the existing specs: axe-core found nothing of any impact in the panel's copied and refused states (`panelAxe.spec.ts`); at 320 CSS px and at 200% text with the refusal shown, nothing scrolled sideways or was cut off (`panelReflowShortcut.spec.ts`); the keyboard-only flow reached both copy buttons, pressed them with Enter, heard "Copied" twice and kept focus on each button (`panelKeyboard.spec.ts`).
+- Not measured: the real side panel container, Edge, and paste into an AI assistant.
+
+## Before and after (task 15)
+
+Fri 4 Dec 2026, about 15:00 UTC, branch `feat/ext-useful`, by Kiro in the cloud sandbox. Same browser and flags, the e2e build, the panel opened as a page. Values from the `[since ...]` lines of `tests/e2e/extension/sinceLastHaunt.spec.ts`.
+
+| Step | What the panel showed above the Ledger |
+|---|---|
+| First Haunt of `before-after.html` (images `#a`, `#b`) | nothing |
+| The page's own script removed `#a` and added `#c`; Haunt (same document, same port) | "Since the last Haunt: 1 exorcised, 1 new, 1 still here." and the list "image-alt on #a" |
+| Reload of the tab (a new document of the same page, so `#a`, `#b` again); the panel showed the page-changed state; Haunt (new injection) | "Since the last Haunt: 1 exorcised, 1 new, 1 still here." and "image-alt on #c" |
+| The tab went to `another-page.html`; Haunt | nothing (1 Ledger row) |
+
+- The section came between the Séance Table and the Ledger in `#main`.
+- After the run the panel's `localStorage` and `sessionStorage` held no key. That shows the audit left nothing there; other storage (IndexedDB, `chrome.storage`) was not read by the test, and the code calls none of it.
+- Found on the way: the section and the Ledger first shared one React key, and after the reload the panel showed the old section and the new one at once. They have separate keys now; the test would fail on two sections (Playwright's strict mode).
+- axe-core found nothing in the panel with the section shown (`panelAxe.spec.ts`), and at 320 CSS px nothing scrolled sideways or was cut off (`panelReflowShortcut.spec.ts`).
+- Not measured: the real side panel, and whether the real toolbar click reloads an open panel (which would empty the memory).
