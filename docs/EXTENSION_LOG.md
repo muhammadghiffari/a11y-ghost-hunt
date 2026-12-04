@@ -170,6 +170,10 @@ A recorder in the panel logs every `transitionrun`, `transitionstart` and `anima
 - **200% text at 320 CSS px.** CDP `Page.setFontSizes` set the default font sizes to 32 px and 26 px (monospace), as the browser's font size setting does, and the root's computed font size became `32px`. After the first results and again with the "Critical" filter on: the same three checks found nothing. The filter announced "Showing N of 13 ghosts", "Download JSON" downloaded a `.json` file, and Haunt again ended with "Audit finished: 13 ghosts. Haunting level 96 of 100: Cursed." This is the narrowest width; wider panels were not measured separately.
 - **The shortcut (07-R8.1).** The release manifest (`node_modules/.cache/ext-release/manifest.json`, built by `extension-setup`) has `commands._execute_action` with `suggested_key.default` "Alt+Shift+G" and the description "Haunt this page". In the release build's service worker, `chrome.commands.getAll()` returned `[{"description":"","name":"_execute_action","shortcut":"Alt+Shift+G"}]`: the browser registered the command with the suggested key, headless on Linux. The description comes back empty for this command. That the key reaches the extension, acts like a click and gives the Grant: not measured (U38, manual check M1).
 
+## Manual checks written (task 7.5)
+
+`docs/MANUAL_EXTENSION_CHECK.md` holds M1 to M5 of design.md, M1 first, in Chrome and in Edge, with the build, Load unpacked steps and what to write down, and empty records. `docs/MANUAL_A11Y_CHECK.md` has a new "Side panel" section for the screen reader pass of 07-R8.7, with its own empty record. Nobody has run either yet. The checks serve the demo pages with `npx vite preview --outDir src/demo --port 5199 --strictPort`; Vite's `preview()` API with the same options (and the project's `vite.config.ts`) served the three demo pages with status 200, byte for byte as in `src/demo/` (measured in the sandbox, which does not allow a long-running server command).
+
 ## Proposals
 
 Changes the spike suggests. Specs and steering are not edited from this branch; each item is for the owner and the integration task.
