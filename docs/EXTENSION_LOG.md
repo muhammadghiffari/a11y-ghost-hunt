@@ -35,6 +35,10 @@ Thu 3 Dec 2026, about 23:45 UTC. Task 1 replaced the throwaway manifest, service
 - The release build (no Grant, no permission) gives the panel no URL from `chrome.tabs.get`, so the panel shows no "Page:" line.
 - The release check of the build (`checkReleaseBundle` in `src/extension/release.ts`) found nothing in the real release build and found the host permission, the "(e2e)" name, the URL in the manifest and the host pattern in `manifest.json` in the real e2e build.
 
+### CI run (GitHub Actions, PR #20)
+
+Run 47231709430 on commit 66e0f87, Fri 4 Dec 2026 about 00:15 UTC, `ubuntu-latest`: all six jobs passed. The `e2e` job ran `extension-setup` and the 10 spike tests inside `npm run test:e2e` (202 passed, 20 skipped, the skips being the `SAVE_SCREENSHOTS`-gated media tests from `main`), and printed the same S1 to S7 values as the sandbox: no extension in the headless shell, `sidePanel.open()` refused without a gesture, the strict-CSP marker pixels, the release build's permission message, the frame and shadow-root targets, and the PDF tab injected with `contentType` `application/pdf`. The `build` job wrote `dist-ext.zip` with sha256 `a721e95c83da6763d21ed8b6b02c29b05deefb2b043179ffbb3c4cccb3d3db9d`, the same bytes as the sandbox build of that commit, and uploaded it as the artifact `extension`. Whether CI needs the two sandbox workarounds was not measured; it runs with them.
+
 ### What each answer settles (design.md, "Unverified browser behaviour")
 
 | Id | Status after the spike | Evidence |
