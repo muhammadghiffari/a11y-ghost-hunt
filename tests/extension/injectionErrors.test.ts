@@ -2,6 +2,7 @@
 // helpers"; 07-R7.2, R7.3, R7.6). The texts are compared with requirements.md and design.md, and
 // the table with the messages the spike measured (docs/EXTENSION_LOG.md, S3 and S5).
 import { readFileSync } from 'node:fs';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { EXT_MESSAGE_MAX } from '../../src/extension/constants';
 import {
@@ -15,7 +16,7 @@ import {
   classifyInjectionError,
 } from '../../src/extension/injectionErrors';
 import type { TabClass } from '../../src/extension/tabTarget';
-import { MEASURED_BROWSER_MESSAGES } from '../extensionArbitraries';
+import { MEASURED_BROWSER_MESSAGES, browserErrorMessage, tabClass } from '../extensionArbitraries';
 
 const spec = (file: string): string =>
   readFileSync(new URL(`../../.kiro/specs/07-browser-extension/${file}`, import.meta.url), 'utf8');
@@ -135,5 +136,68 @@ describe('classifyInjectionError', () => {
     // The ghost emoji is two UTF-16 units; unit 300 would be the second half of the first one.
     expect(middle(`${'a'.repeat(299)}\u{1F47B}\u{1F47B}`)).toBe(`${'a'.repeat(299)}.`);
     expect(middle(`${'a'.repeat(298)}\u{1F47B}\u{1F47B}`)).toBe(`${'a'.repeat(298)}\u{1F47B}.`);
+  });
+});
+
+const CODES = ['RESTRICTED', 'FILE_ACCESS', 'NO_GRANT', 'TAB_GONE', 'UNKNOWN'];
+const FIXED_TEXTS = [RESTRICTED_TEXT, FILE_ACCESS_TEXT, NO_GRANT_TEXT, TAB_GONE_TEXT];
+
+/** The next steps the spec gives (07-R7.1 to R7.3, design.md "Error Handling"); a text ends with one. */
+const NEXT_STEPS = [
+  'Open a website and click the button again.',
+  'then click the button again.',
+  'Click the Ghost Hunt button in the toolbar to haunt this page.',
+  'Click the Ghost Hunt button in the toolbar.',
+  'Click the Ghost Hunt button in the toolbar again, or reload the page.',
+];
+
+/** Whitespace, C0 and C1 controls, and bidi marks: what a shown message may lose or gain. */
+function invisible(c: string): boolean {
+  const unit = c.charCodeAt(0);
+  return (
+    /\s/.test(c) ||
+    unit <= 0x1f ||
+    (unit >= 0x7f && unit <= 0x9f) ||
+    (unit >= 0x202a && unit <= 0x202e) ||
+    (unit >= 0x2066 && unit <= 0x2069)
+  );
+}
+
+/** The other characters of `text`, in order. */
+const visible = (text: string): string => [...text].filter((c) => !invisible(c)).join('');
+
+describe('Property 10', () => {
+  it('Property 10: Every injection failure gets a plain message', () => {
+    // Feature: 07-browser-extension, Property 10
+    // Validates: Requirements 7.2, 7.3, 7.6
+    fc.assert(
+      fc.property(browserErrorMessage, tabClass, (message, tab) => {
+        const { code, text } = classifyInjectionError(message, tab);
+        expect(CODES).toContain(code);
+        expect(text).not.toBe('');
+        expect(text.trim()).toBe(text);
+        expect(NEXT_STEPS.some((step) => text.endsWith(step))).toBe(true);
+        if (tab === 'file') expect(code).toBe('FILE_ACCESS');
+        const measured = Object.values(MEASURED_BROWSER_MESSAGES).some((m) => message.includes(m));
+        if (tab !== 'file' && measured) expect(code).not.toBe('UNKNOWN');
+
+        if (code !== 'UNKNOWN') {
+          // A fixed text: nothing of the browser's message is in it.
+          expect(FIXED_TEXTS).toContain(text);
+          return;
+        }
+        // "Ghost Hunt could not run on this page.", the message, the next step (07-R7.3).
+        expect(text.startsWith(`${UNKNOWN_LEAD} `)).toBe(true);
+        expect(text.endsWith(` ${UNKNOWN_NEXT_STEP}`)).toBe(true);
+        const middle = text.slice(UNKNOWN_LEAD.length + 1, -(UNKNOWN_NEXT_STEP.length + 1)).trim();
+        const kept = middle.endsWith('.') ? middle.slice(0, -1) : middle;
+        // At most 300 characters, all from the start of the message, in order.
+        expect(kept.length).toBeLessThanOrEqual(EXT_MESSAGE_MAX);
+        expect(visible(message).startsWith(visible(kept))).toBe(true);
+        // The browser's words are shown whenever it said something visible.
+        expect(middle !== '').toBe(visible(message) !== '');
+        expect([...middle].some((c) => invisible(c) && c !== ' ')).toBe(false);
+      }),
+    );
   });
 });

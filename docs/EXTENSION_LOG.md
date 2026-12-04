@@ -131,6 +131,7 @@ The release check after the change:
 - PDF: not in the table. The browser does not refuse a PDF tab (S5), so injection succeeds and `content.js` answers `NOT_HTML`. The panel then says "Ghost Hunt audits HTML pages only." (07-R7.4, the `audit.spec.ts` PDF test).
 - `TAB_GONE`: in the type and with a text, but no measured message maps to it. The panel learns of a closed tab when `chrome.tabs.get` fails, before it injects.
 - Not measured, so not in the table: the stores, Edge's own pages, a closed tab's `executeScript` message, a `file:` page without file access, and anything under the real Grant (M4).
+- Property 10 (`tests/extension/injectionErrors.test.ts`, 200 runs, random seeds) uses the `browserErrorMessage` generator: the measured messages, wrapped and recased; unmeasured strings of the same kind; junk with lone surrogates; messages of 280 to 2,000 characters with a surrogate pair around unit 300; controls, bidi overrides and markup. Three runs and one with `FC_NUM_RUNS=5000` passed. Four mutations by hand failed it: no 300-character cut, the `file` rule after the table, no next step, and bidi marks kept.
 
 ## Proposals
 
