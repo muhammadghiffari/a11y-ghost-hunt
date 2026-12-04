@@ -11,6 +11,13 @@ export const EXTENSION_PERMISSIONS = ['activeTab', 'scripting', 'sidePanel'] as 
 export const PANEL_PAGE = 'panel.html';
 /** The query parameter that names the panel's tab: `panel.html?tab=<id>` (07 design.md, step 1). */
 export const PANEL_TAB_PARAM = 'tab';
+/**
+ * The files the panel injects, in this order: axe-core from the pinned package, then the Content
+ * script (07-R2.1, design.md step 2). Files only, never a function (tech steering).
+ */
+export const INJECTED_FILES = ['axe.min.js', 'content.js'] as const;
+/** axe-core's rule that lists the frames it could not test, as Shadows (07-R2.9). */
+export const FRAME_TESTED_RULE = 'frame-tested';
 
 /** The panel's timer for one audit; no accepted result by then is a timeout (07-R2.8). */
 export const EXT_AUDIT_TIMEOUT_MS = 30_000;

@@ -1,7 +1,7 @@
 // Spec 07 design.md, side panel step 1: the panel's tab id and its "Page:" line.
 // Validates: Requirements 4.3, 5.2
 import { describe, expect, it } from 'vitest';
-import { tabIdFromSearch, tabPageName } from '../../../../src/extension/panel/state/usePanelTab';
+import { tabIdFromSearch, tabPageName } from '../../../../src/extension/panel/state/panelTab';
 
 describe('tabIdFromSearch', () => {
   it.each([

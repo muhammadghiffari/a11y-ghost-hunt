@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { Ghost, Report, Shadow } from '../../core/types';
 import { NO_FILTERS, type Filters } from '../state/filters';
 import { ghostCountText, ghostHeadingId } from '../state/ledgerText';
@@ -21,6 +21,8 @@ export interface LedgerProps {
   selectedId: string | null;
   onShowOnPage: (ghostId: string) => void;
   levelChange: LevelChange | null;
+  /** Shown right after the download buttons; the extension's side panel says what a report holds. */
+  downloadNote?: ReactNode;
 }
 
 /**
@@ -50,6 +52,7 @@ export function Ledger(props: LedgerProps) {
       <div className="ledger__summary">
         <p>{ghostCountText(ghosts)}</p>
         <ReportDownloads report={report} />
+        {props.downloadNote}
       </div>
       {ghosts.length === 0 ? (
         <p className="empty-state">

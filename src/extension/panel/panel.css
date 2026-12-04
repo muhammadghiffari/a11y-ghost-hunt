@@ -44,3 +44,32 @@ body {
 .seance__page {
   overflow-wrap: anywhere;
 }
+
+/* The Haunt button and, while an audit runs, its visible "Auditing..." line. */
+.panel-seance__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.panel-seance__form .caption {
+  margin: 0;
+}
+
+/* The one alert region stays in the page (so a change is announced) and takes no room empty. */
+.panel-alert {
+  overflow-wrap: anywhere;
+}
+
+.panel-alert:empty {
+  display: block;
+  margin: 0;
+}
+
+/* The owner's note beside the downloads: plain secondary text, at the 14 px floor. */
+.panel-report-note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
