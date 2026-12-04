@@ -1,3 +1,5 @@
+// First, so zod never tries eval in this page (zodConfig.ts).
+import './zodConfig';
 import { createRoot } from 'react-dom/client';
 // The shared styles, in the web app's order (src/ui/main.tsx), then the panel's own layout.
 import '../../ui/styles/tokens.css';

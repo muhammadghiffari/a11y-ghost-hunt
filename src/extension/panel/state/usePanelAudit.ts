@@ -112,7 +112,15 @@ function reducer(state: State, action: Action): State {
     case 'failed':
       return { ...state, status: 'error', result: null, failure: action.failure };
     case 'pageChanged':
-      return { ...state, status: 'pageChanged', result: null, failure: null, framesNotice: false };
+      // The old address no longer names what the tab shows; the next Haunt reads it again.
+      return {
+        ...state,
+        status: 'pageChanged',
+        pageName: null,
+        result: null,
+        failure: null,
+        framesNotice: false,
+      };
   }
 }
 

@@ -1,11 +1,15 @@
-// Spec 07 task 0, kept green by task 1: the spike's probe content script. Task 1 replaced the
-// rest of the throwaway extension (manifest, service worker, panel) with the real build; the
-// probe stands in for content.js until spec 07 task 2.6 writes src/extension/content/main.ts.
-// It is never part of a build: probeCopy() adds it to a copy of a build, for the spike only.
+// Spec 07 task 0, kept green by tasks 1 and 2: the spike's probe content script. Task 1 replaced
+// the rest of the throwaway extension (manifest, service worker, panel) with the real build.
+// The probe stays after task 2.6 because the spike's marker checks (S2, S7) need a marker, and
+// the real Overlay is task 3.4; the real content.js is covered by audit.spec.ts. It is never
+// part of a build: probeCopy() adds it to a copy of a build, for the spike only.
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OVERLAY_TAG, PANEL_PORT_NAME } from '../../../src/extension/constants';
+import { INJECTED_FILES, OVERLAY_TAG, PANEL_PORT_NAME } from '../../../src/extension/constants';
 import { AXE_RUN_OPTIONS } from '../../../src/extension/content/audit';
+
+/** content.js, the file the real panel injects after axe-core. */
+const CONTENT_FILE = INJECTED_FILES[1];
 
 // Top frame only, one listener, axe-core with the options of design.md (AXE_RUN_OPTIONS, written
 // in as JSON), one marker in a closed shadow root styled only with style.setProperty, removed
@@ -114,6 +118,12 @@ const PROBE_JS = `(function () {
 /**
  * Copies a build to `outDir` and adds probe.js; `editManifest` may change the copy's manifest
  * (the spike's <all_urls> variant, S5). The build itself is left as it is.
+ *
+ * The copy leaves out content.js. The real panel audits its tab as soon as it opens (task 2.9),
+ * and content.js listens for the same port name as the probe, so both would answer the spike's
+ * haunt and two axe-core runs would share the page. Without content.js the panel's own
+ * injection fails, and only the spike's driver and the probe touch the page, as they did when
+ * the spike was measured.
  */
 export function probeCopy(
   buildDir: string,
@@ -122,6 +132,7 @@ export function probeCopy(
 ): void {
   rmSync(outDir, { recursive: true, force: true });
   cpSync(buildDir, outDir, { recursive: true });
+  rmSync(join(outDir, CONTENT_FILE), { force: true });
   writeFileSync(join(outDir, 'probe.js'), PROBE_JS);
   if (editManifest !== undefined) {
     const path = join(outDir, 'manifest.json');

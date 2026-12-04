@@ -4,6 +4,9 @@
 // panel's port, audits the page with axe-core once at a time, and answers with the payload the
 // Report needs (Property 2). The element map stays here, for the Overlay and "Show on page"
 // (spec 07 task 3.4); nothing in this file makes a network request or reads page storage.
+// First, so zod never tries eval in the page's isolated world, where it is blocked as well
+// (measured: "EvalError ... 'unsafe-eval' is not an allowed source"); see zodConfig.ts.
+import '../panel/zodConfig';
 import type { Rect } from '../../core/types';
 import {
   CONTENT_MESSAGE_SOURCE,
