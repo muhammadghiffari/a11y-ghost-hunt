@@ -242,6 +242,24 @@ describe('detailed guides: sources (R4.4)', () => {
     }
   });
 
+  it('lists every source URL in docs/SOURCES.md with its check status', () => {
+    const doc = readFileSync(new URL('../../docs/SOURCES.md', import.meta.url), 'utf8');
+    const rows = new Map(
+      doc
+        .split('\n')
+        .filter((line) => line.startsWith('| https://'))
+        .map((line) => {
+          const cells = line.split('|').map((c) => c.trim());
+          return [cells[1] ?? '', cells[4] ?? ''] as const;
+        }),
+    );
+    const urls = new Set(GUIDE_DETAILS_LIST.flatMap((d) => d.sources.map((s) => s.url)));
+    for (const url of urls) {
+      expect(rows.get(url), url).toMatch(/^(?:not verified|\d{3} on \d{4}-\d{2}-\d{2})$/);
+    }
+    expect([...rows.keys()].filter((url) => !urls.has(url))).toEqual([]);
+  });
+
   forEachGuide('lists each source once, with a title', (d) => {
     const urls = d.sources.map((s) => s.url);
     expect(new Set(urls).size).toBe(urls.length);
