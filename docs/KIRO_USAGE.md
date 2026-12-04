@@ -1,64 +1,49 @@
 # How I used Kiro
 
-> This is the write-up the Kiroween form asks for. It is a skeleton: every `TODO(observed)` must be replaced with something that actually happened while building. Do not write outcomes you did not see. Judges read this next to the repository, so an honest "this did not work, here is why" beats a polished claim. Delete this note and the guidance lines before submitting.
+> Written with Claude's help from the repository record and from the final reports of the Kiro sessions. Where I did not observe something, this document says so instead of guessing.
 
-**One-paragraph summary** TODO(observed): what the project is and the three most important ways Kiro shaped how it was built.
+**Summary.** A11y Ghost Hunt is a Chromium browser extension (plus a zero-install web demo) that turns axe-core violations into ghosts drawn on the page, lists them in a side-panel Ledger, and can copy a safe fix prompt for a coding agent. Kiro shaped the build in three ways: seven specs with EARS requirements and 90 correctness properties, executed task by task in Kiro Web sessions; steering files and hooks kept in the repository; and a spike-first rule for the extension, where spec 07's task 0 measured real browser behaviour before any feature code existed.
 
-**How the specs were produced** TODO(observed): say plainly what you did (for example "I drafted the five specs in a chat with Claude, then opened them in Kiro, asked Kiro to review requirements for gaps, changed X and Y, and executed the tasks one at a time"). Name any change Kiro suggested that you accepted or rejected.
-
-Spec 07 (browser extension): the brief was written in chat with Claude by the owner and the architect on 2026-12-03, and Kiro formalised it into the spec files in `.kiro/specs/07-browser-extension/`.
+**How the specs were produced.** The first drafts of the specs were written in a chat with Claude (Anthropic), which also acted as architect and reviewer for the whole project: it wrote the task prompts and reviewed each pull request, and it wrote no application code. Kiro wrote all application code, tests and spec text in Kiro Web sessions. Every pull request was merged by a human only after the required CI checks (`repo-hygiene`, `lint`, `typecheck`, `unit-and-property`, `build`, `e2e`) passed. Spec 07 (browser extension): the brief was written in chat with Claude on 2026-12-03, and Kiro formalised it into `.kiro/specs/07-browser-extension/`.
 
 ---
 
-## 1. Kiro IDE, CLI, Web and Crew: what I tried and how they differ
-Guidance: the form asks about the differences. Use each surface for a real task, then compare. Suggested real tasks: IDE for spec execution and hooks; CLI for a headless check or a quick refactor (`kiro-cli chat`); Web for a small bounded task from the browser; Crew if you build the bonus app (skip otherwise and say so).
-
+## 1. Kiro IDE, CLI, Web and Crew
 | Surface | What I used it for | What was good | What was awkward |
 |---|---|---|---|
-| IDE | TODO(observed) | TODO(observed) | TODO(observed) |
-| CLI | TODO(observed) | TODO(observed) | TODO(observed) |
-| Web | TODO(observed) | TODO(observed) | TODO(observed) |
-| Crew | TODO(observed) or "not used" | | |
+| Web | Everything: every spec task, the landing page, the extension, the tests. One bounded task per session, each ending in a pull request. | Sessions run in the cloud with a pre-installed Chromium, so they could build the extension and measure it in a real browser, and they keep working while I am away. | Sessions have no network beyond package registries, so they could not read the W3C pages or check URLs. They said so in their reports instead of pretending. |
+| IDE | Not used. | | |
+| CLI | Not used. | | |
+| Crew | Not used. | | |
 
 ## 2. Spec-driven development vs. vibe coding
-Guidance: do both on purpose once. Spec-driven: spec 01 task by task. Vibe: one small, bounded thing (for example the fog animation or microcopy polish) by chat. Then compare speed, rework and correctness.
-- Spec-driven: TODO(observed): where the requirements caught a mistake before code existed; where a task was too big or too vague.
-- Vibe: TODO(observed): what was fast, what had to be redone.
-- My rule of thumb after this: TODO(observed).
+I did not run a separate vibe-coding experiment, so I cannot compare the two on evidence. All work followed the specs; a session got one task group, a file list it owned, a time box, and the verification commands it had to run.
+- Where the specs caught a mistake before code existed: spec 01's own property 6 was too weak (recorded under "Audit engine" below), and spec 07's spike measured that `sidePanel.open()` needs a user gesture and that a PDF tab is not refused by the browser, so the design was changed before the feature code was written.
+- Where a task was too big: the first extension prompts needed splitting by file ownership so two sessions could run side by side without touching the same files.
 
 ## 3. Steering
-Files: [`product.md`](../.kiro/steering/product.md), [`tech.md`](../.kiro/steering/tech.md), [`structure.md`](../.kiro/steering/structure.md) (always), [`design-system.md`](../.kiro/steering/design-system.md) and [`testing.md`](../.kiro/steering/testing.md) (file match), [`axe-rules-cheatsheet.md`](../.kiro/steering/axe-rules-cheatsheet.md) (auto), [`submission-checklist.md`](../.kiro/steering/submission-checklist.md) (manual, `#submission-checklist`).
-- TODO(observed): one concrete moment a steering file changed Kiro's output without me repeating the instruction (for example it used the design tokens, or kept core pure).
-- TODO(observed): one moment steering was ignored or too heavy, and what I changed.
-- TODO(observed): did the four inclusion modes behave as expected?
+Files: [`product.md`](../.kiro/steering/product.md), [`tech.md`](../.kiro/steering/tech.md), [`structure.md`](../.kiro/steering/structure.md) (always), [`design-system.md`](../.kiro/steering/design-system.md) and [`testing.md`](../.kiro/steering/testing.md) (file match), [`axe-rules-cheatsheet.md`](../.kiro/steering/axe-rules-cheatsheet.md) (auto), [`submission-checklist.md`](../.kiro/steering/submission-checklist.md) (manual).
+Every session prompt told the agent to read `.kiro/steering` first. I did not record a single moment where steering alone changed an output, so I make no claim about the four inclusion modes beyond the fact that they are configured.
 
 ## 4. Hooks
-Files in [`.kiro/hooks`](../.kiro/hooks): lint on UI save, tests on core save, verify on stop, guard against destructive shell commands, and a disabled self-audit hook.
-- TODO(observed): what each hook caught, with one real example (log line, failed run).
-- TODO(observed): did the guard hook really block a command? Show the log in `.ghost-hunt/blocked-commands.log` (do not commit it) or describe the event.
-- TODO(observed): noise or slowdowns I had to tune (timeouts, matchers).
+Six hooks are in [`.kiro/hooks`](../.kiro/hooks): lint on UI save, tests on core save, tests after each task, verify on stop, a guard against destructive shell commands, and a disabled self-audit hook. The implementation sessions ran in Kiro Web, and I did not record any hook firing there. I did not run the guard hook's test. Verification ran instead in the CI gate (`gate.yml`, six required jobs) and in the verification commands each session had to run and report.
 
 ## 5. Custom agents
-File: [`.kiro/agents/a11y-reviewer.json`](../.kiro/agents/a11y-reviewer.json), read-only reviewer.
-- TODO(observed): a review it produced that changed my code, and one that was wrong or useless.
-- TODO(observed): how its read-only tool list behaved.
+[`.kiro/agents/a11y-reviewer.json`](../.kiro/agents/a11y-reviewer.json) is a read-only reviewer. I did not record a review it produced, so I claim none. Reviews of each pull request were done by Claude in the planning chat, from a read-only clone.
 
 ## 6. MCP
-Configured in [`.kiro/settings/mcp.json`](../.kiro/settings/mcp.json): Playwright MCP. Stretch: own server `audit_html` and `plan_exorcism` (spec 05, Requirement 8).
-- TODO(observed): what the agent did with browser access (for example looked at the running app and found a layout or focus bug).
-- TODO(observed): if I built the custom server, how the agent used it in the fix loop.
+[`.kiro/settings/mcp.json`](../.kiro/settings/mcp.json) configures the Playwright and Chrome DevTools MCP servers. I did not record the agent using them. The sessions used the Playwright library directly, with the Chromium installed in the session, to build the extension and measure it (headless Chrome for Testing 159).
 
 ## 7. Property-based testing
-More than 60 correctness properties are written in the specs' `design.md` files and implemented with fast-check (`tests/`).
-- TODO(observed): the best counterexample a property found: the input, the bug, the fix. This is the single most convincing paragraph in this document if you have one.
-- TODO(observed): any property I had to weaken or rewrite, and why.
-- TODO(observed): did Kiro's own property-based test support (if I used it) behave differently from my hand-written fast-check tests?
+The specs hold 90 correctness properties (37 required for the MVP), implemented with fast-check. What they found, all recorded by the agents:
+- A real spec gap: spec 01's property that ghost ids are unique was too weak, because `ghostId('r', ['a >> b'])` equals `ghostId('r', ['a', 'b'])`. Details under "Audit engine" below.
+- A mutant of `hauntingLevel` that lost one point above a weight passed two properties until a second generator with long arrays was added.
+- A real bug in the Overlay colours: Property 6 (marker contrast) failed after the brand tokens changed, and the colours were updated (ring 20.16:1, chip 16.59:1).
+- Property tests use random seeds in CI. One red run on `main` turned out to be a timeout (5,430 ms against 5,000 ms), not a counterexample, and the slow tests got explicit timeouts. No property was weakened to make it pass; Property 5 was rewritten once, because spec 07's marker spreading changed the behaviour it described.
+- The agents checked that their properties can fail by planting mutations by hand (for example in the injection-error classifier and the marker spread) and confirming a property went red.
 
 ## 8. Powers and other Kiro features
-Guidance: the form lists powers. Look at the Powers available in the IDE, try one that is relevant (for example a testing or browser power), and say honestly whether it helped. If you did not use powers, say so and why.
-- TODO(observed).
-- Agent workflow (`.kiro/workflows/fix-ghosts.json`, see [WORKFLOW_BRIEF.md](WORKFLOW_BRIEF.md)): TODO(observed) or "not built".
-- Headless Kiro CLI in CI: TODO(observed) or "not built".
+Powers: not used. Agent workflow and headless Kiro CLI in CI: not built.
 
 ## Sandbox spike (spec 01, task 6.0)
 Observed on the first run of `tests/e2e/sandbox-spike.spec.ts` (Chromium, `vite preview`):
@@ -78,7 +63,11 @@ Recorded by the agent in a Kiro Web session on 2026-12-02 (branch `feat/engine`)
 - axe surprise while building the Haunted Hotel: a `placeholder` counts as an accessible name for the `label` rule in axe-core 4.14.1, so a field with only a placeholder is no ghost. The demo now uses visible text that is not a label.
 
 ## Where Kiro surprised me
-TODO(observed): one genuinely unexpected thing, good or bad. (Judges asked for this explicitly.)
+- The spike paid for itself. Spec 07's task 0 found that zod 4 runs `new Function('')` when a schema is built, which violates the extension page's content security policy. No spec had predicted it. The fix is a small `zodConfig.ts` that switches zod to its non-eval mode, found by the audit task and recorded in `docs/EXTENSION_LOG.md`.
+- Honesty under constraint. Told to build a table from the W3C page, the session could not reach the site, did not invent the table, and reported that its WCAG table and 113 source URLs were "not verified" (`docs/SOURCES.md`).
+- A process slip. One session installed a dependency (Three.js) before telling me. I reviewed it afterwards and accepted it (MIT licence, exact version, no new install scripts).
 
 ## What I would do differently
-TODO(observed).
+- Write the spike for the browser extension on day one instead of after the web app.
+- Run a real hook test in the IDE or CLI. I left that unchecked, so I cannot say whether the hooks behave.
+- Plan the deploy and the Devpost text earlier. The live URL and the submission text were the last things done, hours before the deadline.
