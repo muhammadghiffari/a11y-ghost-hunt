@@ -25,6 +25,27 @@ export const REPORT_NOTE =
 /** 07-R2.8, R7.5: the retry button. */
 export const RETRY_LABEL = 'Try the audit again';
 
+/** 07-R4.3, R3.9: the control that removes the markers from the page at once. */
+export const CLEAR_LABEL = 'Clear ghosts from the page';
+
+/** Announced once the panel has asked the page to remove its markers. */
+export const CLEARED_TEXT = 'Ghosts cleared from the page.';
+
+/** 07-R3.6, design.md "Error Handling": "Show on page" found no element for the ghost. */
+export const ELEMENT_GONE_TEXT =
+  'This element is no longer on the page. Haunt again to refresh the list.';
+
+/** 07-R4.5: announced when "Show on page" succeeds, with spec 04's markerLabel. */
+export function shownText(label: string): string {
+  return `Shown on the page: ${label}`;
+}
+
+/** 07-R3.11: how many markers the page drew, for example "12 ghosts marked on the page." */
+export function markedText(drawn: number): string {
+  if (drawn === 0) return 'No ghosts marked on the page.';
+  return `${String(drawn)} ${drawn === 1 ? 'ghost' : 'ghosts'} marked on the page.`;
+}
+
 export type PanelFailureCode =
   | 'RESTRICTED'
   | 'TAB_GONE'
@@ -32,6 +53,7 @@ export type PanelFailureCode =
   | 'INJECTION_FAILED'
   | 'NOT_HTML'
   | 'AXE_FAILED'
+  | 'BUSY'
   | 'TIMEOUT';
 
 export interface PanelFailure {
@@ -72,6 +94,18 @@ export const NOT_HTML_FAILURE: PanelFailure = {
   code: 'NOT_HTML',
   text: 'Ghost Hunt audits HTML pages only. Open a web page in this tab and click the Ghost Hunt button again.',
   retry: false,
+};
+
+/**
+ * design.md "Error Handling", BUSY: the page answered that an audit is still running. The Haunt
+ * button is disabled during the panel's own audit, so this comes after a timeout, when "Try the
+ * audit again" reaches a page whose axe-core has not finished yet (docs/EXTENSION_LOG.md,
+ * proposal 12). Said at once, with the next step (07-R7.6).
+ */
+export const BUSY_FAILURE: PanelFailure = {
+  code: 'BUSY',
+  text: 'The page is still finishing the last audit. Try again in a moment.',
+  retry: true,
 };
 
 /** 07-R2.8: no accepted result within EXT_AUDIT_TIMEOUT_MS. */

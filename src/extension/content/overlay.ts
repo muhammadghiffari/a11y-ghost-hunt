@@ -1,5 +1,6 @@
 import type { Ghost, Rect } from '../../core/types';
-import { GHOST } from '../../ui/glyphs/GlyphSprite';
+// The plain module, not GlyphSprite.tsx: that one would bring React into the content script.
+import { GHOST } from '../../ui/glyphs/ghostPath';
 import { NO_FILTERS, type Filters } from '../../ui/state/filters';
 import type { Marker } from '../../ui/state/markers';
 import { OVERLAY_CHIP_COLORS, OVERLAY_RING_COLORS, OVERLAY_TAG } from '../constants';
@@ -59,7 +60,10 @@ export interface Overlay {
 }
 
 export interface OverlayOptions {
-  /** Called when a re-measure changes the counts (an element left the page, say). */
+  /**
+   * Called when a re-measure, or the redraw of "Show on page", changes the counts (an element
+   * left the page, say). `setGhosts` and `setFilters` return their counts instead.
+   */
   onCounts?: (counts: OverlayCounts) => void;
 }
 
@@ -395,7 +399,11 @@ export function createOverlay(doc: Document, options: OverlayOptions = {}): Over
         behavior: reducedMotion || systemReduced ? 'instant' : 'smooth',
       });
       selectedId = ghostId;
-      draw();
+      // The redraw measures every marked element again; if one has left the page meanwhile, the
+      // counts change, and the panel hears of it as it does after a re-measure.
+      const before = counts;
+      const after = draw();
+      if (!sameCounts(before, after)) options.onCounts?.(after);
       return true;
     },
     clear,
